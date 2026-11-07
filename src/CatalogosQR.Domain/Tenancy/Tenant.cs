@@ -1,0 +1,62 @@
+using CatalogosQR.Domain.Shared;
+
+namespace CatalogosQR.Domain.Tenancy;
+
+public sealed class Tenant
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Key { get; set; } = Guid.NewGuid().ToString("N");
+    public TenantStatus Status { get; set; } = TenantStatus.Active;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? DeactivatedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+    public Business Business { get; set; } = null!;
+}
+
+public sealed class Business : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Slug { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string TimeZoneId { get; set; } = "America/Mexico_City";
+    public string DefaultCurrency { get; set; } = "MXN";
+    public byte Status { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class TenantUser
+{
+    public Guid TenantId { get; set; }
+    public Guid UserId { get; set; }
+    public Guid RoleId { get; set; }
+    public byte Status { get; set; }
+    public DateTime JoinedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class Role
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? TenantId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public byte Scope { get; set; }
+    public bool IsSystem { get; set; }
+}
+
+public sealed class Permission
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Code { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string ModuleCode { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class RolePermission
+{
+    public Guid RoleId { get; set; }
+    public Guid PermissionId { get; set; }
+}
+

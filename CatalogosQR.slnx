@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CatalogosQR.Api/CatalogosQR.Api.csproj" />
+    <Project Path="src/CatalogosQR.Application/CatalogosQR.Application.csproj" />
+    <Project Path="src/CatalogosQR.Domain/CatalogosQR.Domain.csproj" />
+    <Project Path="src/CatalogosQR.Infrastructure/CatalogosQR.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CatalogosQR.Domain.Tests/CatalogosQR.Domain.Tests.csproj" />
+    <Project Path="tests/CatalogosQR.IntegrationTests/CatalogosQR.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

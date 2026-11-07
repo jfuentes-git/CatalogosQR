@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+src/CatalogosQR.Api/App_Data/
+*.log

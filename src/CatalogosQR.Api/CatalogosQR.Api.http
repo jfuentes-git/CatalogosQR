@@ -1,0 +1,9 @@
+@CatalogosQR.Api_HostAddress = https://localhost:7000
+
+GET {{CatalogosQR.Api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+###
+
+GET {{CatalogosQR.Api_HostAddress}}/api/public/catalogs/slug-del-negocio
+Accept: application/json

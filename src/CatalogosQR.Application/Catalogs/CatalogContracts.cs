@@ -1,0 +1,60 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace CatalogosQR.Application.Catalogs;
+
+public sealed class CreateCatalogRequest
+{
+    [Required, MaxLength(160)] public string Name { get; init; } = string.Empty;
+    [MaxLength(1000)] public string? Description { get; init; }
+    [Required, MaxLength(100)] public string Slug { get; init; } = string.Empty;
+}
+
+public sealed class UpdateCatalogRequest
+{
+    [Required, MaxLength(160)] public string Name { get; init; } = string.Empty;
+    [MaxLength(1000)] public string? Description { get; init; }
+}
+
+public sealed class CreateCategoryRequest
+{
+    [Required, MaxLength(100)] public string Name { get; init; } = string.Empty;
+    public int SortOrder { get; init; }
+}
+
+public class CreateProductRequest
+{
+    [Required, MaxLength(160)] public string Name { get; init; } = string.Empty;
+    [MaxLength(2000)] public string? Description { get; init; }
+    [MaxLength(80)] public string? Sku { get; init; }
+    [Range(typeof(decimal), "0", "999999999999999")] public decimal Price { get; init; }
+    [RegularExpression("^[A-Z]{3}$")] public string Currency { get; init; } = "MXN";
+    public Guid? CategoryId { get; init; }
+    public int SortOrder { get; init; }
+}
+
+public sealed class UpdateProductRequest : CreateProductRequest { }
+
+public sealed record CatalogSummary(Guid Id, string Name, string Slug, string? Description, string Status, DateTime? PublishedAtUtc);
+public sealed record CategorySummary(Guid Id, string Name, int SortOrder, bool IsActive);
+public sealed record ProductSummary(Guid Id, string Name, string? Description, string? Sku, decimal Price, string Currency, string Status, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
+public sealed record PublicProductSummary(string Name, string? Description, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
+public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products);
+
+public interface ICatalogService
+{
+    Task<IReadOnlyList<CatalogSummary>> GetCatalogsAsync(CancellationToken ct);
+    Task<CatalogSummary> CreateCatalogAsync(CreateCatalogRequest request, CancellationToken ct);
+    Task<CatalogSummary> UpdateCatalogAsync(Guid id, UpdateCatalogRequest request, CancellationToken ct);
+    Task<CatalogSummary> PublishCatalogAsync(Guid id, CancellationToken ct);
+    Task ArchiveCatalogAsync(Guid id, CancellationToken ct);
+    Task<IReadOnlyList<CategorySummary>> GetCategoriesAsync(Guid catalogId, CancellationToken ct);
+    Task<CategorySummary> CreateCategoryAsync(Guid catalogId, CreateCategoryRequest request, CancellationToken ct);
+    Task<CategorySummary> UpdateCategoryAsync(Guid catalogId, Guid categoryId, CreateCategoryRequest request, CancellationToken ct);
+    Task DeactivateCategoryAsync(Guid catalogId, Guid categoryId, CancellationToken ct);
+    Task<IReadOnlyList<ProductSummary>> GetProductsAsync(Guid catalogId, CancellationToken ct);
+    Task<ProductSummary> CreateProductAsync(Guid catalogId, CreateProductRequest request, CancellationToken ct);
+    Task<ProductSummary> UpdateProductAsync(Guid catalogId, Guid productId, UpdateProductRequest request, CancellationToken ct);
+    Task ArchiveProductAsync(Guid catalogId, Guid productId, CancellationToken ct);
+    Task<PublicCatalog> GetPublicCatalogAsync(string slug, CancellationToken ct);
+}
+
