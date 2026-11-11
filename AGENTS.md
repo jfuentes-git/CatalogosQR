@@ -20,7 +20,23 @@
 - Los precios, límites y parámetros comerciales deben ser configurables; no codificar importes como reglas de negocio.
 
 ## Documentación y cambios
+- En Angular, separar los templates HTML y los estilos del código TypeScript del componente. Usar CSS plano; justificar el uso de Sass antes de incorporarlo.
 - Actualizar la documentación de arquitectura y este archivo cuando cambien decisiones permanentes.
 - Registrar decisiones relevantes, alternativas y consecuencias en documentos de arquitectura (ADR) cuando el proyecto tenga decisiones aprobadas.
 - Implementar únicamente lo solicitado y aprobado por el usuario. El usuario puede aprobar expresamente varias etapas en una misma instrucción; respetar el orden y validar cada etapa antes de continuar.
 - No aplicar migraciones automáticamente al iniciar producción; revisar scripts o bundles y desplegar con respaldo y ventana controlada.
+
+## Personalización digital y captura de pantalla
+- La edición del diseño digital requiere Premium vigente y autorización de propietario/administrador comprobada en backend; la UI nunca concede el entitlement.
+- En una aplicación web no se debe prometer ni simular bloqueo confiable de capturas de pantalla del sistema operativo. Documentar cualquier marca de agua como disuasión visual, no como protección técnica contra captura.
+## Límites de planes y conectividad
+- `SubscriptionPlans` en SQL Server es la fuente de verdad de precios y límites. La API valida cuotas al momento de cada escritura; el frontend solo presenta datos recibidos de la API y no incluye valores de sustitución.
+- El alta de cuenta y negocio requiere persistencia SQL transaccional. Si la base de datos no está disponible, no simular registro local ni confirmar la cuenta como creada; informar el error y volver a consultar la configuración al recuperar conectividad.
+- INVENTORY y ORDERS son modulos Premium independientes. Requieren Premium vigente y activacion manual por superadministrador. No agregar cobros por modulo ni WhatsApp Business API sin aprobacion.
+- Los pedidos publicos se guardan como PendingConfirmation antes de abrir WhatsApp con un mensaje prellenado. Nunca enviar automaticamente. La persistencia no depende de que el visitante envie el mensaje.
+- ControlStockEnabled pertenece a cada tenant y comienza desactivado. Si se activa, descontar al aceptar; devolver existencias al cancelar antes de entregar. Si se cancela despues de entregar, conservar saldo y avisar internamente que se registre una entrada cuando vuelva a existir el producto.- La pantalla superadmin muestra el plan y vigencia actuales por negocio. Deshabilita Activar para Free/Premium vencido, pero el backend debe seguir comprobando Premium vigente al procesar la activacion.
+
+## Regla permanente de vencimiento de Premium
+- La autenticacion y el acceso a datos del negocio siguen disponibles tras vencer Premium. Se aplica un periodo de gracia configurable (`Subscriptions:GracePeriodDays`, inicial 5 dias); despues se usan los limites y permisos Free vigentes de SQL Server.
+- Los productos conservados que excedan la cuota Free permanecen visibles, pero el backend impide editarlos, archivarlos o agregarles imagenes. La interfaz muestra su estado de solo lectura; el frontend nunca sustituye la autorizacion del backend.
+- No borrar datos al vencer ni al suspender una expansion. Registrar la expiracion de Premium en el historial de suscripciones y restaurar permisos al reactivarla.

@@ -20,6 +20,7 @@ public sealed class Business : ITenantOwned
     public string Name { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public string? WhatsAppNumber { get; set; }
     public string TimeZoneId { get; set; } = "America/Mexico_City";
     public string DefaultCurrency { get; set; } = "MXN";
     public byte Status { get; set; }

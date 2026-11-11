@@ -13,7 +13,7 @@ El diseño debe evitar que las operaciones manuales de la primera etapa bloqueen
 
 | Etapa | Incluye | Fuera del alcance de esa etapa |
 |---|---|---|
-| 1 — Validación | Landing, registro, catálogo gratuito de hasta 3 productos y 1 categoría, QR funcional con marca de agua, activación premium por transferencia, administración manual de suscripciones y registro manual de pagos, CFDI emitido externamente, documentación y soporte | Cobro automático, emisión fiscal dentro de la plataforma |
+| 1 — Validación | Landing, registro, catálogo gratuito de hasta 5 productos y 1 categoría, QR funcional con marca de agua, activación premium por transferencia, administración manual de suscripciones y registro manual de pagos, CFDI emitido externamente, documentación y soporte | Cobro automático, emisión fiscal dentro de la plataforma |
 | 2 — Cobros | Pasarela, renovaciones recurrentes, webhooks, activación/suspensión automática e historial de transacciones | PAC y emisión de CFDI, salvo aprobación como alcance separado |
 | 3 — Fiscal | Integración PAC, emisión y cancelación de CFDI, factura global cuando corresponda, reportes de ingresos e IVA | La determinación fiscal automática sin reglas y revisión apropiadas |
 
@@ -121,7 +121,7 @@ Separar **Plan** (oferta configurable), **Subscription** (contrato/periodo), **P
 - Definir planes/versiones y capturar importe/condiciones aplicables al contratar; cambios de precio afectan nuevas contrataciones salvo decisión explícita.
 - Máquina de estados sugerida para revisión: `PendingActivation`, `Active`, `PastDue`, `Suspended`, `Canceled`, `Expired`. Acordar transiciones, periodo de gracia, fecha de corte, renovaciones y reactivación antes del código.
 - Etapa 1: usuario solicita premium; operador revisa transferencia y registra pago; operador activa o extiende suscripción. Cambios auditados y con actor/motivo. No asumir conciliación bancaria automática.
-- Evaluar límites/funcionalidades en backend mediante políticas de entitlements. Etapa 1: catálogo gratuito admite tres productos y una categoría; QR está disponible con marca de agua. Premium habilita capacidades que el negocio defina antes de implementar.
+- Evaluar límites/funcionalidades en backend mediante políticas de entitlements. Etapa 1: catálogo gratuito admite cinco productos y una categoría; QR está disponible con marca de agua. Premium habilita capacidades que el negocio defina antes de implementar.
 - Entitlements pueden derivarse del plan activo y aceptar ajustes administrativos temporales auditados. Evitar almacenar permisos distintos en varios módulos.
 - La expiración/suspensión requiere una política acordada y un mecanismo de ejecución (proceso programado en la etapa correspondiente); no presumir comportamiento por retraso de pago.
 

@@ -10,9 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CatalogosQR.Infrastructure.Identity;
 
-public sealed class RegistrationService(
-    CatalogosQrDbContext db,
-    UserManager<ApplicationUser> users) : IRegistrationService
+public sealed
+    class RegistrationService(CatalogosQrDbContext db, UserManager<ApplicationUser> users) : IRegistrationService
 {
     private static readonly Guid OwnerRoleId = Guid.Parse("20000000-0000-0000-0000-000000000001");
 

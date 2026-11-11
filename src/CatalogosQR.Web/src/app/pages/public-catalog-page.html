@@ -1,0 +1,88 @@
+@if (loading()) {
+  <main class="public-state"><span class="brand-mark">c.</span><p>Abriendo el catálogo…</p></main>
+} @else if (catalog()) {
+  <main class="public-page" [class.customized]="!!catalog()?.design"
+    [style.--catalog-background-image]="catalog()?.design ? catalogBackgroundImage(catalog()!.design!.backgroundCode) : null"
+    [style.--brand-primary]="catalog()?.design?.primaryColor || null"
+    [style.--brand-accent]="catalog()?.design?.accentColor || null"
+    [attr.data-background]="catalog()?.design?.backgroundCode || null"
+    [attr.data-theme]="catalog()?.design?.themeCode || null"
+    [attr.data-font]="catalog()?.design?.fontCode || null">
+    <header class="public-header">
+  <a class="brand" href="/"><span class="brand-mark">c.</span><span>catálogos<span class="brand-light">qr</span></span></a>
+  <div class="public-header-actions">
+    <a class="exit-catalog-button" [routerLink]="editorCatalogId() ? ['/app/catalogs', editorCatalogId()] : ['/']" aria-label="Salir del catalogo y regresar al inicio">Salir del catalogo</a>
+    @if (catalog()?.ordersEnabled && receipt()) {
+      <button class="new-order-button" type="button" (click)="startNewOrder()" [disabled]="reloadingCatalog()">
+        {{ reloadingCatalog() ? 'Cargando catalogo...' : 'Generar un nuevo pedido' }}
+      </button>
+    } @else if (catalog()?.ordersEnabled && cartCount() > 0) {
+      <button class="cart-trigger" type="button" (click)="cartOpen.set(!cartOpen())" aria-label="Abrir carrito">
+        Carrito <span>{{ cartCount() }}</span>
+      </button>
+    }
+  </div>
+</header>
+    @if (receipt()) {<div class="order-sent-status" role="status"><strong>Solicitud registrada</strong><span>Folio {{ receipt()?.orderNumber }}. El catálogo sigue disponible y puedes iniciar un nuevo pedido cuando lo necesites.</span>@if (whatsappFallbackUrl()) {<a [href]="whatsappFallbackUrl()" target="_blank" rel="noopener noreferrer">Abrir el mensaje de WhatsApp de esta solicitud ↗</a>}</div>}
+    @if (orderError() && !cartOpen()) {<div class="order-error" role="alert">{{ orderError() }}</div>}
+    <section class="public-hero">
+      <span class="eyebrow">CATÁLOGO DIGITAL</span>
+      @if (catalog()?.design?.logoId) {<img class="business-logo" [src]="api.designLogoUrl(catalog()!.design!.logoId!)" [alt]="catalog()?.design?.brandName">}
+      <h1>{{ catalog()?.design?.brandName || catalog()?.businessName }}</h1>
+      <p>{{ catalog()?.catalogName }}</p>
+    </section>
+    <nav class="category-tabs" aria-label="Categorías del catálogo">
+      <button type="button" [class.active]="selectedCategory() === null" (click)="selectedCategory.set(null)">Todo</button>
+      @for (category of catalog()?.categories; track category.id) {
+        <button type="button" [class.active]="selectedCategory() === category.id" (click)="selectedCategory.set(category.id)">{{ category.name }}</button>
+      }
+    </nav>
+    <section class="public-products">
+      @for (product of visibleProducts(); track product.id) {
+        <article class="public-product">
+          @if (product.imageIds.length) {<img [src]="imageUrl(product.imageIds[0])" [alt]="product.name" [attr.loading]="selectedCategory() ? 'eager' : 'lazy'">}
+          @else {<div class="product-placeholder"><span>✳</span></div>}
+          <div class="public-product-info">
+            <div class="product-title-row"><h2>{{ product.name }}</h2>@if (catalog()?.ordersEnabled && !receipt()) {<div class="product-order-actions"><button type="button" class="add-button" (click)="addProduct(product.id)" [attr.aria-label]="'Agregar ' + product.name + ' al carrito'">+</button><button type="button" class="product-cart-button" (click)="addProductAndOpenCart(product.id)" [attr.aria-label]="'Enviar pedido con ' + product.name" title="Enviar pedido"><span aria-hidden="true">🛒</span><span class="send-order-tooltip" aria-hidden="true">Enviar pedido</span></button></div>}</div>
+            @if (product.description) {<p>{{ product.description }}</p>}
+            <strong>{{ product.price | currency:product.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+            @if (catalog()?.ordersEnabled && cart()[product.id]) {<small class="in-cart">{{ cart()[product.id] }} en tu carrito</small>}
+          </div>
+        </article>
+      } @empty {<div class="empty">Todavía no hay productos en esta categoría.</div>}
+    </section>
+
+    @if (catalog()?.ordersEnabled && cartOpen() && cartCount() > 0 && !receipt()) {
+      <section id="order-panel" class="order-panel" aria-labelledby="order-title">
+        <div class="order-panel-heading"><div><span class="eyebrow">TU SOLICITUD</span><h2 id="order-title">Confirma tu pedido</h2></div><button type="button" class="close-button" (click)="cartOpen.set(false)" aria-label="Cerrar carrito">×</button></div>
+        <div class="cart-lines">
+          @for (item of cartItems(); track item.id) {
+            <div class="cart-line"><div><strong>{{ item.name }}</strong><small>{{ item.price | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }} c/u</small></div><div class="quantity-control"><button type="button" (click)="changeQuantity(item.id,-1)" [attr.aria-label]="'Quitar una unidad de ' + item.name">−</button><span>{{ item.quantity }}</span><button type="button" (click)="changeQuantity(item.id,1)" [attr.aria-label]="'Agregar una unidad de ' + item.name">+</button></div><strong>{{ item.lineTotal | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          }
+        </div>
+        <div class="subtotal-row"><span>Total</span><strong>{{ subtotal() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+        <p class="delivery-note">CatalogosQR no calcula ni agrega cargos de envio.</p>
+        <form class="order-form" (ngSubmit)="requestOrderConfirmation()" #orderForm="ngForm">
+          <label>Tu nombre<input name="customerName" [(ngModel)]="customerName" required maxlength="160" autocomplete="name" placeholder="Nombre y apellido"></label>
+          <label>Telefono o WhatsApp<input name="customerPhone" [(ngModel)]="customerPhone" required maxlength="40" autocomplete="tel" inputmode="tel" placeholder="10 digitos o numero internacional"></label>
+          <label>Forma de entrega<select name="fulfillmentType" [(ngModel)]="fulfillmentType"><option [ngValue]="0">Entrega a domicilio</option><option [ngValue]="1">Recoleccion</option><option [ngValue]="2">Consumo en el negocio</option></select></label>
+          @if (fulfillmentType === 0) {<label>Direccion de entrega<textarea name="deliveryAddress" [(ngModel)]="deliveryAddress" required maxlength="500" rows="2" placeholder="Calle, numero, colonia y referencias"></textarea></label>}
+          @if (fulfillmentType === 2) {<label>Numero de mesa<input name="tableNumber" [(ngModel)]="tableNumber" required maxlength="40" placeholder="Ej. Mesa 4"></label>}
+          <label>Nota o indicaciones <span>Opcional</span><textarea name="notes" [(ngModel)]="notes" maxlength="1000" rows="2" placeholder="Referencias o indicaciones del pedido"></textarea></label>
+          @if (orderError()) {<div class="order-error" role="alert">{{ orderError() }}</div>}
+          <button class="button submit-order" type="submit" [disabled]="orderForm.invalid || submitting()">Revisar y pedir por WhatsApp <span aria-hidden="true">↗</span></button>
+          <small>Antes de registrar tu solicitud, revisa cantidades e importes.</small>
+        </form>
+        <dialog #orderConfirmDialog class="order-confirm-dialog" aria-labelledby="order-confirm-title" aria-describedby="order-confirm-description">
+          <span class="eyebrow">REVISA TU SOLICITUD</span><h2 id="order-confirm-title">Confirma tu pedido</h2><p id="order-confirm-description">Verifica la cantidad y el costo de cada producto. ¿Quieres confirmar la solicitud?</p>
+          <div class="confirmation-lines">@for (item of cartItems(); track item.id) {<div class="confirmation-line"><div><strong>{{ item.name }}</strong><small>{{ item.quantity }} × {{ item.price | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }} cada uno</small></div><strong>{{ item.lineTotal | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>}</div>
+          <div class="subtotal-row"><span>Total de la solicitud</span><strong>{{ subtotal() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          <div class="confirm-actions"><button type="button" class="text-button" (click)="orderConfirmDialog.close()">Seguir revisando</button><button type="button" class="button" (click)="submitOrder()" [disabled]="submitting()">{{ submitting() ? 'Registrando…' : 'Confirmar solicitud' }}</button></div>
+        </dialog>
+      </section>
+    }
+    <footer class="public-footer"><span>@if (catalog()?.design) {Catálogo de <strong>{{ catalog()?.design?.brandName || catalog()?.businessName }}</strong>} @else {Catálogo presentado con <strong>CatálogosQR</strong>}</span><a href="/">Crea el tuyo <span>↗</span></a></footer>
+  </main>
+} @else {
+  <main class="public-state"><div class="error-mark">!</div><h1>Catálogo no disponible</h1><p>{{ error() }}</p><a href="/">Ir al inicio de CatálogosQR</a></main>
+}

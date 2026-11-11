@@ -1,0 +1,11 @@
+<section class="page-head"><div><p class="eyebrow">CRECE A TU RITMO</p><h1>Expansiones</h1><p>Inventario y pedidos se activan por separado para cada negocio.</p></div></section>
+@if (loading()) { <p class="state">Consultando disponibilidad…</p> }
+@if (error()) { <p class="alert">{{ error() }}</p> }
+<div class="cards">@for (module of modules(); track module.moduleCode) {
+  <article class="module-card"><div class="card-top"><span class="icon">{{ module.moduleCode === 'INVENTORY' ? '▦' : '↗' }}</span><span class="badge" [class.active]="module.isAvailable">{{ label(module) }}</span></div>
+    <h2>{{ module.moduleName }}</h2><p>{{ description(module.moduleCode) }}</p>
+    @if (module.endsAtUtc) { <small>Vigente hasta {{ module.endsAtUtc | date:'mediumDate':'':'es-MX' }}</small> }
+    @if (module.isAvailable) { <a class="button" [routerLink]="module.moduleCode === 'INVENTORY' ? '/app/inventory' : '/app/orders'">Abrir módulo</a> }
+    @else { <p class="hint">La activación se gestiona con el administrador de CatálogosQR. Se requiere una suscripción Premium vigente.</p> }
+  </article>
+}</div>

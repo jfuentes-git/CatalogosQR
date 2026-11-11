@@ -11,7 +11,7 @@
 3. Los planes y módulos son datos de plataforma, no tenant-scoped. Sus versiones/configuración se modifican de forma controlada; contrataciones conservan snapshots de precio, moneda y condiciones.
 4. Suscripciones, pagos y facturación son agregados separados. El vínculo de pago con suscripción es opcional para pagos no recurrentes u operaciones futuras; factura-pago es N:M mediante `InvoicePayments`.
 5. Activar o desactivar un módulo cambia el acceso efectivo; no borra su suscripción ni su información. Datos de módulos conservan TenantId y tienen estado/archivo lógico.
-6. Límites, precios, cuota incluida y disponibilidad son datos configurables por versión de plan y módulos. Una fila inicial de plan Free configurada con 1 catálogo, 1 categoría y 3 productos cumple la regla, sin constantes en código.
+6. Límites, precios, cuota incluida y disponibilidad son datos configurables por versión de plan y módulos. Una fila inicial de plan Free configurada con 1 catálogo, 1 categoría y 5 productos cumple la regla, sin constantes en código.
 7. El historial importante es append-only desde la aplicación. Una actualización de estado crea evento/historial en la misma transacción; no se sustituye el estado actual por una consulta costosa del historial.
 8. `Invoices` admite documentos externos en etapa 1 mediante origen `External`; campos de integración PAC permanecen opcionales hasta etapa 3. No se guardan certificados ni secretos.
 
@@ -260,7 +260,7 @@ builder.Entity<Product>(b =>
 
 Para `CategoryId` nullable, mapear relación opcional compuesta y verificar generación SQL con provider SQL Server. En producción los filtros no deben ocultar el manejo de consultas administrativas; cualquier bypass debe estar encapsulado en servicios autorizados, auditados y explícitos. Añadir FK compuestas equivalentes para catalog-product, catalog-category, product-image, tenant-payment, tenant-subscription, order-item-order, e inventario.
 
-Límites agregados (3 productos, 1 categoría) no se implementan como `HasCheckConstraint` porque son conteos. Application evalúa entitlement y crea dentro de una transacción con aislamiento/locking apropiado para evitar que dos peticiones concurrentes excedan el límite; registrar un contador materializado solo si mediciones justifican complejidad y existe estrategia de reconciliación.
+Límites agregados (5 productos, 1 categoría) no se implementan como `HasCheckConstraint` porque son conteos. Application evalúa entitlement y crea dentro de una transacción con aislamiento/locking apropiado para evitar que dos peticiones concurrentes excedan el límite; registrar un contador materializado solo si mediciones justifican complejidad y existe estrategia de reconciliación.
 
 ## 7. Migraciones y despliegue
 
@@ -286,3 +286,37 @@ Límites agregados (3 productos, 1 categoría) no se implementan como `HasCheckC
 9. Decidir estrategia de ID (Guid generado por app frente a `NEWSEQUENTIALID`) y estado/soft delete en detalle.
 
 **Criterio de avance:** tras revisión, convertir decisiones aceptadas en ADR y especificar primero las tablas de etapa 1. No generar migraciones ni funcionalidad hasta aprobación del diseño.
+
+## 9. Agregado propuesto: personalización Premium por catálogo
+
+La propuesta aditiva para colores, tipografía, logo, marca y temas está en [personalizacion-catalogo-propuesta.md](personalizacion-catalogo-propuesta.md). Añade conceptualmente `CatalogDesigns` (una configuración por catálogo) y `CatalogAssets` (logo independiente de `ProductImages`), con `TenantId`, claves foráneas compuestas, concurrencia optimista y conservación al vencer o desactivar Premium. El acceso dependerá del entitlement efectivo ya centralizado.
+
+La propuesta comercial confirmada es: PDF impreso personalizado solo para Premium, con identidad del catálogo digital; compra inicial única de hasta 50 productos a $500 + IVA por catálogo; productos adicionales a $10 + IVA acumulativos después de aprobación administrativa. Se propone `CatalogPdfPurchases`, ligado a Payment y Catalog, para guardar snapshots de importe/IVA/capacidad y estado de validación. La capacidad pagada es independiente de Subscription. El PDF se genera bajo demanda sin almacenar el archivo. El catálogo digital Premium sigue mostrando todos los productos permitidos por su plan; Free conserva solo el nombre centrado y no descarga PDF impreso.
+
+Extensión propuesta de `Payments`: `Purpose` distingue activación Premium, compra PDF inicial y compra de capacidad adicional; `SubscriptionId` solo se asigna al pago de suscripción. `CatalogPdfPurchases` guarda `CatalogId`, `TenantId`, `PaymentId`, tipo de compra, cantidad cotizada/concedida, subtotal, tasa/impuesto, total y estado de revisión. Índices/FK compuestos deben comprobar el mismo tenant para `Catalogs` y `Payments`; `PaymentId` es único, capacidad positiva, importes no negativos, `RowVersion` para cambios y `NoAction` para borrado. Solo una compra PDF aprobada incrementa capacidad; no se elimina al vencer Premium.
+
+Esta extensión está **pendiente de revisión**: no se han creado tablas, migraciones ni relaciones en EF Core. Las rutas candidatas y los controles de validación se describen en el documento vinculado; no representan contratos implementados.
+
+### Estado actualizado de la personalización digital
+
+La configuración digital Premium ya se implementó en EF Core y la migración `CatalogDesignAndAssets`. El modelo en código usa `CatalogDesigns` con `ThemeCode`, `FontCode`, `PrimaryColor`, `AccentColor`, `BrandName` y `LogoAssetId`; `CatalogAssets` guarda por separado los metadatos y clave de almacenamiento del logo. La FK compuesta mantiene el logo en el mismo tenant y catálogo. La etapa PDF descrita arriba sigue pendiente y no tiene tablas ni migración.
+## Límite de productos Free actualizado
+
+La configuración inicial de `SubscriptionPlans.ProductLimit` para `FREE` es 5 y se actualiza con la migración `FreePlanFiveProducts`, sin editar migraciones históricas. No se copia el límite a `Subscription`; las validaciones y DTOs leen el plan asociado desde SQL Server. Por ello, un cambio posterior de 5 a 3 o de 5 a 10 es efectivo en la siguiente lectura/operación para todas las suscripciones vinculadas al registro de ese plan. Los productos existentes no se eliminan ni se ocultan al reducir la cuota.
+## Fondos Premium del catálogo digital
+
+`CatalogDesigns.BackgroundCode nvarchar(50) NOT NULL DEFAULT 'none'` guarda una clave de un catálogo cerrado de 30 fondos locales y un valor para quitar el fondo. La migración `CatalogBackgroundPresets` es aditiva y asigna `none` a registros actuales. El código se valida en el contrato del backend; nunca se persiste una URL enviada por el navegador. La referencia no requiere tabla de recursos ni relaciones adicionales porque los fondos son archivos estáticos versionados junto con el frontend. El mismo tenant y catálogo siguen protegidos por las relaciones y el servicio de diseño existentes.
+
+## Modelo implementado: expansiones de inventario y pedidos
+
+La migracion `InventoryOrdersModules` agrega `PlatformModules` y `TenantModuleSubscriptions` para otorgar `INVENTORY` y `ORDERS` de forma independiente. La suscripcion conserva estado, inicio, vencimiento, usuario que otorgo y motivo. Requiere Premium vigente. Suspender un modulo no elimina sus datos.
+
+`InventorySettings` contiene una fila por tenant con `ControlStockEnabled`, falso por defecto. `InventoryItems` relaciona un producto del mismo tenant con saldo, unidad, minimo y estado. `InventoryMovements` conserva delta, tipo, fecha, usuario, pedido opcional, clave de idempotencia y nota. El saldo y su movimiento se guardan en una misma transaccion.
+
+`Orders` guarda tenant, catalogo, folio, estado, cliente/contacto, modalidad, direccion o mesa, notas, moneda, subtotal, fechas y clave de idempotencia. `OrderItems` conserva snapshots de producto, SKU, precio, cantidad y total; `ProductId` puede quedar nulo para preservar el historial si el producto deja de existir. `OrderStatusHistory` conserva transiciones, fecha, actor y nota. `BusinessNotifications` es interna al tenant y apunta a miembro y pedido.
+
+Se conservan las claves compuestas por tenant y los filtros globales de EF Core. Pedidos funciona sin Inventario. Con control activo, el descuento ocurre al aceptar; una cancelacion antes de entrega devuelve existencias; una cancelacion despues de entregar conserva el saldo y genera una notificacion interna para registrar manualmente la entrada cuando el producto vuelva a estar disponible. Los datos permanecen al suspender la expansion.
+
+## Decision de modelo: Premium vencido
+
+No se agrega una suscripcion Free duplicada ni se modifica la identidad del registro de suscripcion Premium al degradar. El plan efectivo Free se calcula contra `SubscriptionPlans` y el periodo de gracia configurable. Al terminar la gracia, un proceso hospedado marca la suscripcion Premium como `Expired` y registra la transicion en `SubscriptionHistory`. No se requiere migracion SQL para esta regla. Todos los productos persisten y siguen publicados; la API restringe modificaciones por la cuota Free vigente.

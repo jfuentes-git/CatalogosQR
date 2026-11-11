@@ -1,5 +1,6 @@
 using CatalogosQR.Application.Catalogs;
 using CatalogosQR.Application.Common;
+using CatalogosQR.Application.Entitlements;
 using CatalogosQR.Domain.Catalog;
 using CatalogosQR.Domain.Shared;
 using CatalogosQR.Infrastructure.Persistence;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CatalogosQR.Infrastructure.Catalogs;
 
-public sealed class CatalogMediaService(CatalogosQrDbContext db, ITenantContext tenantContext, IImageStorage storage) : ICatalogMediaService
+public sealed class CatalogMediaService(CatalogosQrDbContext db, ITenantContext tenantContext, IImageStorage storage, IEntitlementService entitlements) : ICatalogMediaService
 {
     private const int MaximumImageBytes = 5 * 1024 * 1024;
 
@@ -18,6 +19,8 @@ public sealed class CatalogMediaService(CatalogosQrDbContext db, ITenantContext 
         if (bytes.Length is 0 or > MaximumImageBytes) throw new BusinessRuleException("La imagen debe medir entre 1 byte y 5 MB.");
         var extension = ValidateImage(bytes, contentType);
         var product = await db.Products.SingleOrDefaultAsync(x => x.Id == productId, ct) ?? throw new KeyNotFoundException("Producto no encontrado.");
+        if (!await entitlements.IsProductWithinLimitAsync(product.CatalogId, productId, ct))
+            throw new BusinessRuleException("No se pueden agregar imágenes a un producto que excede el límite vigente del plan gratuito.");
         var key = await storage.SaveAsync(tenantId, bytes, extension, ct);
         var image = new ProductImage { TenantId = tenantId, ProductId = product.Id, StorageKey = key, ContentType = contentType, SizeBytes = bytes.Length, AltText = string.IsNullOrWhiteSpace(altText) ? null : altText.Trim()[..Math.Min(altText.Trim().Length, 250)], IsPrimary = !await db.ProductImages.AnyAsync(x => x.ProductId == productId, ct) };
         db.ProductImages.Add(image);

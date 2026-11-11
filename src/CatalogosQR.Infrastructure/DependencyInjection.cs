@@ -7,13 +7,17 @@ using CatalogosQR.Infrastructure.Catalogs;
 using CatalogosQR.Application.Payments;
 using CatalogosQR.Infrastructure.Payments;
 using CatalogosQR.Application.Entitlements;
-using CatalogosQR.Infrastructure.Entitlements;
 using CatalogosQR.Application.Subscriptions;
 using CatalogosQR.Infrastructure.Subscriptions;
+using CatalogosQR.Application.Inventory;
+using CatalogosQR.Infrastructure.Inventory;
+using CatalogosQR.Application.Orders;
+using CatalogosQR.Infrastructure.Orders;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using CatalogosQR.Infrastructure.Entitlements;
 
 namespace CatalogosQR.Infrastructure;
 
@@ -29,11 +33,19 @@ public static class DependencyInjection
         services.AddScoped<IRegistrationService, RegistrationService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<ICatalogMediaService, CatalogMediaService>();
+        services.AddScoped<ICatalogDesignService, CatalogDesignService>();
         services.AddScoped<IQrCodeService, QrCodeService>();
         services.AddSingleton<IImageStorage, LocalImageStorage>();
         services.AddScoped<IManualPaymentService, ManualPaymentService>();
         services.AddScoped<IEntitlementService, PlanEntitlementService>();
+        services.Configure<SubscriptionEntitlementOptions>(configuration.GetSection("Subscriptions"));
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IPublicPlanQueryService, PublicPlanQueryService>();
+        services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IPlatformModuleService, PlatformModuleService>();
+        services.AddHostedService<SubscriptionExpiryHostedService>();
+
         services.AddIdentityApiEndpoints<ApplicationUser>(options =>
         {
             options.User.RequireUniqueEmail = true;
@@ -42,8 +54,10 @@ public static class DependencyInjection
             options.Password.RequireUppercase = true;
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+
         }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<CatalogosQrDbContext>()
           .AddClaimsPrincipalFactory<PlatformClaimsPrincipalFactory>();
+
         return services;
     }
 }

@@ -14,12 +14,15 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
         var userValue = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (Guid.TryParse(userValue, out var userId))
         {
+            tenantContext.UserId = userId;
             var memberships = db.TenantUsers.Where(x => x.UserId == userId && x.Status == 1);
             var tenantKey = context.Request.Headers["X-Tenant-Key"].FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(tenantKey))
                 memberships = memberships.Where(x => db.Tenants.Any(t => t.Id == x.TenantId && t.Key == tenantKey && t.Status == Domain.Shared.TenantStatus.Active));
-            var tenantId = await memberships.Select(x => (Guid?)x.TenantId).FirstOrDefaultAsync(context.RequestAborted);
-            tenantContext.TenantId = tenantId;
+            var membership = await memberships.Join(db.DomainRoles, x => x.RoleId, x => x.Id, (membership, role) => new { membership.TenantId, role.Code })
+                .Select(x => new { TenantId = (Guid?)x.TenantId, x.Code }).FirstOrDefaultAsync(context.RequestAborted);
+            tenantContext.TenantId = membership?.TenantId;
+            tenantContext.CanManageCatalogDesign = tenantContext.IsPlatformAdmin || membership?.Code == "OWNER";
         }
         await next(context);
     }

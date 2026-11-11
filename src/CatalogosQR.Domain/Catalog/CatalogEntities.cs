@@ -53,3 +53,25 @@ public sealed class QrConfiguration : TenantEntity, ITenantOwned
     public bool IsActive { get; set; } = true;
 }
 
+public sealed class CatalogDesign : TenantEntity, ITenantOwned
+{
+    public Guid CatalogId { get; set; }
+    public string ThemeCode { get; set; } = "classic";
+    public string FontCode { get; set; } = "sans";
+    public string BackgroundCode { get; set; } = "none";
+    public string PrimaryColor { get; set; } = "#118477";
+    public string AccentColor { get; set; } = "#f0b36a";
+    public string? BrandName { get; set; }
+    public Guid? LogoAssetId { get; set; }
+}
+
+public sealed class CatalogAsset : TenantEntity, ITenantOwned
+{
+    public Guid CatalogId { get; set; }
+    public string AssetType { get; set; } = "Logo";
+    public string StorageKey { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
+}
+

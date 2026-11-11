@@ -36,9 +36,10 @@ public sealed class UpdateProductRequest : CreateProductRequest { }
 
 public sealed record CatalogSummary(Guid Id, string Name, string Slug, string? Description, string Status, DateTime? PublishedAtUtc);
 public sealed record CategorySummary(Guid Id, string Name, int SortOrder, bool IsActive);
-public sealed record ProductSummary(Guid Id, string Name, string? Description, string? Sku, decimal Price, string Currency, string Status, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
-public sealed record PublicProductSummary(string Name, string? Description, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
-public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products);
+public sealed record ProductSummary(Guid Id, string Name, string? Description, string? Sku, decimal Price, string Currency, string Status, Guid? CategoryId, IReadOnlyList<Guid> ImageIds, bool IsReadOnly = false);
+public sealed record PublicProductSummary(Guid Id, string Name, string? Description, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
+public sealed record PublicCatalogDesign(string BrandName, string ThemeCode, string FontCode, string PrimaryColor, string AccentColor, Guid? LogoId, string BackgroundCode);
+public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null);
 
 public interface ICatalogService
 {

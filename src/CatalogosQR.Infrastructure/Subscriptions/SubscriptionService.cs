@@ -1,5 +1,6 @@
 using System.Data;
 using CatalogosQR.Application.Common;
+using CatalogosQR.Application.Entitlements;
 using CatalogosQR.Application.Subscriptions;
 using CatalogosQR.Domain.Commerce;
 using CatalogosQR.Domain.Shared;
@@ -9,13 +10,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CatalogosQR.Infrastructure.Subscriptions;
 
-public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext tenantContext) : ISubscriptionService
+public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext tenantContext, IEntitlementService entitlements) : ISubscriptionService
 {
     public async Task<SubscriptionSummary?> GetCurrentAsync(CancellationToken ct)
     {
         RequireTenant();
         var item = await db.Subscriptions.AsNoTracking().OrderByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
-        return item is null ? null : ToSummary(item);
+        return item is null ? null : await ToSummaryAsync(item, ct);
     }
 
     public async Task<IReadOnlyList<SubscriptionHistoryItem>> GetHistoryAsync(CancellationToken ct)
@@ -50,7 +51,7 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
         subscription.UpdatedAtUtc = now;
         db.SubscriptionHistory.Add(new SubscriptionHistory { TenantId = subscription.TenantId, SubscriptionId = subscription.Id, EventType = 4, FromStatus = previous, ToStatus = next, EffectiveAtUtc = now, ActorUserId = actorUserId, Reason = request.Reason?.Trim() ?? "Cambio manual por superadministrador." });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-        return ToSummary(subscription);
+        return await ToSummaryAsync(subscription, ct);
     }
 
     private void RequireTenant()
@@ -63,5 +64,27 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
         if (!tenantContext.IsPlatformAdmin) throw new UnauthorizedAccessException();
     }
 
-    private static SubscriptionSummary ToSummary(Subscription x) => new(x.Id, x.PlanCode, x.PlanVersion, x.Status.ToString(), x.StartedAtUtc, x.CurrentPeriodStartUtc, x.CurrentPeriodEndUtc);
+    private async Task<SubscriptionSummary> ToSummaryAsync(Subscription x, CancellationToken ct)
+    {
+        var plan = await db.SubscriptionPlans.AsNoTracking().SingleAsync(p => p.Id == x.SubscriptionPlanId, ct);
+        var access = await entitlements.GetPremiumAccessStateAsync(x.TenantId, ct);
+        var isPremiumPlan = !plan.IsFree;
+        var effectivePlan = plan;
+        var status = x.Status.ToString();
+        if (isPremiumPlan && !access.HasAccess)
+        {
+            effectivePlan = await db.SubscriptionPlans.AsNoTracking()
+                .Where(p => p.Code == "FREE" && p.IsFree && p.IsPublished && p.EffectiveFromUtc <= DateTime.UtcNow &&
+                            (!p.EffectiveToUtc.HasValue || p.EffectiveToUtc > DateTime.UtcNow))
+                .OrderByDescending(p => p.Version).FirstAsync(ct);
+            if (x.Status == SubscriptionStatus.Active && x.CurrentPeriodEndUtc.HasValue && x.CurrentPeriodEndUtc.Value <= DateTime.UtcNow)
+                status = SubscriptionStatus.Expired.ToString();
+        }
+
+        return new SubscriptionSummary(x.Id, x.PlanCode, x.PlanVersion, status, x.StartedAtUtc,
+            x.CurrentPeriodStartUtc, x.CurrentPeriodEndUtc, effectivePlan.CatalogLimit,
+            effectivePlan.CategoryLimit, effectivePlan.ProductLimit,
+            access.HasAccess ? plan.Code : effectivePlan.Code, access.HasAccess, access.IsInGracePeriod,
+            access.GracePeriodEndsAtUtc);
+    }
 }

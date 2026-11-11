@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CatalogosQR.Application.Subscriptions;
 
-public sealed record SubscriptionSummary(Guid Id, string PlanCode, int PlanVersion, string Status, DateTime? StartedAtUtc, DateTime? CurrentPeriodStartUtc, DateTime? CurrentPeriodEndUtc);
+public sealed record SubscriptionSummary(Guid Id, string PlanCode, int PlanVersion, string Status, DateTime? StartedAtUtc, DateTime? CurrentPeriodStartUtc, DateTime? CurrentPeriodEndUtc, int CatalogLimit, int CategoryLimit, int ProductLimit, string? EffectivePlanCode = null, bool HasPremiumAccess = false, bool IsInGracePeriod = false, DateTime? GracePeriodEndsAtUtc = null);
 public sealed record SubscriptionHistoryItem(Guid Id, Guid SubscriptionId, string? FromStatus, string? ToStatus, DateTime EffectiveAtUtc, Guid? ActorUserId, string? Reason);
 public sealed record AdminSubscriptionItem(Guid Id, Guid TenantId, string BusinessName, string PlanCode, string Status, DateTime? StartedAtUtc, DateTime? CurrentPeriodEndUtc);
 

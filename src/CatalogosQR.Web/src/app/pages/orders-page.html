@@ -1,0 +1,37 @@
+<section class="page-head"><div><span class="eyebrow">MÓDULO PREMIUM</span><h1>Pedidos</h1><p>Revisa las solicitudes, confirma y da seguimiento desde tu negocio.</p></div><button class="refresh" type="button" (click)="load()">Actualizar</button></section>
+@if (error()) {<div class="alert error" role="alert">{{ error() }}</div>}
+@if (success()) {<div class="alert success" role="status">{{ success() }}</div>}
+
+<section class="whatsapp-config">
+  <div class="whatsapp-icon">◉</div><div class="whatsapp-copy"><strong>WhatsApp del negocio</strong><p>El comprador podrá abrir este chat con el pedido preparado. Él debe pulsar Enviar; el pedido ya se guarda en CatálogosQR.</p></div>
+  <form (ngSubmit)="saveWhatsApp()"><label for="business-whatsapp">Número internacional</label><div class="contact-input"><input id="business-whatsapp" name="whatsAppNumber" [(ngModel)]="whatsAppNumber" maxlength="20" inputmode="tel" placeholder="5215512345678"><button type="submit">Guardar</button></div></form>
+</section>
+
+@if (notifications().length) {<section class="new-orders"><div class="section-label"><span class="notification-pulse"></span><div><strong>Pedidos nuevos</strong><small>{{ notifications().length }} pendiente{{ notifications().length === 1 ? '' : 's' }} de revisar</small></div></div><div class="notification-list">@for (notification of notifications(); track notification.id) {<button type="button" class="notification-row" (click)="followNotification(notification)"><span class="new-dot"></span><span><strong>{{ notification.orderNumber }}</strong><small>{{ notification.customerName }} · {{ notification.createdAtUtc | date:'d MMM, HH:mm':'':'es-MX' }}</small></span><span>Revisar →</span></button>}</div></section>}
+
+@if (loading()) {<div class="empty">Cargando pedidos...</div>} @else if (!orders().length) {<section class="empty-card"><span class="empty-icon">&#8226;</span><h2>A&uacute;n no hay pedidos</h2><p>Cuando un cliente complete su pedido desde el cat&aacute;logo, aparecer&aacute; aqu&iacute; aunque no env&iacute;e el mensaje de WhatsApp.</p></section>} @else if (selectedOrder(); as order) {
+  <section id="order-detail" class="order-detail-view" aria-labelledby="order-detail-title">
+    <div class="detail-heading"><button type="button" class="back-to-orders" (click)="backToList()" aria-label="Volver al listado de pedidos">Volver al listado</button><div class="orders-heading"><div><span class="eyebrow">DETALLE DEL PEDIDO</span><h2 id="order-detail-title">Detalle del pedido</h2></div></div></div>
+    <article class="order-card">
+      <div class="order-top"><div><span class="order-number">{{ order.orderNumber }}</span><span class="status-pill" [attr.data-status]="order.status">{{ statusLabel(order.status) }}</span></div><time>{{ order.placedAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</time></div>
+      <div class="customer-line"><div class="customer-avatar">{{ order.customerName.slice(0,1).toUpperCase() }}</div><div><strong>{{ order.customerName }}</strong><a [href]="'tel:' + order.customerPhone">{{ order.customerPhone }}</a></div><span class="fulfillment">{{ fulfillmentLabel(order.fulfillmentType) }}</span></div>
+      <div class="fulfillment-detail">@if (order.fulfillmentType === 'Delivery') {<strong>Direcci&oacute;n</strong><span>{{ order.deliveryAddress }}</span>} @if (order.fulfillmentType === 'DineIn') {<strong>Mesa</strong><span>{{ order.tableNumber }}</span>} @if (order.fulfillmentType === 'Pickup') {<span>El cliente recoger&aacute; en el negocio.</span>}</div>
+      <div class="order-items">@for (item of order.items; track item.productId) {<div><span><b>{{ item.quantity | number:'1.0-4' }} ×</b> {{ item.productName }}</span><strong>{{ item.lineTotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>}</div>
+      @if (order.notes) {<div class="order-note"><strong>Nota del cliente</strong><p>{{ order.notes }}</p></div>}
+      <div class="order-total"><span>Total</span><strong>{{ order.subtotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+      <div class="order-actions">
+        @if (actionFor(order.status).length) {@for (action of actionFor(order.status); track action) {<button type="button" [class.primary-action]="action === 'accept' || action === 'prepare' || action === 'ready' || action === 'deliver'" [class.danger-action]="action === 'reject' || action === 'cancel'" [disabled]="busyId() === order.id" (click)="changeStatus(order, action)">{{ busyId() === order.id ? 'Guardando...' : actionLabel(action) }}</button>}} @else {<span class="terminal-note">Este pedido ya no tiene acciones disponibles.</span>}
+      </div>
+    </article>
+  </section>
+} @else {
+  <section class="orders-heading"><div><span class="eyebrow">BANDEJA DEL NEGOCIO</span><h2>Todos los pedidos <span>{{ orders().length }}</span></h2></div></section>
+  <section class="orders-table" aria-label="Listado de pedidos">
+    <div class="order-list-header" aria-hidden="true"><span>Folio</span><span>Cliente</span><span>Fecha</span><span>Entrega</span><span>Total</span><span>Estado</span></div>
+    <div class="order-list-body">@for (order of orders(); track order.id) {
+      <button type="button" class="order-list-row" (click)="openOrder(order.id)" [attr.aria-label]="'Abrir pedido ' + order.orderNumber + ', ' + statusLabel(order.status)">
+        <span class="list-order-number">{{ order.orderNumber }}</span><span class="list-customer">{{ order.customerName }}</span><span>{{ order.placedAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</span><span>{{ fulfillmentLabel(order.fulfillmentType) }}</span><strong>{{ order.subtotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong><span class="status-pill" [attr.data-status]="order.status">{{ statusLabel(order.status) }}</span>
+      </button>
+    }</div>
+  </section>
+}

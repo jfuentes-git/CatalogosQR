@@ -69,6 +69,7 @@ public sealed class RegistrationFlowTests
         using var client = factory.CreateClient();
         var email = $"{Guid.NewGuid():N}@example.test";
         var response = await client.PostAsJsonAsync("/api/identity/register", new { email, password = "ValidPassword1!" });
+
         Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
         using var scope = factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
@@ -80,11 +81,14 @@ public sealed class RegistrationFlowTests
     {
         await using var factory = new TestApiFactory();
         using var client = factory.CreateClient();
+        var publicPlans = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.PublicPlanSummary[]>("/api/plans/public");
+        Assert.Contains(publicPlans!, x => x.Code == "FREE" && x.ProductLimit == 5);
         var (email, password) = await RegisterAsync(client, "Mi Tienda");
         await LoginAsync(client, email, password);
         var currentSubscription = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.SubscriptionSummary>("/api/subscriptions/current");
         Assert.NotNull(currentSubscription);
         Assert.Equal("FREE", currentSubscription.PlanCode);
+        Assert.Equal(5, currentSubscription.ProductLimit);
         Assert.Single(await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.SubscriptionHistoryItem[]>("/api/subscriptions/history") ?? []);
         var catalogResponse = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú", slug = $"menu-{Guid.NewGuid():N}"[..12] });
         Assert.Equal(System.Net.HttpStatusCode.Created, catalogResponse.StatusCode);
@@ -95,18 +99,20 @@ public sealed class RegistrationFlowTests
         Assert.Equal(System.Net.HttpStatusCode.Conflict, overCatalog.StatusCode);
         var category = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/categories", new { name = "Bebidas" });
         Assert.Equal(System.Net.HttpStatusCode.Created, category.StatusCode);
+        var categoryDetails = await category.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CategorySummary>();
+        Assert.NotNull(categoryDetails);
         var overCategory = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/categories", new { name = "Comida" });
         Assert.Equal(System.Net.HttpStatusCode.Conflict, overCategory.StatusCode);
 
         Guid firstProductId = Guid.Empty;
-        for (var i = 1; i <= 3; i++)
+        for (var i = 1; i <= 5; i++)
         {
             var productResponse = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = $"Producto {i}", price = 20.00m, categoryId = (Guid?)null });
             Assert.True(productResponse.StatusCode == System.Net.HttpStatusCode.Created, await productResponse.Content.ReadAsStringAsync());
             var product = await productResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary>();
             if (i == 1) firstProductId = product!.Id;
         }
-        var overProduct = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Producto 4", price = 20.00m });
+        var overProduct = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Producto 6", price = 20.00m });
         Assert.Equal(System.Net.HttpStatusCode.Conflict, overProduct.StatusCode);
         using (var upload = new MultipartFormDataContent())
         {
@@ -124,15 +130,177 @@ public sealed class RegistrationFlowTests
         var image = await uploaded.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ImageUploadResult>();
         Assert.NotNull(image);
 
+        var categorizeImageProduct = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/products/{firstProductId}", new { name = "Producto 1", price = 20.00m, currency = "MXN", categoryId = categoryDetails.Id });
+        Assert.Equal(System.Net.HttpStatusCode.OK, categorizeImageProduct.StatusCode);
+
         Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/catalogs/{catalog.Id}/publish", null)).StatusCode);
         client.DefaultRequestHeaders.Authorization = null;
         var publicCatalog = await client.GetAsync($"/api/public/catalogs/{catalog.Slug}");
         Assert.Equal(System.Net.HttpStatusCode.OK, publicCatalog.StatusCode);
+        var publicDetails = await publicCatalog.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.PublicCatalog>();
+        Assert.NotNull(publicDetails);
+        var publicProduct = Assert.Single(publicDetails.Products, product => product.Id == firstProductId);
+        Assert.Equal(categoryDetails.Id, publicProduct.CategoryId);
+        Assert.Contains(image.Id, publicProduct.ImageIds);
         var publicImage = await client.GetAsync(image.Url);
         Assert.Equal(System.Net.HttpStatusCode.OK, publicImage.StatusCode);
         Assert.Equal("image/png", publicImage.Content.Headers.ContentType?.MediaType);
         var qr = await client.GetStringAsync($"/api/public/catalogs/{catalog.Slug}/qr.svg");
         Assert.Contains("CatálogosQR", qr);
+    }
+
+    [Fact]
+    public async Task Free_product_limit_changes_are_read_from_database_and_preserve_existing_products()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Negocio con cuota variable");
+        await LoginAsync(client, email, password);
+        var catalogResponse = await client.PostAsJsonAsync("/api/catalogs", new { name = "Productos", slug = $"lim-{Guid.NewGuid():N}"[..12] });
+        var catalog = await catalogResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        Assert.Equal(System.Net.HttpStatusCode.Created, catalogResponse.StatusCode);
+        Assert.NotNull(catalog);
+
+        for (var i = 1; i <= 5; i++)
+            Assert.Equal(System.Net.HttpStatusCode.Created, (await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = $"Producto {i}", price = 5m })).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var plan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "FREE");
+            plan.ProductLimit = 3;
+            await db.SaveChangesAsync();
+        }
+        var reducedPlan = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.SubscriptionSummary>("/api/subscriptions/current");
+        Assert.Equal(3, reducedPlan!.ProductLimit);
+        Assert.Equal(5, (await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary[]>($"/api/catalogs/{catalog.Id}/products"))!.Length);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Producto bloqueado", price = 5m })).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var plan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "FREE");
+            plan.ProductLimit = 10;
+            await db.SaveChangesAsync();
+        }
+        var publicPlans = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.PublicPlanSummary[]>("/api/plans/public");
+        Assert.Contains(publicPlans!, x => x.Code == "FREE" && x.ProductLimit == 10);
+        var increasedPlan = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.SubscriptionSummary>("/api/subscriptions/current");
+        Assert.Equal(10, increasedPlan!.ProductLimit);
+        for (var i = 6; i <= 10; i++)
+            Assert.Equal(System.Net.HttpStatusCode.Created, (await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = $"Producto {i}", price = 5m })).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Producto 11", price = 5m })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Expired_premium_keeps_all_products_visible_but_locks_products_over_free_quota()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Premium vencido");
+        await LoginAsync(client, email, password);
+        var catalogResponse = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú", slug = $"exp-{Guid.NewGuid():N}"[..12] });
+        var catalog = await catalogResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        Assert.Equal(System.Net.HttpStatusCode.Created, catalogResponse.StatusCode);
+        Assert.NotNull(catalog);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var freePlan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "FREE");
+            freePlan.ProductLimit = 7;
+            await db.SaveChangesAsync();
+        }
+        for (var index = 1; index <= 7; index++)
+            Assert.Equal(System.Net.HttpStatusCode.Created, (await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = $"Producto {index}", price = 10m })).StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var freePlan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "FREE");
+            var premiumPlan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "PREMIUM");
+            freePlan.ProductLimit = 5;
+            var subscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync();
+            subscription.SubscriptionPlanId = premiumPlan.Id;
+            subscription.PlanCode = premiumPlan.Code;
+            subscription.PlanVersion = premiumPlan.Version;
+            subscription.PriceSnapshot = premiumPlan.Price;
+            subscription.ActivationPriceSnapshot = premiumPlan.ActivationPrice;
+            subscription.BillingPeriod = premiumPlan.BillingPeriod;
+            subscription.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active;
+            subscription.StartedAtUtc = DateTime.UtcNow.AddMonths(-1);
+            subscription.CurrentPeriodStartUtc = DateTime.UtcNow.AddMonths(-1);
+            subscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(-3);
+            await db.SaveChangesAsync();
+        }
+
+        var grace = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.SubscriptionSummary>("/api/subscriptions/current");
+        Assert.Equal("PREMIUM", grace!.EffectivePlanCode);
+        Assert.True(grace.HasPremiumAccess);
+        Assert.True(grace.IsInGracePeriod);
+        Assert.Equal(-1, grace.ProductLimit);
+        var productsInGrace = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary[]>($"/api/catalogs/{catalog.Id}/products");
+        Assert.All(productsInGrace!, product => Assert.False(product.IsReadOnly));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var subscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(x => x.PlanCode == "PREMIUM");
+            subscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(-6);
+            await db.SaveChangesAsync();
+        }
+
+        var current = await client.GetFromJsonAsync<CatalogosQR.Application.Subscriptions.SubscriptionSummary>("/api/subscriptions/current");
+        Assert.Equal("FREE", current!.EffectivePlanCode);
+        Assert.Equal("Expired", current.Status);
+        Assert.Equal(5, current.ProductLimit);
+
+        var products = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary[]>($"/api/catalogs/{catalog.Id}/products");
+        Assert.Equal(7, products!.Length);
+        Assert.Equal(2, products.Count(x => x.IsReadOnly));
+
+        var locked = products.First(x => x.IsReadOnly);
+        var lockedEdit = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/products/{locked.Id}", new { name = "Edición bloqueada", price = 15m, currency = "MXN" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, lockedEdit.StatusCode);
+        var editable = products.First(x => !x.IsReadOnly);
+        var allowedEdit = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/products/{editable.Id}", new { name = "Edición permitida", price = 15m, currency = "MXN" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, allowedEdit.StatusCode);
+        var extra = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Producto adicional", price = 10m });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, extra.StatusCode);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/catalogs/{catalog.Id}/publish", null)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = null;
+        var publicCatalog = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.PublicCatalog>($"/api/public/catalogs/{catalog.Slug}");
+        Assert.Equal(7, publicCatalog!.Products.Count);
+
+        await LoginAsync(client, email, password);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var expired = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(x => x.PlanCode == "PREMIUM" && x.Status == CatalogosQR.Domain.Shared.SubscriptionStatus.Active);
+            var premiumPlan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "PREMIUM");
+            var now = DateTime.UtcNow;
+            db.Subscriptions.Add(new CatalogosQR.Domain.Commerce.Subscription
+            {
+                TenantId = expired.TenantId,
+                SubscriptionPlanId = premiumPlan.Id,
+                PlanVersion = premiumPlan.Version,
+                PlanCode = premiumPlan.Code,
+                PriceSnapshot = premiumPlan.Price,
+                ActivationPriceSnapshot = premiumPlan.ActivationPrice,
+                Currency = premiumPlan.Currency,
+                BillingPeriod = premiumPlan.BillingPeriod,
+                Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active,
+                StartedAtUtc = now,
+                CurrentPeriodStartUtc = now,
+                CurrentPeriodEndUtc = now.AddDays(30)
+            });
+            await db.SaveChangesAsync();
+        }
+        var restoredProducts = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary[]>($"/api/catalogs/{catalog.Id}/products");
+        Assert.All(restoredProducts!, product => Assert.False(product.IsReadOnly));
+        var restored = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/products/{locked.Id}", new { name = "Producto restaurado", price = 15m, currency = "MXN" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, restored.StatusCode);
     }
 
     [Fact]
@@ -241,6 +409,346 @@ public sealed class RegistrationFlowTests
         await LoginAsync(secondClient, secondEmail, secondPassword);
         var inaccessible = await secondClient.PutAsJsonAsync($"/api/catalogs/{catalog.Id}", new { name = "Intento de intrusión", description = (string?)null });
         Assert.Equal(System.Net.HttpStatusCode.NotFound, inaccessible.StatusCode);
+        var privateDesign = await secondClient.GetAsync($"/api/catalogs/{catalog.Id}/design");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, privateDesign.StatusCode);
+    }
+
+    [Fact]
+    public async Task Catalog_design_is_locked_on_free_and_applied_to_premium_public_catalog()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Taller del Sol");
+        await LoginAsync(client, email, password);
+        var created = await client.PostAsJsonAsync("/api/catalogs", new { name = "Carta", slug = $"dsg-{Guid.NewGuid():N}"[..12] });
+        Assert.Equal(System.Net.HttpStatusCode.Created, created.StatusCode);
+        var catalog = await created.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        Assert.NotNull(catalog);
+
+        var freeDesign = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogDesignDetails>($"/api/catalogs/{catalog.Id}/design");
+        Assert.NotNull(freeDesign);
+        Assert.False(freeDesign.IsCustomizationEnabled);
+        Assert.Equal("none", freeDesign.BackgroundCode);
+        var denied = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/design", new { themeCode = "modern", fontCode = "serif", primaryColor = "#123456", accentColor = "#ABCDEF", brandName = "Taller del Sol" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, denied.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var tenant = await db.Catalogs.IgnoreQueryFilters().Where(x => x.Id == catalog.Id).Select(x => x.TenantId).SingleAsync();
+            var subscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(x => x.TenantId == tenant);
+            var premiumPlan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "PREMIUM");
+            subscription.SubscriptionPlanId = premiumPlan.Id;
+            subscription.PlanCode = premiumPlan.Code;
+            subscription.PlanVersion = premiumPlan.Version;
+            subscription.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active;
+            subscription.StartedAtUtc = DateTime.UtcNow;
+            subscription.CurrentPeriodStartUtc = DateTime.UtcNow;
+            subscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddMonths(1);
+            await db.SaveChangesAsync();
+        }
+
+        var updated = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/design", new { themeCode = "modern", fontCode = "serif", primaryColor = "#123456", accentColor = "#ABCDEF", brandName = "Taller del Sol", backgroundCode = "tacos-watermark" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, updated.StatusCode);
+        var details = await updated.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogDesignDetails>();
+        Assert.NotNull(details);
+        Assert.True(details.IsCustomizationEnabled);
+        Assert.Equal("modern", details.ThemeCode);
+        Assert.Equal("tacos-watermark", details.BackgroundCode);
+        var invalidBackground = await client.PutAsJsonAsync($"/api/catalogs/{catalog.Id}/design", new { themeCode = "modern", fontCode = "serif", primaryColor = "#123456", accentColor = "#ABCDEF", brandName = "Taller del Sol", backgroundCode = "../../external" });
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalidBackground.StatusCode);
+
+        using var logoContent = new MultipartFormDataContent();
+        var png = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        png.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        logoContent.Add(png, "file", "logo.png");
+        var logoResponse = await client.PostAsync($"/api/catalogs/{catalog.Id}/design/logo", logoContent);
+        Assert.Equal(System.Net.HttpStatusCode.Created, logoResponse.StatusCode);
+        var logo = await logoResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogLogoUpload>();
+        Assert.NotNull(logo);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/catalogs/{catalog.Id}/publish", null)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = null;
+        var publicCatalog = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.PublicCatalog>($"/api/public/catalogs/{catalog.Slug}");
+        Assert.NotNull(publicCatalog?.Design);
+        Assert.Equal("Taller del Sol", publicCatalog.Design.BrandName);
+        Assert.Equal("#123456", publicCatalog.Design.PrimaryColor);
+        Assert.Equal("tacos-watermark", publicCatalog.Design.BackgroundCode);
+        Assert.Equal(logo.Id, publicCatalog.Design.LogoId);
+        var publicLogo = await client.GetAsync(logo.Url);
+        Assert.Equal(System.Net.HttpStatusCode.OK, publicLogo.StatusCode);
+        Assert.Equal("image/png", publicLogo.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Order_is_saved_pending_and_inventory_is_deducted_on_accept_then_returned_if_canceled_before_delivery()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Taquería de prueba");
+        await LoginAsync(client, email, password);
+
+        var catalogResponse = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú", slug = $"ord-{Guid.NewGuid():N}"[..12] });
+        Assert.Equal(System.Net.HttpStatusCode.Created, catalogResponse.StatusCode);
+        var catalog = await catalogResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        Assert.NotNull(catalog);
+        var productResponse = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Taco", description = "Pastor", price = 25m, currency = "MXN" });
+        Assert.Equal(System.Net.HttpStatusCode.Created, productResponse.StatusCode);
+        var product = await productResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary>();
+        Assert.NotNull(product);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/catalogs/{catalog.Id}/publish", null)).StatusCode);
+
+        Guid tenantId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var subscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync();
+            tenantId = subscription.TenantId;
+            var premium = await db.SubscriptionPlans.SingleAsync(x => x.Code == "PREMIUM");
+            subscription.SubscriptionPlanId = premium.Id;
+            subscription.PlanCode = premium.Code;
+            subscription.PlanVersion = premium.Version;
+            subscription.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active;
+            subscription.StartedAtUtc = DateTime.UtcNow;
+            subscription.CurrentPeriodStartUtc = DateTime.UtcNow;
+            subscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddMonths(1);
+            foreach (var code in new[] { "ORDERS", "INVENTORY" })
+            {
+                var module = await db.PlatformModules.SingleAsync(x => x.Code == code);
+                db.TenantModuleSubscriptions.Add(new TenantModuleSubscription
+                {
+                    TenantId = tenantId, PlatformModuleId = module.Id, Status = PlatformModuleStatus.Active,
+                    StartedAtUtc = DateTime.UtcNow, Reason = "Prueba de integración"
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var contact = await client.PutAsJsonAsync("/api/business/contact", new { whatsAppNumber = "5215512345678" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, contact.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/inventory/products/{product.Id}", new { unitCode = "pza", initialQuantity = 5m, reorderLevel = 1m })).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/inventory/settings/control-stock", new { enabled = true })).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{catalog.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "María López", customerPhone = "5512345678", fulfillmentType = 1,
+                items = new[] { new { productId = product.Id, quantity = 2m } }
+            })
+        };
+        var orderIdempotencyKey = Guid.NewGuid().ToString("N");
+        request.Headers.Add("Idempotency-Key", orderIdempotencyKey);
+        var createdOrderResponse = await client.SendAsync(request);
+        Assert.Equal(System.Net.HttpStatusCode.Accepted, createdOrderResponse.StatusCode);
+        var receipt = await createdOrderResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        Assert.NotNull(receipt);
+        Assert.Equal("PendingConfirmation", receipt.Status);
+        Assert.Equal("5215512345678", receipt.WhatsAppNumber);
+
+        using var duplicateRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{catalog.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "María López", customerPhone = "5512345678", fulfillmentType = 1,
+                items = new[] { new { productId = product.Id, quantity = 2m } }
+            })
+        };
+        duplicateRequest.Headers.Add("Idempotency-Key", orderIdempotencyKey);
+        using var duplicateResponse = await client.SendAsync(duplicateRequest);
+        Assert.Equal(System.Net.HttpStatusCode.Accepted, duplicateResponse.StatusCode);
+        var duplicateReceipt = await duplicateResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        Assert.Equal(receipt.Id, duplicateReceipt?.Id);
+
+        await LoginAsync(client, email, password);
+        var notifications = await client.GetFromJsonAsync<CatalogosQR.Application.Orders.BusinessNotificationSummary[]>("/api/orders/notifications?unreadOnly=true");
+        Assert.Contains(notifications!, n => n.OrderId == receipt.Id);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{receipt.Id}/accept", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var inventory = await db.InventoryItems.IgnoreQueryFilters().SingleAsync(x => x.TenantId == tenantId && x.ProductId == product.Id);
+            Assert.Equal(3m, inventory.QuantityOnHand);
+        }
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{receipt.Id}/cancel", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var inventory = await db.InventoryItems.IgnoreQueryFilters().SingleAsync(x => x.TenantId == tenantId && x.ProductId == product.Id);
+            Assert.Equal(5m, inventory.QuantityOnHand);
+            var order = await db.Orders.IgnoreQueryFilters().SingleAsync(x => x.Id == receipt.Id);
+            Assert.NotNull(order.StockReturnedAtUtc);
+            Assert.Equal(3, await db.OrderStatusHistory.IgnoreQueryFilters().CountAsync(x => x.OrderId == receipt.Id));
+        }
+
+        async Task<CatalogosQR.Application.Orders.PublicOrderReceipt> CreateAnotherOrderAsync()
+        {
+            client.DefaultRequestHeaders.Authorization = null;
+            using var newRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{catalog.Slug}/orders")
+            {
+                Content = JsonContent.Create(new
+                {
+                    customerName = "María López", customerPhone = "5512345678", fulfillmentType = 2, tableNumber = "4",
+                    items = new[] { new { productId = product.Id, quantity = 1m } }
+                })
+            };
+            newRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            using var response = await client.SendAsync(newRequest);
+            Assert.Equal(System.Net.HttpStatusCode.Accepted, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>())!;
+        }
+
+        var rejected = await CreateAnotherOrderAsync();
+        await LoginAsync(client, email, password);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{rejected.Id}/reject", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            Assert.Equal(5m, (await db.InventoryItems.IgnoreQueryFilters().SingleAsync(x => x.TenantId == tenantId && x.ProductId == product.Id)).QuantityOnHand);
+        }
+
+        var delivered = await CreateAnotherOrderAsync();
+        await LoginAsync(client, email, password);
+        foreach (var action in new[] { "accept", "prepare", "ready", "deliver", "cancel" })
+            Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{delivered.Id}/{action}", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            Assert.Equal(4m, (await db.InventoryItems.IgnoreQueryFilters().SingleAsync(x => x.TenantId == tenantId && x.ProductId == product.Id)).QuantityOnHand);
+            var order = await db.Orders.IgnoreQueryFilters().SingleAsync(x => x.Id == delivered.Id);
+            Assert.Null(order.StockReturnedAtUtc);
+            Assert.Contains(await db.BusinessNotifications.IgnoreQueryFilters().Where(x => x.OrderId == delivered.Id).ToListAsync(), x => x.Type == "MANUAL_STOCK_ENTRY");
+        }
+    }
+
+    [Fact]
+    public async Task Orders_module_works_when_inventory_module_is_not_active()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Negocio solo pedidos");
+        await LoginAsync(client, email, password);
+        var catalogResponse = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú", slug = $"solo-{Guid.NewGuid():N}"[..12] });
+        var catalog = await catalogResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        Assert.NotNull(catalog);
+        var productResponse = await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Torta", price = 45m, currency = "MXN" });
+        var product = await productResponse.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary>();
+        Assert.NotNull(product);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/catalogs/{catalog.Id}/publish", null)).StatusCode);
+
+        Guid tenantId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var subscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync();
+            tenantId = subscription.TenantId;
+            var premium = await db.SubscriptionPlans.SingleAsync(x => x.Code == "PREMIUM");
+            subscription.SubscriptionPlanId = premium.Id;
+            subscription.PlanCode = premium.Code;
+            subscription.PlanVersion = premium.Version;
+            subscription.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active;
+            subscription.StartedAtUtc = DateTime.UtcNow;
+            subscription.CurrentPeriodStartUtc = DateTime.UtcNow;
+            subscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddMonths(1);
+            var ordersModule = await db.PlatformModules.SingleAsync(x => x.Code == "ORDERS");
+            db.TenantModuleSubscriptions.Add(new TenantModuleSubscription
+            {
+                TenantId = tenantId, PlatformModuleId = ordersModule.Id, Status = PlatformModuleStatus.Active,
+                StartedAtUtc = DateTime.UtcNow, Reason = "Pedidos sin inventario"
+            });
+            await db.SaveChangesAsync();
+        }
+        client.DefaultRequestHeaders.Authorization = null;
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{catalog.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Cliente", customerPhone = "5512345678", fulfillmentType = 1,
+                items = new[] { new { productId = product.Id, quantity = 1m } }
+            })
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        using var response = await client.SendAsync(request);
+        Assert.Equal(System.Net.HttpStatusCode.Accepted, response.StatusCode);
+        var receipt = await response.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        Assert.NotNull(receipt);
+        await LoginAsync(client, email, password);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{receipt.Id}/accept", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"))).StatusCode);
+        using var finalScope = factory.Services.CreateScope();
+        var finalDb = finalScope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+        Assert.Empty(await finalDb.InventoryItems.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
+        Assert.Equal(CatalogosQR.Domain.Commerce.OrderStatus.Accepted, (await finalDb.Orders.IgnoreQueryFilters().SingleAsync(x => x.Id == receipt.Id)).Status);
+    }
+
+    [Fact]
+    public async Task Superadmin_module_activation_requires_current_premium_and_admin_list_explains_plan_status()
+    {
+        await using var factory = new TestApiFactory();
+        using var freeClient = factory.CreateClient();
+        var (adminEmail, adminPassword) = await RegisterAsync(freeClient, "Negocio Free");
+        using var premiumClient = factory.CreateClient();
+        var (premiumEmail, premiumPassword) = await RegisterAsync(premiumClient, "Negocio Premium");
+        using var expiredClient = factory.CreateClient();
+        var (expiredEmail, expiredPassword) = await RegisterAsync(expiredClient, "Negocio vencido");
+
+        Guid freeTenantId;
+        Guid premiumTenantId;
+        Guid expiredTenantId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var userManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            var adminUser = await userManager.FindByEmailAsync(adminEmail);
+            Assert.NotNull(adminUser);
+            adminUser.IsPlatformAdmin = true;
+            Assert.True((await userManager.UpdateAsync(adminUser)).Succeeded);
+            freeTenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == adminUser.Id).Select(x => x.TenantId).SingleAsync();
+            var premiumUser = await userManager.FindByEmailAsync(premiumEmail);
+            var expiredUser = await userManager.FindByEmailAsync(expiredEmail);
+            Assert.NotNull(premiumUser);
+            Assert.NotNull(expiredUser);
+            premiumTenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == premiumUser.Id).Select(x => x.TenantId).SingleAsync();
+            expiredTenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == expiredUser.Id).Select(x => x.TenantId).SingleAsync();
+            var premiumPlan = await db.SubscriptionPlans.SingleAsync(x => x.Code == "PREMIUM");
+            var premiumSubscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(x => x.TenantId == premiumTenantId);
+            premiumSubscription.SubscriptionPlanId = premiumPlan.Id;
+            premiumSubscription.PlanCode = premiumPlan.Code;
+            premiumSubscription.PlanVersion = premiumPlan.Version;
+            premiumSubscription.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active;
+            premiumSubscription.StartedAtUtc = DateTime.UtcNow;
+            premiumSubscription.CurrentPeriodStartUtc = DateTime.UtcNow;
+            premiumSubscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddMonths(1);
+            var expiredSubscription = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(x => x.TenantId == expiredTenantId);
+            expiredSubscription.SubscriptionPlanId = premiumPlan.Id;
+            expiredSubscription.PlanCode = premiumPlan.Code;
+            expiredSubscription.PlanVersion = premiumPlan.Version;
+            expiredSubscription.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Expired;
+            expiredSubscription.StartedAtUtc = DateTime.UtcNow.AddMonths(-2);
+            expiredSubscription.CurrentPeriodStartUtc = DateTime.UtcNow.AddMonths(-2);
+            expiredSubscription.CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+        }
+
+        await LoginAsync(freeClient, adminEmail, adminPassword);
+        var rows = await freeClient.GetFromJsonAsync<CatalogosQR.Application.Orders.AdminModuleSubscriptionSummary[]>("/api/admin/modules/subscriptions");
+        Assert.NotNull(rows);
+        var freeRow = Assert.Single(rows, x => x.TenantId == freeTenantId && x.ModuleCode == "ORDERS");
+        var premiumRow = Assert.Single(rows, x => x.TenantId == premiumTenantId && x.ModuleCode == "ORDERS");
+        var expiredRow = Assert.Single(rows, x => x.TenantId == expiredTenantId && x.ModuleCode == "ORDERS");
+        Assert.False(freeRow.HasActivePremium);
+        Assert.Equal("FREE", freeRow.CurrentPlanCode);
+        Assert.True(premiumRow.HasActivePremium);
+        Assert.Equal("PREMIUM", premiumRow.CurrentPlanCode);
+        Assert.False(expiredRow.HasActivePremium);
+        Assert.Equal("Expired", expiredRow.CurrentPlanStatus);
+
+        var deniedFree = await freeClient.PutAsJsonAsync($"/api/admin/modules/{freeTenantId}/ORDERS", new { active = true, reason = "No debe activarse" });
+        var deniedExpired = await freeClient.PutAsJsonAsync($"/api/admin/modules/{expiredTenantId}/ORDERS", new { active = true, reason = "Premium vencido" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, deniedFree.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, deniedExpired.StatusCode);
+        var allowedPremium = await freeClient.PutAsJsonAsync($"/api/admin/modules/{premiumTenantId}/ORDERS", new { active = true, reason = "Aprobado" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, allowedPremium.StatusCode);
     }
 
     private static async Task<(string Email, string Password)> RegisterAsync(HttpClient client, string businessName)
@@ -291,7 +799,7 @@ public sealed class RegistrationFlowTests
             db.Database.EnsureCreated();
             if (!db.SubscriptionPlans.Any())
                 db.SubscriptionPlans.AddRange(
-                    new SubscriptionPlan { Id = Guid.NewGuid(), Code = "FREE", Version = 1, Name = "Gratis", IsFree = true, Price = 0, ActivationPrice = 0, CatalogLimit = 1, CategoryLimit = 1, ProductLimit = 3, IsPublished = true },
+                    new SubscriptionPlan { Id = Guid.NewGuid(), Code = "FREE", Version = 1, Name = "Gratis", IsFree = true, Price = 0, ActivationPrice = 0, CatalogLimit = 1, CategoryLimit = 1, ProductLimit = 5, IsPublished = true },
                     new SubscriptionPlan { Id = Guid.NewGuid(), Code = "PREMIUM", Version = 1, Name = "Premium", Price = 100, ActivationPrice = 500, CatalogLimit = -1, CategoryLimit = -1, ProductLimit = -1, IsPublished = true });
             if (!db.DomainRoles.Any()) db.DomainRoles.Add(new CatalogosQR.Domain.Tenancy.Role { Id = Guid.Parse("20000000-0000-0000-0000-000000000001"), Code = "OWNER", Name = "Propietario", Scope = 1, IsSystem = true });
             db.SaveChanges();

@@ -9,10 +9,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CatalogosQR.Infrastructure.Persistence;
 
-public sealed class CatalogosQrDbContext(
-    DbContextOptions<CatalogosQrDbContext> options,
-    ITenantContext tenantContext) : IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>(options)
+public sealed class CatalogosQrDbContext: IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>
 {
+    private TenantContext tenantContext;
+
+    public CatalogosQrDbContext(DbContextOptions<CatalogosQrDbContext> options, TenantContext tenantContext) : base(options)
+    {
+        this.tenantContext = tenantContext;
+    }
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Business> Businesses => Set<Business>();
     public DbSet<TenantUser> TenantUsers => Set<TenantUser>();
@@ -24,6 +29,8 @@ public sealed class CatalogosQrDbContext(
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<QrConfiguration> QrConfigurations => Set<QrConfiguration>();
+    public DbSet<CatalogDesign> CatalogDesigns => Set<CatalogDesign>();
+    public DbSet<CatalogAsset> CatalogAssets => Set<CatalogAsset>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<SubscriptionHistory> SubscriptionHistory => Set<SubscriptionHistory>();
@@ -33,23 +40,42 @@ public sealed class CatalogosQrDbContext(
     public DbSet<BillingProfile> BillingProfiles => Set<BillingProfile>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceEvent> InvoiceEvents => Set<InvoiceEvent>();
+    public DbSet<PlatformModule> PlatformModules => Set<PlatformModule>();
+    public DbSet<TenantModuleSubscription> TenantModuleSubscriptions => Set<TenantModuleSubscription>();
+    public DbSet<InventorySettings> InventorySettings => Set<InventorySettings>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
+    public DbSet<BusinessNotification> BusinessNotifications => Set<BusinessNotification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
-        b.Entity<ApplicationUser>(x => { x.ToTable("Users"); x.Property(u => u.DisplayName).HasMaxLength(160); });
+
+        b.Entity<ApplicationUser>(x =>
+        {   x.ToTable("Users");
+            x.Property(u => u.DisplayName).HasMaxLength(160);
+        });
+
         b.Entity<Microsoft.AspNetCore.Identity.IdentityRole<Guid>>().ToTable("IdentityRoles");
+
         b.Entity<Tenant>(x =>
         {
-            x.ToTable("Tenants"); x.HasKey(t => t.Id); x.HasAlternateKey(t => new { t.Id });
-            x.Property(t => t.Key).HasMaxLength(80).IsRequired(); x.HasIndex(t => t.Key).IsUnique(); x.Property(t => t.RowVersion).IsRowVersion();
+            x.ToTable("Tenants");
+            x.HasKey(t => t.Id);
+            x.HasAlternateKey(t => new { t.Id });
+            x.Property(t => t.Key).HasMaxLength(80).IsRequired(); x.HasIndex(t => t.Key).IsUnique();
+            x.Property(t => t.RowVersion).IsRowVersion();
         });
+
         b.Entity<Business>(x =>
         {
             x.ToTable("Businesses"); x.HasKey(v => v.Id); x.HasAlternateKey(v => new { v.TenantId, v.Id });
             x.HasIndex(v => v.TenantId).IsUnique(); x.HasIndex(v => v.Slug).IsUnique();
             x.Property(v => v.Name).HasMaxLength(160).IsRequired(); x.Property(v => v.Slug).HasMaxLength(100).IsRequired();
-            x.Property(v => v.Description).HasMaxLength(2000); x.Property(v => v.DefaultCurrency).HasColumnType("char(3)"); x.Property(v => v.RowVersion).IsRowVersion();
+            x.Property(v => v.Description).HasMaxLength(2000); x.Property(v => v.WhatsAppNumber).HasMaxLength(20); x.Property(v => v.DefaultCurrency).HasColumnType("char(3)"); x.Property(v => v.RowVersion).IsRowVersion();
             x.HasOne<Tenant>().WithOne(t => t.Business).HasForeignKey<Business>(v => v.TenantId).OnDelete(DeleteBehavior.NoAction);
             x.HasQueryFilter(v => v.TenantId == tenantContext.TenantId);
         });
@@ -74,9 +100,14 @@ public sealed class CatalogosQrDbContext(
         b.Entity<ProductImage>(x => { x.Property(v => v.StorageKey).HasMaxLength(500).IsRequired(); x.Property(v => v.ContentType).HasMaxLength(100).IsRequired(); x.Property(v => v.AltText).HasMaxLength(250); x.HasOne<Product>().WithMany().HasForeignKey(v => new { v.TenantId, v.ProductId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction); });
         ConfigureTenantEntity<QrConfiguration>(b, "QRConfigurations");
         b.Entity<QrConfiguration>(x => { x.Property(v => v.WatermarkText).HasMaxLength(100); x.HasOne<Catalog>().WithMany().HasForeignKey(v => new { v.TenantId, v.CatalogId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction); x.HasIndex(v => new { v.TenantId, v.CatalogId }).IsUnique().HasFilter("[IsActive] = 1"); });
+        ConfigureTenantEntity<CatalogDesign>(b, "CatalogDesigns");
+        ConfigureTenantEntity<CatalogAsset>(b, "CatalogAssets");
+        b.Entity<CatalogAsset>(x => { x.Property(v => v.AssetType).HasMaxLength(40).IsRequired(); x.Property(v => v.StorageKey).HasMaxLength(500).IsRequired(); x.Property(v => v.ContentType).HasMaxLength(100).IsRequired(); x.HasAlternateKey(v => new { v.TenantId, v.CatalogId, v.Id }); x.HasIndex(v => new { v.TenantId, v.CatalogId, v.AssetType, v.ArchivedAtUtc }); x.HasOne<Catalog>().WithMany().HasForeignKey(v => new { v.TenantId, v.CatalogId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction); });
+        ConfigureTenantEntity<CatalogDesign>(b, "CatalogDesigns");
+        b.Entity<CatalogDesign>(x => { x.Property(v => v.ThemeCode).HasMaxLength(40).IsRequired(); x.Property(v => v.FontCode).HasMaxLength(40).IsRequired(); x.Property(v => v.BackgroundCode).HasMaxLength(50).HasDefaultValue("none").IsRequired(); x.Property(v => v.PrimaryColor).HasColumnType("char(7)").IsRequired(); x.Property(v => v.AccentColor).HasColumnType("char(7)").IsRequired(); x.Property(v => v.BrandName).HasMaxLength(160); x.HasIndex(v => new { v.TenantId, v.CatalogId }).IsUnique(); x.HasOne<Catalog>().WithOne().HasForeignKey<CatalogDesign>(v => new { v.TenantId, v.CatalogId }).HasPrincipalKey<Catalog>(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction); x.HasOne<CatalogAsset>().WithMany().HasForeignKey(v => new { v.TenantId, v.CatalogId, v.LogoAssetId }).HasPrincipalKey(v => new { v.TenantId, v.CatalogId, v.Id }).OnDelete(DeleteBehavior.NoAction); x.ToTable(t => { t.HasCheckConstraint("CK_CatalogDesigns_PrimaryColor", "[PrimaryColor] LIKE '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'"); t.HasCheckConstraint("CK_CatalogDesigns_AccentColor", "[AccentColor] LIKE '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'"); }); });
 
         b.Entity<SubscriptionPlan>(x => { x.ToTable("SubscriptionPlans"); x.HasKey(v => v.Id); x.Property(v => v.Code).HasMaxLength(60).IsRequired(); x.Property(v => v.Name).HasMaxLength(120).IsRequired(); x.Property(v => v.Price).HasPrecision(19, 4); x.Property(v => v.ActivationPrice).HasPrecision(19, 4); x.Property(v => v.Currency).HasColumnType("char(3)"); x.HasIndex(v => new { v.Code, v.Version }).IsUnique(); x.HasData(
-            new SubscriptionPlan { Id = Guid.Parse("10000000-0000-0000-0000-000000000001"), Code = "FREE", Version = 1, Name = "Gratis", IsFree = true, Price = 0, ActivationPrice = 0, CatalogLimit = 1, CategoryLimit = 1, ProductLimit = 3, EffectiveFromUtc = new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), IsPublished = true },
+            new SubscriptionPlan { Id = Guid.Parse("10000000-0000-0000-0000-000000000001"), Code = "FREE", Version = 1, Name = "Gratis", IsFree = true, Price = 0, ActivationPrice = 0, CatalogLimit = 1, CategoryLimit = 1, ProductLimit = 5, EffectiveFromUtc = new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), IsPublished = true },
             new SubscriptionPlan { Id = Guid.Parse("10000000-0000-0000-0000-000000000002"), Code = "PREMIUM", Version = 1, Name = "Premium", IsFree = false, Price = 100, ActivationPrice = 500, BillingPeriod = 1, CatalogLimit = -1, CategoryLimit = -1, ProductLimit = -1, EffectiveFromUtc = new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), IsPublished = true }); });
         ConfigureTenantEntity<Subscription>(b, "Subscriptions");
         b.Entity<Subscription>(x => { x.Property(v => v.PlanCode).HasMaxLength(60); x.Property(v => v.PriceSnapshot).HasPrecision(19, 4); x.Property(v => v.ActivationPriceSnapshot).HasPrecision(19, 4); x.Property(v => v.Currency).HasColumnType("char(3)"); x.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(v => v.SubscriptionPlanId).OnDelete(DeleteBehavior.NoAction); x.HasIndex(v => new { v.TenantId, v.Status, v.CurrentPeriodEndUtc }); });
@@ -95,6 +126,75 @@ public sealed class CatalogosQrDbContext(
         b.Entity<Invoice>(x => { x.Property(v => v.CfdiUuid).HasMaxLength(36); x.Property(v => v.Total).HasPrecision(19, 4); x.Property(v => v.Currency).HasColumnType("char(3)"); x.Property(v => v.ProviderCode).HasMaxLength(60); x.Property(v => v.ProviderDocumentId).HasMaxLength(200); x.HasIndex(v => v.CfdiUuid).IsUnique().HasFilter("[CfdiUuid] IS NOT NULL"); x.HasOne<BillingProfile>().WithMany().HasForeignKey(v => new { v.TenantId, v.BillingProfileId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction); });
         ConfigureTenantEntity<InvoiceEvent>(b, "InvoiceEvents");
         b.Entity<InvoiceEvent>(x => { x.Property(v => v.Message).HasMaxLength(1000); x.HasOne<Invoice>().WithMany().HasForeignKey(v => new { v.TenantId, v.InvoiceId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction); });
+
+        b.Entity<PlatformModule>(x =>
+        {
+            x.ToTable("PlatformModules"); x.HasKey(v => v.Id); x.Property(v => v.Code).HasMaxLength(80).IsRequired();
+            x.Property(v => v.Name).HasMaxLength(120).IsRequired(); x.HasIndex(v => v.Code).IsUnique();
+            x.HasData(
+                new PlatformModule { Id = Guid.Parse("30000000-0000-0000-0000-000000000001"), Code = "INVENTORY", Name = "Inventario", IsActive = true },
+                new PlatformModule { Id = Guid.Parse("30000000-0000-0000-0000-000000000002"), Code = "ORDERS", Name = "Pedidos", IsActive = true });
+        });
+        ConfigureTenantEntity<TenantModuleSubscription>(b, "TenantModuleSubscriptions");
+        b.Entity<TenantModuleSubscription>(x =>
+        {
+            x.Property(v => v.Reason).HasMaxLength(300);
+            x.HasOne<PlatformModule>().WithMany().HasForeignKey(v => v.PlatformModuleId).OnDelete(DeleteBehavior.NoAction);
+            x.HasIndex(v => new { v.TenantId, v.PlatformModuleId, v.Status });
+        });
+        ConfigureTenantEntity<InventorySettings>(b, "InventorySettings");
+        b.Entity<InventorySettings>(x => x.HasIndex(v => v.TenantId).IsUnique());
+        ConfigureTenantEntity<InventoryItem>(b, "InventoryItems");
+        b.Entity<InventoryItem>(x =>
+        {
+            x.Property(v => v.QuantityOnHand).HasPrecision(19, 4); x.Property(v => v.UnitCode).HasMaxLength(20).IsRequired(); x.Property(v => v.ReorderLevel).HasPrecision(19, 4);
+            x.HasIndex(v => new { v.TenantId, v.ProductId }).IsUnique();
+            x.HasOne<Product>().WithMany().HasForeignKey(v => new { v.TenantId, v.ProductId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.ToTable(t => { t.HasCheckConstraint("CK_InventoryItems_QuantityNonNegative", "[QuantityOnHand] >= 0"); t.HasCheckConstraint("CK_InventoryItems_ReorderLevelNonNegative", "[ReorderLevel] IS NULL OR [ReorderLevel] >= 0"); });
+        });
+        ConfigureTenantEntity<InventoryMovement>(b, "InventoryMovements");
+        b.Entity<InventoryMovement>(x =>
+        {
+            x.Property(v => v.QuantityChange).HasPrecision(19, 4); x.Property(v => v.IdempotencyKey).HasMaxLength(100); x.Property(v => v.Note).HasMaxLength(500);
+            x.HasOne<InventoryItem>().WithMany().HasForeignKey(v => new { v.TenantId, v.InventoryItemId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.HasOne<Order>().WithMany().HasForeignKey(v => new { v.TenantId, v.OrderId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.HasIndex(v => new { v.TenantId, v.InventoryItemId, v.OccurredAtUtc });
+            x.HasIndex(v => new { v.TenantId, v.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+            x.ToTable(t => t.HasCheckConstraint("CK_InventoryMovements_QuantityNonZero", "[QuantityChange] <> 0"));
+        });
+        ConfigureTenantEntity<Order>(b, "Orders");
+        b.Entity<Order>(x =>
+        {
+            x.Property(v => v.OrderNumber).HasMaxLength(40).IsRequired(); x.Property(v => v.CustomerName).HasMaxLength(160).IsRequired(); x.Property(v => v.CustomerPhone).HasMaxLength(40).IsRequired();
+            x.Property(v => v.DeliveryAddress).HasMaxLength(500); x.Property(v => v.TableNumber).HasMaxLength(40); x.Property(v => v.Notes).HasMaxLength(1000); x.Property(v => v.Currency).HasColumnType("char(3)"); x.Property(v => v.Subtotal).HasPrecision(19, 4); x.Property(v => v.IdempotencyKey).HasMaxLength(100).IsRequired(); x.Property(v => v.StatusNote).HasMaxLength(500);
+            x.HasAlternateKey(v => new { v.TenantId, v.Id }); x.HasIndex(v => new { v.TenantId, v.OrderNumber }).IsUnique(); x.HasIndex(v => new { v.TenantId, v.Status, v.PlacedAtUtc }); x.HasIndex(v => new { v.TenantId, v.IdempotencyKey }).IsUnique();
+            x.HasOne<Catalog>().WithMany().HasForeignKey(v => new { v.TenantId, v.CatalogId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.ToTable(t => t.HasCheckConstraint("CK_Orders_SubtotalNonNegative", "[Subtotal] >= 0"));
+        });
+        ConfigureTenantEntity<OrderItem>(b, "OrderItems");
+        b.Entity<OrderItem>(x =>
+        {
+            x.Property(v => v.ProductNameSnapshot).HasMaxLength(160).IsRequired(); x.Property(v => v.SkuSnapshot).HasMaxLength(80); x.Property(v => v.UnitPrice).HasPrecision(19, 4); x.Property(v => v.Quantity).HasPrecision(19, 4); x.Property(v => v.LineTotal).HasPrecision(19, 4);
+            x.HasOne<Order>().WithMany().HasForeignKey(v => new { v.TenantId, v.OrderId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.HasOne<Product>().WithMany().HasForeignKey(v => new { v.TenantId, v.ProductId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.HasIndex(v => new { v.TenantId, v.OrderId });
+            x.ToTable(t => { t.HasCheckConstraint("CK_OrderItems_UnitPriceNonNegative", "[UnitPrice] >= 0"); t.HasCheckConstraint("CK_OrderItems_QuantityPositive", "[Quantity] > 0"); t.HasCheckConstraint("CK_OrderItems_LineTotalNonNegative", "[LineTotal] >= 0"); });
+        });
+        ConfigureTenantEntity<OrderStatusHistory>(b, "OrderStatusHistory");
+        b.Entity<OrderStatusHistory>(x =>
+        {
+            x.Property(v => v.Note).HasMaxLength(500); x.HasOne<Order>().WithMany().HasForeignKey(v => new { v.TenantId, v.OrderId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.HasIndex(v => new { v.TenantId, v.OrderId, v.OccurredAtUtc });
+        });
+        ConfigureTenantEntity<BusinessNotification>(b, "BusinessNotifications");
+        b.Entity<BusinessNotification>(x =>
+        {
+            x.Property(v => v.Type).HasMaxLength(60).IsRequired(); x.Property(v => v.Message).HasMaxLength(500).IsRequired();
+            x.HasOne<Order>().WithMany().HasForeignKey(v => new { v.TenantId, v.OrderId }).HasPrincipalKey(v => new { v.TenantId, v.Id }).OnDelete(DeleteBehavior.NoAction);
+            x.HasOne<TenantUser>().WithMany().HasForeignKey(v => new { v.TenantId, v.UserId }).HasPrincipalKey(v => new { v.TenantId, v.UserId }).OnDelete(DeleteBehavior.NoAction);
+            x.HasIndex(v => new { v.TenantId, v.UserId, v.ReadAtUtc, v.CreatedAtUtc });
+            x.HasIndex(v => new { v.TenantId, v.UserId, v.OrderId }).IsUnique();
+        });
     }
 
     private void ConfigureTenantEntity<TEntity>(ModelBuilder b, string table) where TEntity : class, ITenantOwned
