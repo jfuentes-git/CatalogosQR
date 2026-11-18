@@ -105,7 +105,7 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var count = await db.Products.CountAsync(x => x.CatalogId == catalogId && x.Status != ProductStatus.Archived, ct);
         EnsureBelowLimit(count, await entitlements.GetLimitAsync("products.per_catalog.max", ct), "Se alcanzó el límite de productos del plan.");
-        var entity = new Product { TenantId = TenantId, CatalogId = catalogId, CategoryId = request.CategoryId, Name = request.Name.Trim(), Description = request.Description?.Trim(), Sku = request.Sku?.Trim(), Price = request.Price, Currency = request.Currency, SortOrder = request.SortOrder, Status = ProductStatus.Active };
+        var entity = new Product { TenantId = TenantId, CatalogId = catalogId, CategoryId = request.CategoryId, Name = request.Name.Trim(), Description = request.Description?.Trim(), Ingredients = request.Ingredients?.Trim(), Sku = request.Sku?.Trim(), Price = request.Price, Currency = request.Currency, SortOrder = request.SortOrder, Status = ProductStatus.Active };
         db.Products.Add(entity); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return (await MapProductsAsync([entity], ct)).Single();
     }
@@ -116,7 +116,7 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
         if (!await entitlements.IsProductWithinLimitAsync(catalogId, productId, ct))
             throw new BusinessRuleException("Este producto se conserva y puede consultarse, pero no puede editarse mientras exceda el límite vigente del plan gratuito. Reactiva Premium o ajusta el catálogo dentro del límite.");
         await ValidateCategoryAsync(catalogId, request.CategoryId, ct);
-        entity.CategoryId = request.CategoryId; entity.Name = request.Name.Trim(); entity.Description = request.Description?.Trim(); entity.Sku = request.Sku?.Trim(); entity.Price = request.Price; entity.Currency = request.Currency; entity.SortOrder = request.SortOrder; entity.UpdatedAtUtc = DateTime.UtcNow;
+        entity.CategoryId = request.CategoryId; entity.Name = request.Name.Trim(); entity.Description = request.Description?.Trim(); entity.Ingredients = request.Ingredients?.Trim(); entity.Sku = request.Sku?.Trim(); entity.Price = request.Price; entity.Currency = request.Currency; entity.SortOrder = request.SortOrder; entity.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return (await MapProductsAsync([entity], ct)).Single();
     }
@@ -139,11 +139,16 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
         var categories = await db.Categories.IgnoreQueryFilters().AsNoTracking().Where(x => x.TenantId == catalog.Catalog.TenantId && x.CatalogId == catalog.Catalog.Id && x.IsActive).OrderBy(x => x.SortOrder).Select(x => new CategorySummary(x.Id, x.Name, x.SortOrder, x.IsActive)).ToListAsync(ct);
         var products = await db.Products.IgnoreQueryFilters().AsNoTracking().Where(x => x.TenantId == catalog.Catalog.TenantId && x.CatalogId == catalog.Catalog.Id && x.Status == ProductStatus.Active).OrderBy(x => x.SortOrder).ToListAsync(ct);
         var publicProducts = (await MapProductsAsync(products, ct, ignoreFilters: true))
-            .Select(x => new PublicProductSummary(x.Id, x.Name, x.Description, x.Price, x.Currency, x.CategoryId, x.ImageIds)).ToArray();
+            .Select(x => new PublicProductSummary(x.Id, x.Name, x.Description, x.Ingredients, x.Price, x.Currency, x.CategoryId, x.ImageIds)).ToArray();
         var design = await designs.GetPublicAsync(catalog.Catalog.Id, catalog.Catalog.TenantId, catalog.Business.Name, ct);
         var ordersEnabled = await entitlements.HasActiveModuleAsync(catalog.Catalog.TenantId, "ORDERS", ct);
+        var canPrintPdf = (await entitlements.GetPremiumAccessStateAsync(catalog.Catalog.TenantId, ct)).HasAccess ||
+            await (from subscription in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                   join plan in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals plan.Id
+                   where subscription.TenantId == catalog.Catalog.TenantId && subscription.Status == SubscriptionStatus.Expired && !plan.IsFree
+                   select subscription.Id).AnyAsync(ct);
         return new PublicCatalog(catalog.Business.Name, catalog.Catalog.Name, catalog.Catalog.Slug, categories, publicProducts, design,
-            ordersEnabled, ordersEnabled ? catalog.Business.WhatsAppNumber : null);
+            ordersEnabled, ordersEnabled ? catalog.Business.WhatsAppNumber : null, canPrintPdf);
     }
 
     private async Task<IReadOnlyList<ProductSummary>> MapProductsAsync(IReadOnlyList<Product> products, CancellationToken ct, bool ignoreFilters = false, bool markReadOnlyProducts = false)
@@ -152,7 +157,7 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
         var imageQuery = db.ProductImages.AsNoTracking().Where(x => ids.Contains(x.ProductId));
         if (ignoreFilters) imageQuery = imageQuery.IgnoreQueryFilters();
         var imageRows = await imageQuery.ToListAsync(ct);
-        var images = imageRows.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(i => i.Id).ToArray());
+        var images = imageRows.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder).ThenBy(i => i.CreatedAtUtc).Select(i => i.Id).ToArray());
         var readOnlyIds = new HashSet<Guid>();
         if (markReadOnlyProducts)
         {
@@ -161,7 +166,7 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
                 foreach (var product in products.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(limit))
                     readOnlyIds.Add(product.Id);
         }
-        return products.Select(x => new ProductSummary(x.Id, x.Name, x.Description, x.Sku, x.Price, x.Currency, x.Status.ToString(), x.CategoryId, images.GetValueOrDefault(x.Id, Array.Empty<Guid>()), readOnlyIds.Contains(x.Id))).ToArray();
+        return products.Select(x => new ProductSummary(x.Id, x.Name, x.Description, x.Ingredients, x.Sku, x.Price, x.Currency, x.Status.ToString(), x.CategoryId, images.GetValueOrDefault(x.Id, Array.Empty<Guid>()), readOnlyIds.Contains(x.Id))).ToArray();
     }
 
     private async Task<Domain.Catalog.Catalog> GetCatalogAsync(Guid id, CancellationToken ct) =>

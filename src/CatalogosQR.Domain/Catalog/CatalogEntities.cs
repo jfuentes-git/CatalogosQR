@@ -25,6 +25,7 @@ public sealed class Product : TenantEntity, ITenantOwned
     public Guid? CategoryId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public string? Ingredients { get; set; }
     public string? Sku { get; set; }
     public decimal Price { get; set; }
     public string Currency { get; set; } = "MXN";

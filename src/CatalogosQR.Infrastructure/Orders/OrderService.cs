@@ -67,7 +67,7 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
             {
                 TenantId = order.TenantId, OrderId = order.Id, ProductId = product.Id,
                 ProductNameSnapshot = product.Name, SkuSnapshot = product.Sku, UnitPrice = product.Price,
-                Quantity = x.Quantity, LineTotal = product.Price * x.Quantity
+                Quantity = x.Quantity, LineTotal = product.Price * x.Quantity, CustomerNote = request.Items.First(i => i.ProductId == x.ProductId).CustomerNote?.Trim()
             };
         }).ToArray();
         order.Subtotal = orderItems.Sum(x => x.LineTotal);
@@ -261,7 +261,7 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
         order.Id, order.OrderNumber, order.Status.ToString(), order.CustomerName, order.CustomerPhone, order.FulfillmentType.ToString(),
         order.DeliveryAddress, order.TableNumber, order.Notes, order.Currency, order.Subtotal, order.PlacedAtUtc,
         order.ConfirmedAtUtc, order.DeliveredAtUtc, order.StatusNote,
-        items.Select(x => new OrderItemSummary(x.ProductId ?? Guid.Empty, x.ProductNameSnapshot, x.SkuSnapshot, x.Quantity, x.UnitPrice, x.LineTotal)).ToArray());
+        items.Select(x => new OrderItemSummary(x.ProductId ?? Guid.Empty, x.ProductNameSnapshot, x.SkuSnapshot, x.Quantity, x.UnitPrice, x.LineTotal, x.CustomerNote)).ToArray());
 
     private static PublicOrderReceipt ToReceipt(Order order, string? whatsappNumber) =>
         new(order.Id, order.OrderNumber, order.Status.ToString(), order.Subtotal, order.Currency, whatsappNumber, order.PlacedAtUtc);

@@ -25,6 +25,7 @@ public class CreateProductRequest
 {
     [Required, MaxLength(160)] public string Name { get; init; } = string.Empty;
     [MaxLength(2000)] public string? Description { get; init; }
+    [MaxLength(2000)] public string? Ingredients { get; init; }
     [MaxLength(80)] public string? Sku { get; init; }
     [Range(typeof(decimal), "0", "999999999999999")] public decimal Price { get; init; }
     [RegularExpression("^[A-Z]{3}$")] public string Currency { get; init; } = "MXN";
@@ -36,10 +37,10 @@ public sealed class UpdateProductRequest : CreateProductRequest { }
 
 public sealed record CatalogSummary(Guid Id, string Name, string Slug, string? Description, string Status, DateTime? PublishedAtUtc);
 public sealed record CategorySummary(Guid Id, string Name, int SortOrder, bool IsActive);
-public sealed record ProductSummary(Guid Id, string Name, string? Description, string? Sku, decimal Price, string Currency, string Status, Guid? CategoryId, IReadOnlyList<Guid> ImageIds, bool IsReadOnly = false);
-public sealed record PublicProductSummary(Guid Id, string Name, string? Description, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
+public sealed record ProductSummary(Guid Id, string Name, string? Description, string? Ingredients, string? Sku, decimal Price, string Currency, string Status, Guid? CategoryId, IReadOnlyList<Guid> ImageIds, bool IsReadOnly = false);
+public sealed record PublicProductSummary(Guid Id, string Name, string? Description, string? Ingredients, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
 public sealed record PublicCatalogDesign(string BrandName, string ThemeCode, string FontCode, string PrimaryColor, string AccentColor, Guid? LogoId, string BackgroundCode);
-public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null);
+public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null, bool CanPrintPdf = false);
 
 public interface ICatalogService
 {

@@ -69,7 +69,11 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
         var plan = await db.SubscriptionPlans.AsNoTracking().SingleAsync(p => p.Id == x.SubscriptionPlanId, ct);
         var access = await entitlements.GetPremiumAccessStateAsync(x.TenantId, ct);
         var isPremiumPlan = !plan.IsFree;
-        var effectivePlan = plan;
+        var pendingPlanStarted = x.PendingPlanId.HasValue && x.PendingStartsAtUtc <= DateTime.UtcNow;
+        var effectivePlan = pendingPlanStarted
+            ? await db.SubscriptionPlans.AsNoTracking().SingleAsync(p => p.Id == x.PendingPlanId!.Value, ct)
+            : plan;
+        var displayedPeriodEnd = pendingPlanStarted ? x.PendingEndsAtUtc : x.CurrentPeriodEndUtc;
         var status = x.Status.ToString();
         if (isPremiumPlan && !access.HasAccess)
         {
@@ -82,9 +86,11 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
         }
 
         return new SubscriptionSummary(x.Id, x.PlanCode, x.PlanVersion, status, x.StartedAtUtc,
-            x.CurrentPeriodStartUtc, x.CurrentPeriodEndUtc, effectivePlan.CatalogLimit,
+            pendingPlanStarted ? x.PendingStartsAtUtc : x.CurrentPeriodStartUtc, displayedPeriodEnd, effectivePlan.CatalogLimit,
             effectivePlan.CategoryLimit, effectivePlan.ProductLimit,
             access.HasAccess ? plan.Code : effectivePlan.Code, access.HasAccess, access.IsInGracePeriod,
-            access.GracePeriodEndsAtUtc);
+            access.GracePeriodEndsAtUtc, effectivePlan.Price, effectivePlan.Currency, effectivePlan.UserLimit,
+            access.IsInGracePeriod && access.GracePeriodEndsAtUtc.HasValue
+                ? Math.Max(0, (int)Math.Ceiling((access.GracePeriodEndsAtUtc.Value - DateTime.UtcNow).TotalDays)) : 0);
     }
 }

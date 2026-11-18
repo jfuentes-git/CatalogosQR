@@ -34,9 +34,10 @@ public sealed class CreatePublicOrderItemRequest
 {
     [Required] public Guid ProductId { get; init; }
     [Range(typeof(decimal), "0.0001", "999999")] public decimal Quantity { get; init; }
+    [MaxLength(500)] public string? CustomerNote { get; init; }
 }
 
-public sealed record OrderItemSummary(Guid ProductId, string ProductName, string? Sku, decimal Quantity, decimal UnitPrice, decimal LineTotal);
+public sealed record OrderItemSummary(Guid ProductId, string ProductName, string? Sku, decimal Quantity, decimal UnitPrice, decimal LineTotal, string? CustomerNote = null);
 public sealed record OrderSummary(Guid Id, string OrderNumber, string Status, string CustomerName, string CustomerPhone,
     string FulfillmentType, string? DeliveryAddress, string? TableNumber, string? Notes, string Currency,
     decimal Subtotal, DateTime PlacedAtUtc, DateTime? ConfirmedAtUtc, DateTime? DeliveredAtUtc,

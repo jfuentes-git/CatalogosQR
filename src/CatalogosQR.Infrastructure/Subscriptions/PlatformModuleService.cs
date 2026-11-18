@@ -14,15 +14,13 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
     public async Task<IReadOnlyList<TenantModuleSummary>> GetCurrentTenantSubscriptionsAsync(CancellationToken ct)
     {
         if (!tenant.TenantId.HasValue) throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
-        var premium = await entitlements.HasActivePremiumAsync(tenant.TenantId.Value, ct);
         var modules = await db.PlatformModules.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code).ToListAsync(ct);
         var output = new List<TenantModuleSummary>(modules.Count);
         foreach (var module in modules)
         {
             var subscription = await db.TenantModuleSubscriptions.AsNoTracking().Where(x => x.PlatformModuleId == module.Id)
                 .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
-            var available = premium && subscription?.Status == PlatformModuleStatus.Active &&
-                (!subscription.EndsAtUtc.HasValue || subscription.EndsAtUtc > DateTime.UtcNow);
+            var available = await entitlements.HasActiveModuleAsync(tenant.TenantId.Value, module.Code, ct);
             output.Add(new TenantModuleSummary(module.Code, module.Name, subscription?.Status.ToString() ?? "NotSubscribed", available, subscription?.EndsAtUtc));
         }
         return output;
@@ -38,8 +36,8 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
         var plans = await (from subscription in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
                            join plan in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals plan.Id
                            where tenantIds.Contains(subscription.TenantId)
-                           select new TenantPlanStatus(subscription.TenantId, plan.Code, plan.IsFree, subscription.Status,
-                               subscription.CurrentPeriodEndUtc, subscription.StartedAtUtc, subscription.CreatedAtUtc))
+                           select new TenantPlanStatus(subscription.TenantId, plan.Id, plan.Code, plan.IsFree, subscription.Status,
+                               subscription.CurrentPeriodEndUtc, subscription.GraceReviewExtendedUntilUtc, subscription.StartedAtUtc, subscription.CreatedAtUtc))
             .ToListAsync(ct);
         var plansByTenant = plans.GroupBy(x => x.TenantId).ToDictionary(x => x.Key, x => x.ToArray());
         var now = DateTime.UtcNow;
@@ -52,19 +50,20 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
                 .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
             var tenantPlans = plansByTenant.GetValueOrDefault(business.TenantId) ?? [];
             var premiumPlan = tenantPlans.Where(x => !x.IsFree && x.Status == SubscriptionStatus.Active &&
-                    x.CurrentPeriodEndUtc.HasValue && x.CurrentPeriodEndUtc.Value > now)
+                    x.CurrentPeriodEndUtc.HasValue && (x.GraceReviewExtendedUntilUtc ?? x.CurrentPeriodEndUtc.Value.AddDays(5)) > now)
                 .OrderByDescending(x => x.StartedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefault();
             var currentPlan = premiumPlan ?? tenantPlans.Where(x => x.Status == SubscriptionStatus.Active &&
                     (x.IsFree || x.CurrentPeriodEndUtc.HasValue && x.CurrentPeriodEndUtc.Value > now))
                 .OrderByDescending(x => x.StartedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefault()
                 ?? tenantPlans.OrderByDescending(x => x.StartedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefault();
             var currentPlanStatus = currentPlan is { IsFree: false, Status: SubscriptionStatus.Active } &&
-                (!currentPlan.CurrentPeriodEndUtc.HasValue || currentPlan.CurrentPeriodEndUtc.Value <= now)
+                (!currentPlan.CurrentPeriodEndUtc.HasValue || (currentPlan.GraceReviewExtendedUntilUtc ?? currentPlan.CurrentPeriodEndUtc.Value.AddDays(5)) <= now)
                     ? SubscriptionStatus.Expired.ToString()
                     : currentPlan?.Status.ToString();
+            var moduleAllowed = premiumPlan is not null && await db.PlanModules.AsNoTracking().AnyAsync(x => x.SubscriptionPlanId == premiumPlan.PlanId && x.PlatformModuleId == module.Id && x.IsAvailable, ct);
             rows.Add(new AdminModuleSubscriptionSummary(business.TenantId, business.Name, module.Code, module.Name,
                 subscription?.Status.ToString() ?? "NotSubscribed", subscription?.EndsAtUtc, subscription?.Reason,
-                premiumPlan is not null, currentPlan?.PlanCode, currentPlanStatus, currentPlan?.CurrentPeriodEndUtc));
+                moduleAllowed, currentPlan?.PlanCode, currentPlanStatus, currentPlan?.CurrentPeriodEndUtc));
         }
         return rows;
     }
@@ -76,8 +75,8 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
             ?? throw new KeyNotFoundException("Módulo no encontrado.");
         var business = await db.Businesses.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId, ct)
             ?? throw new KeyNotFoundException("Negocio no encontrado.");
-        if (request.Active && !await entitlements.HasActivePremiumAsync(tenantId, ct))
-            throw new BusinessRuleException("El negocio requiere una suscripción Premium vigente para activar módulos adicionales.");
+        if (request.Active && !await IsModuleAvailableForCurrentPlanAsync(tenantId, module.Id, ct))
+            throw new BusinessRuleException("El plan vigente no incluye este módulo.");
         if (request.EndsAtUtc.HasValue && request.EndsAtUtc.Value <= DateTime.UtcNow)
             throw new BusinessRuleException("La fecha de vencimiento debe estar en el futuro.");
 
@@ -99,7 +98,16 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
         return (await GetSubscriptionsAsync(tenantId, ct)).Single(x => x.ModuleCode == module.Code);
     }
 
-    private sealed record TenantPlanStatus(Guid TenantId, string PlanCode, bool IsFree,
-        CatalogosQR.Domain.Shared.SubscriptionStatus Status, DateTime? CurrentPeriodEndUtc,
+    private async Task<bool> IsModuleAvailableForCurrentPlanAsync(Guid tenantId, Guid moduleId, CancellationToken ct)
+    {
+        var planId = await (from s in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                            join p in db.SubscriptionPlans.AsNoTracking() on s.SubscriptionPlanId equals p.Id
+                            where s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && !p.IsFree
+                            orderby s.StartedAtUtc descending select (Guid?)p.Id).FirstOrDefaultAsync(ct);
+        return planId.HasValue && await db.PlanModules.AsNoTracking().AnyAsync(x => x.SubscriptionPlanId == planId.Value && x.PlatformModuleId == moduleId && x.IsAvailable, ct);
+    }
+
+    private sealed record TenantPlanStatus(Guid TenantId, Guid PlanId, string PlanCode, bool IsFree,
+        CatalogosQR.Domain.Shared.SubscriptionStatus Status, DateTime? CurrentPeriodEndUtc, DateTime? GraceReviewExtendedUntilUtc,
         DateTime? StartedAtUtc, DateTime CreatedAtUtc);
 }

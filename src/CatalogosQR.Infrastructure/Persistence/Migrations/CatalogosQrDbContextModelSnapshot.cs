@@ -264,6 +264,9 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<string>("Ingredients")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -522,6 +525,46 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "UserId", "ReadAtUtc", "CreatedAtUtc");
 
                     b.ToTable("BusinessNotifications", (string)null);
+                });
+
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.ExchangeRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BaseCurrency")
+                        .IsRequired()
+                        .HasColumnType("char(3)");
+
+                    b.Property<DateTime>("FetchedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("QuoteCurrency")
+                        .IsRequired()
+                        .HasColumnType("char(3)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(19, 8)
+                        .HasColumnType("decimal(19,8)");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BaseCurrency", "QuoteCurrency", "RateDate")
+                        .IsUnique();
+
+                    b.ToTable("ExchangeRates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExchangeRates_Rate_Positive", "[Rate] > 0");
+                        });
                 });
 
             modelBuilder.Entity("CatalogosQR.Domain.Commerce.InventoryItem", b =>
@@ -912,6 +955,9 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
 
+                    b.Property<string>("CustomerNote")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("LineTotal")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
@@ -1028,6 +1074,10 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
 
+                    b.Property<decimal?>("AmountUsdSnapshot")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
 
@@ -1035,17 +1085,54 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("char(3)");
 
+                    b.Property<DateOnly?>("ExchangeRateDateSnapshot")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ExchangeRateSnapshot")
+                        .HasPrecision(19, 8)
+                        .HasColumnType("decimal(19,8)");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalPaymentId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ExternalPreferenceId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<byte>("Method")
                         .HasColumnType("tinyint");
 
                     b.Property<DateTime?>("OccurredAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("PaidAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("SelectedModules")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
@@ -1055,6 +1142,10 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("SubscriptionId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TargetPlanCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -1073,6 +1164,10 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Provider", "ExternalPaymentId")
+                        .IsUnique()
+                        .HasFilter("[ExternalPaymentId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "SubscriptionId");
 
@@ -1174,6 +1269,68 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.ToTable("PaymentReferences", (string)null);
                 });
 
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.PlanModule", b =>
+                {
+                    b.Property<Guid>("SubscriptionPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PlatformModuleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
+                    b.HasKey("SubscriptionPlanId", "PlatformModuleId");
+
+                    b.HasIndex("PlatformModuleId");
+
+                    b.ToTable("PlanModules", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000001"),
+                            IsAvailable = true
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000002"),
+                            IsAvailable = true
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000002"),
+                            IsAvailable = true
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000001"),
+                            IsAvailable = true
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000002"),
+                            IsAvailable = true
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000005"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000001"),
+                            IsAvailable = true
+                        },
+                        new
+                        {
+                            SubscriptionPlanId = new Guid("10000000-0000-0000-0000-000000000005"),
+                            PlatformModuleId = new Guid("30000000-0000-0000-0000-000000000002"),
+                            IsAvailable = true
+                        });
+                });
+
             modelBuilder.Entity("CatalogosQR.Domain.Commerce.PlatformModule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1246,6 +1403,42 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("EndedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("GraceExtensionUsed")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("GraceReviewExtendedUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte?>("PendingBillingPeriod")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("PendingCurrency")
+                        .HasColumnType("char(3)");
+
+                    b.Property<DateTime?>("PendingEndsAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PendingModules")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("PendingPlanCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid?>("PendingPlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("PendingPlanVersion")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PendingPriceSnapshot")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<DateTime?>("PendingStartsAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PlanCode")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -1283,6 +1476,8 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PendingPlanId");
 
                     b.HasIndex("SubscriptionPlanId");
 
@@ -1395,6 +1590,9 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.Property<int>("ProductLimit")
                         .HasColumnType("int");
 
+                    b.Property<int>("UserLimit")
+                        .HasColumnType("int");
+
                     b.Property<int>("Version")
                         .HasColumnType("int");
 
@@ -1421,6 +1619,7 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Name = "Gratis",
                             Price = 0m,
                             ProductLimit = 5,
+                            UserLimit = 1,
                             Version = 1
                         },
                         new
@@ -1434,11 +1633,66 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Currency = "MXN",
                             EffectiveFromUtc = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsFree = false,
-                            IsPublished = true,
+                            IsPublished = false,
                             Name = "Premium",
                             Price = 100m,
                             ProductLimit = -1,
+                            UserLimit = 1,
                             Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000003"),
+                            ActivationPrice = 0m,
+                            BillingPeriod = (byte)1,
+                            CatalogLimit = 1,
+                            CategoryLimit = 10,
+                            Code = "STANDARD",
+                            Currency = "USD",
+                            EffectiveFromUtc = new DateTime(2026, 11, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsFree = false,
+                            IsPublished = true,
+                            Name = "Estándar",
+                            Price = 10m,
+                            ProductLimit = 100,
+                            UserLimit = 1,
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ActivationPrice = 0m,
+                            BillingPeriod = (byte)1,
+                            CatalogLimit = 3,
+                            CategoryLimit = 20,
+                            Code = "PROFESSIONAL",
+                            Currency = "USD",
+                            EffectiveFromUtc = new DateTime(2026, 11, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsFree = false,
+                            IsPublished = true,
+                            Name = "Profesional",
+                            Price = 15m,
+                            ProductLimit = 300,
+                            UserLimit = 5,
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000005"),
+                            ActivationPrice = 0m,
+                            BillingPeriod = (byte)1,
+                            CatalogLimit = -1,
+                            CategoryLimit = -1,
+                            Code = "PREMIUM",
+                            Currency = "USD",
+                            EffectiveFromUtc = new DateTime(2026, 11, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsFree = false,
+                            IsPublished = true,
+                            Name = "Premium",
+                            Price = 25m,
+                            ProductLimit = -1,
+                            UserLimit = 10,
+                            Version = 2
                         });
                 });
 
@@ -1621,6 +1875,14 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             IsSystem = true,
                             Name = "Propietario",
                             Scope = (byte)1
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000002"),
+                            Code = "MEMBER",
+                            IsSystem = true,
+                            Name = "Miembro",
+                            Scope = (byte)1
                         });
                 });
 
@@ -1673,6 +1935,69 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.ToTable("Tenants", (string)null);
                 });
 
+            modelBuilder.Entity("CatalogosQR.Domain.Tenancy.TenantInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("InvitedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RejectedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Email", "AcceptedAtUtc", "RevokedAtUtc", "RejectedAtUtc");
+
+                    b.ToTable("TenantInvitations", (string)null);
+                });
+
             modelBuilder.Entity("CatalogosQR.Domain.Tenancy.TenantUser", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1693,6 +2018,10 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "UserId");
 
                     b.HasIndex("RoleId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
 
                     b.HasIndex("UserId", "Status");
 
@@ -2102,8 +2431,28 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.PlanModule", b =>
+                {
+                    b.HasOne("CatalogosQR.Domain.Commerce.PlatformModule", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformModuleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CatalogosQR.Domain.Commerce.SubscriptionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionPlanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CatalogosQR.Domain.Commerce.Subscription", b =>
                 {
+                    b.HasOne("CatalogosQR.Domain.Commerce.SubscriptionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PendingPlanId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("CatalogosQR.Domain.Commerce.SubscriptionPlan", null)
                         .WithMany()
                         .HasForeignKey("SubscriptionPlanId")
@@ -2150,6 +2499,21 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.HasOne("CatalogosQR.Domain.Tenancy.Role", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogosQR.Domain.Tenancy.TenantInvitation", b =>
+                {
+                    b.HasOne("CatalogosQR.Domain.Tenancy.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CatalogosQR.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

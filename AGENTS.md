@@ -32,11 +32,19 @@
 ## Límites de planes y conectividad
 - `SubscriptionPlans` en SQL Server es la fuente de verdad de precios y límites. La API valida cuotas al momento de cada escritura; el frontend solo presenta datos recibidos de la API y no incluye valores de sustitución.
 - El alta de cuenta y negocio requiere persistencia SQL transaccional. Si la base de datos no está disponible, no simular registro local ni confirmar la cuenta como creada; informar el error y volver a consultar la configuración al recuperar conectividad.
-- INVENTORY y ORDERS son modulos Premium independientes. Requieren Premium vigente y activacion manual por superadministrador. No agregar cobros por modulo ni WhatsApp Business API sin aprobacion.
+- INVENTORY y ORDERS son módulos independientes disponibles según `PlanModules`; el tenant puede dejarlos apagados. La API valida que el plan vigente permita el módulo antes de activarlo. No agregar cobros por módulo ni WhatsApp Business API sin aprobación.
 - Los pedidos publicos se guardan como PendingConfirmation antes de abrir WhatsApp con un mensaje prellenado. Nunca enviar automaticamente. La persistencia no depende de que el visitante envie el mensaje.
 - ControlStockEnabled pertenece a cada tenant y comienza desactivado. Si se activa, descontar al aceptar; devolver existencias al cancelar antes de entregar. Si se cancela despues de entregar, conservar saldo y avisar internamente que se registre una entrada cuando vuelva a existir el producto.- La pantalla superadmin muestra el plan y vigencia actuales por negocio. Deshabilita Activar para Free/Premium vencido, pero el backend debe seguir comprobando Premium vigente al procesar la activacion.
 
-## Regla permanente de vencimiento de Premium
-- La autenticacion y el acceso a datos del negocio siguen disponibles tras vencer Premium. Se aplica un periodo de gracia configurable (`Subscriptions:GracePeriodDays`, inicial 5 dias); despues se usan los limites y permisos Free vigentes de SQL Server.
+## Regla permanente de vencimiento de planes pagados
+- La autenticación y el acceso al negocio siguen disponibles tras vencer cualquier plan pagado. Se aplica una gracia base configurable (`Subscriptions:GracePeriodDays`, inicial 5 días).
+- Solo se añade una extensión de 3 días por cada vencimiento impago si una referencia se envía durante los días 4 o 5 de la gracia base. Referencias de los días 1–3 no extienden el plazo. No se puede extender dos veces el mismo vencimiento.
+- Al agotarse la gracia aplicable sin pago aprobado, todos los miembros conservan acceso a las funciones Free; se bloquean capacidades avanzadas, sin borrar sus cuentas ni datos.
+- Los nuevos usuarios sí respetan el límite de asientos del plan efectivo; los miembros existentes no se expulsan al bajar a Free.
 - Los productos conservados que excedan la cuota Free permanecen visibles, pero el backend impide editarlos, archivarlos o agregarles imagenes. La interfaz muestra su estado de solo lectura; el frontend nunca sustituye la autorizacion del backend.
 - No borrar datos al vencer ni al suspender una expansion. Registrar la expiracion de Premium en el historial de suscripciones y restaurar permisos al reactivarla.
+
+## Precios, tipo de cambio y PDF
+- Los planes pagados se configuran en USD con IVA incluido; el pago manual se cotiza y recibe en MXN. Guarda en SQL Server la tasa de referencia y una instantánea inmutable de moneda, importe y tasa en cada pago.
+- Consulta la API gratuita de referencia solo cuando la tasa almacenada esté vencida; una falla externa nunca debe impedir autenticarse. No sustituir una tasa ausente con un valor codificado.
+- El PDF se habilita para planes pagados. Al regresar a Free, conserva la excepción de imprimir el catálogo existente; no permite ampliar su contenido.

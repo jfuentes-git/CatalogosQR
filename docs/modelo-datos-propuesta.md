@@ -320,3 +320,15 @@ Se conservan las claves compuestas por tenant y los filtros globales de EF Core.
 ## Decision de modelo: Premium vencido
 
 No se agrega una suscripcion Free duplicada ni se modifica la identidad del registro de suscripcion Premium al degradar. El plan efectivo Free se calcula contra `SubscriptionPlans` y el periodo de gracia configurable. Al terminar la gracia, un proceso hospedado marca la suscripcion Premium como `Expired` y registra la transicion en `SubscriptionHistory`. No se requiere migracion SQL para esta regla. Todos los productos persisten y siguen publicados; la API restringe modificaciones por la cuota Free vigente.
+
+## Modelo aplicado: cuatro planes, cotización y extensión de gracia (noviembre de 2026)
+
+> La política de compra de PDF de $500 + IVA por 50 productos y $10 + IVA por excedente descrita en una propuesta histórica queda **supersedida**. El PDF se incluye en los planes pagados; Free no tiene descarga PDF normal y conserva la excepción de impresión al degradarse, usando el catálogo existente.
+
+La migración `PlansPricingAndExchangeRates` agrega `SubscriptionPlans.UserLimit`, `PlanModules` y `ExchangeRates`. Publica FREE, STANDARD, PROFESSIONAL y PREMIUM versión 2 con los límites y precios configurables aprobados. PREMIUM versión 1 se conserva como registro histórico, deja de publicarse para nuevas compras y no se reescribe, preservando contratos vigentes. `PlanModules` indica la disponibilidad por plan para ORDERS e INVENTORY; la decisión del tenant de activar cada módulo continúa en `TenantModuleSubscriptions`.
+
+`ExchangeRates` guarda par de monedas, tasa decimal, fecha publicada, fecha de consulta y proveedor; el índice único protege una observación por par/fecha. La implementación consulta Frankfurter para USD/MXN, utiliza una tasa almacenada reciente y conserva la última tasa válida ante una falla externa. El importe de pago permanece en MXN, mientras `Payments` agrega `AmountUsdSnapshot`, `ExchangeRateSnapshot`, `ExchangeRateDateSnapshot`, `TargetPlanCode` y `SelectedModules`; estos datos fijan la cotización que se mostró, sin que un cambio posterior de tasa altere la solicitud.
+
+`Subscriptions.GraceExtensionUsed` y `GraceReviewExtendedUntilUtc` registran la única extensión del vencimiento actual. La regla base es de 5 días configurables. Una transferencia enviada durante los días 4 o 5 concede 3 días calendario adicionales (hasta el día 8); en los días 1–3 no se concede. Un pago aprobado inicia/renueva el plan, reinicia la marca de extensión y activa solo módulos seleccionados y disponibles. Una transferencia pendiente no confirma el pago ni activa el plan solicitado.
+
+Todos los miembros existentes permanecen en el tenant después de degradar a Free; el acceso a módulos se evalúa contra el plan efectivo y su vencimiento. `UserLimit` ya se expone con los planes para validar altas futuras. No borrar ni desactivar miembros existentes para hacer cumplir un límite nuevo.

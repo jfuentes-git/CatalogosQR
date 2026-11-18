@@ -75,3 +75,6 @@ Al abrir «Vista previa» desde el editor, la navegación incluye el ID del catálog
 ### Listado y detalle de pedidos
 
 La bandeja del negocio presenta primero un listado resumido con folio, cliente, fecha, modalidad de entrega, total y estado. El estado combina texto y color para distinguir pedidos pendientes, aceptados, en preparación, listos, entregados, rechazados y cancelados. Seleccionar una fila abre el detalle del pedido con los datos y acciones existentes; desde ahí se puede volver al listado. Las notificaciones de pedidos nuevos abren directamente el detalle correspondiente y se marcan como leídas. Se mantienen la actualización periódica, el refresco manual, la configuración de WhatsApp y las reglas actuales de cambios de estado e inventario.
+
+### Métodos de pago automatizados
+La pantalla de suscripción muestra transferencia bancaria, tarjeta Mercado Pago y OXXO. Tarjeta y OXXO consumen /api/payments/mercadopago/checkout y redirigen al checkoutUrl; la activación depende exclusivamente del webhook validado y del estado aprobado.

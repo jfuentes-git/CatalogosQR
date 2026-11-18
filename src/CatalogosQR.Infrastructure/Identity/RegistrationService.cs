@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using CatalogosQR.Application.Common;
 using CatalogosQR.Application.Identity;
 using CatalogosQR.Domain.Commerce;
 using CatalogosQR.Domain.Shared;
@@ -17,10 +18,20 @@ public sealed
 
     public async Task<RegisterResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
+        var email = request.Email.Trim();
+        var existingUser = await users.FindByEmailAsync(email);
+        if (existingUser is not null)
+        {
+            var alreadyBelongsToBusiness = await db.TenantUsers.IgnoreQueryFilters().AnyAsync(x => x.UserId == existingUser.Id && x.Status == 1, cancellationToken);
+            throw new BusinessRuleException(alreadyBelongsToBusiness
+                ? "Este correo ya está dado de alta en un negocio. Inicia sesión; no es posible crearle otro tenant."
+                : "Este correo ya tiene una cuenta en CatálogosQR. Inicia sesión para continuar.");
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var user = new ApplicationUser
         {
-            Id = Guid.NewGuid(), UserName = request.Email.Trim(), Email = request.Email.Trim(),
+            Id = Guid.NewGuid(), UserName = email, Email = email,
             DisplayName = request.DisplayName.Trim(), IsPlatformAdmin = false, EmailConfirmed = false
         };
         var userResult = await users.CreateAsync(user, request.Password);

@@ -4,13 +4,38 @@ using CatalogosQR.Infrastructure.Identity;
 using CatalogosQR.Infrastructure.Persistence;
 using CatalogosQR.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
+using CatalogosQR.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-builder.Services.AddSwaggerGen(options =>
-    options.CustomSchemaIds(type => type.FullName?.Replace('+', '.') ?? type.Name));
+
+Console.WriteLine($"Entorno: {builder.Environment.EnvironmentName}");
+Console.WriteLine($"SuccessUrl: {builder.Configuration["MercadoPago:SuccessUrl"]}");
+
+builder.Services.AddSwaggerGen
+    (
+       options =>
+       {
+       options.CustomSchemaIds(type => type.FullName?.Replace('+', '.') ?? type.Name);
+       options.OperationFilter<BearerOperationFilter>();
+       options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+       {
+           Name = "Authorization",
+           Type = SecuritySchemeType.Http,
+           Scheme = "bearer",
+           BearerFormat = "JWT",
+           In = ParameterLocation.Header,
+           Description = "Pega únicamente el accessToken de /api/identity/login (sin el prefijo 'Bearer '). Swagger lo agrega automáticamente."
+       });
+       options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+       {
+           [new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
+       });
+       }
+    );
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 
@@ -35,21 +60,25 @@ if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+
+    dbContext.Database.SetCommandTimeout(TimeSpan.FromMinutes(5));
     await dbContext.Database.MigrateAsync();
 }
+
+// CORS debe ejecutarse antes del middleware de errores para que las respuestas
+// de autenticación y excepciones también incluyan Access-Control-Allow-Origin.
+if (allowedOrigins.Length > 0)
+    app.UseCors();
 
 app.UseMiddleware<ApiExceptionMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "CatálogosQR API v1"));
 }
 
 //app.UseHttpsRedirection();
-if (allowedOrigins.Length > 0)
-    app.UseCors();
-
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
@@ -59,7 +88,7 @@ var identityApi = app.MapGroup("/api/identity");
 
 identityApi.AddEndpointFilter( async (invocation , next) =>
 {
-    var http = invocation.HttpContext;
+    HttpContext http = invocation.HttpContext;
 
     if (HttpMethods.IsPost(http.Request.Method) && http.Request.Path.Equals("/api/identity/register" , StringComparison.OrdinalIgnoreCase))
         return Results.NotFound();
@@ -69,6 +98,8 @@ identityApi.AddEndpointFilter( async (invocation , next) =>
 });
 
 identityApi.MapIdentityApi<ApplicationUser>();
+
+
 app.Run();
 
 

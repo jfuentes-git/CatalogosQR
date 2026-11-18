@@ -1,6 +1,13 @@
 namespace CatalogosQR.Application.Subscriptions;
 
-public sealed record PublicPlanSummary(string Code, string Name, int CatalogLimit, int CategoryLimit, int ProductLimit);
+public sealed record PublicPlanSummary(string Code, string Name, decimal Price, string Currency, int CatalogLimit, int CategoryLimit, int ProductLimit, int UserLimit, IReadOnlyList<string> AvailableModules);
+
+public sealed record ExchangeRateSummary(string BaseCurrency, string QuoteCurrency, decimal Rate, DateOnly RateDate, DateTime FetchedAtUtc, string Provider, bool IsStale);
+
+public interface IExchangeRateService
+{
+    Task<ExchangeRateSummary> GetUsdMxnAsync(CancellationToken ct);
+}
 
 public interface IPublicPlanQueryService
 {

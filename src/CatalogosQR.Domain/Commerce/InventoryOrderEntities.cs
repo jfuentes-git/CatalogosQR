@@ -84,6 +84,7 @@ public sealed class OrderItem : TenantEntity
     public decimal UnitPrice { get; set; }
     public decimal Quantity { get; set; }
     public decimal LineTotal { get; set; }
+    public string? CustomerNote { get; set; }
 }
 
 public sealed class OrderStatusHistory : TenantEntity

@@ -73,6 +73,9 @@ public sealed class CatalogsController(ICatalogService catalogs, ICatalogMediaSe
         return Created(result.Url, result);
     }
 
+    [HttpPut("products/{productId:guid}/images/{imageId:guid}/primary")]
+    public async Task<IActionResult> SetPrimaryImage(Guid productId, Guid imageId, CancellationToken ct) { await media.SetPrimaryProductImageAsync(productId, imageId, ct); return NoContent(); }
+
     [AllowAnonymous]
     [HttpGet("images/{imageId:guid}")]
     public async Task<IActionResult> Image(Guid imageId, CancellationToken ct)

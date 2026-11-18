@@ -2,14 +2,14 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AdminModuleSubscriptionSummary, AdminSubscriptionItem, BusinessContactSummary, BusinessNotificationSummary, CatalogDesignDetails, CatalogSummary, CategorySummary, CreatePublicOrderPayload, InventoryItemSummary, InventoryMovementSummary, InventorySettingsSummary, OrderSummary, PaymentReceipt, PaymentReviewItem, PaymentReviewResult, ProductSummary, PublicCatalog, PublicOrderReceipt, PublicPlanSummary, SubscriptionHistoryItem, SubscriptionSummary, TenantModuleSummary } from './contracts';
+import { AdminModuleSubscriptionSummary, AdminSubscriptionItem, BusinessContactSummary, BusinessNotificationSummary, CatalogDesignDetails, CatalogSummary, CategorySummary, CreatePublicOrderPayload, ExchangeRateSummary, InventoryItemSummary, InventoryMovementSummary, InventorySettingsSummary, OrderSummary, PaymentReceipt, CheckoutPaymentResult, PaymentReviewItem, PaymentReviewResult, PendingTenantInvitation, ProductSummary, PublicCatalog, PublicOrderReceipt, PublicPlanSummary, SubscriptionHistoryItem, SubscriptionSummary, TenantInvitationAccepted, TenantInvitationResult, TenantModuleSummary } from './contracts';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly base = environment.apiBaseUrl;
   constructor(private http: HttpClient) {}
 
-  catalogs(): Promise<CatalogSummary[]> { return firstValueFrom(this.http.get<CatalogSummary[]>(`${this.base}/api/catalogs`)); }
+  catalogs(): Promise<CatalogSummary[]> { return firstValueFrom(this.http.get<CatalogSummary[] | null>(`${this.base}/api/catalogs`)).then(value => value ?? []); }
   createCatalog(value: { name: string; slug: string; description?: string }): Promise<CatalogSummary> { return firstValueFrom(this.http.post<CatalogSummary>(`${this.base}/api/catalogs`, value)); }
   updateCatalog(id: string, value: { name: string; description?: string }): Promise<CatalogSummary> { return firstValueFrom(this.http.put<CatalogSummary>(`${this.base}/api/catalogs/${id}`, value)); }
   publishCatalog(id: string): Promise<CatalogSummary> { return firstValueFrom(this.http.post<CatalogSummary>(`${this.base}/api/catalogs/${id}/publish`, {})); }
@@ -18,9 +18,10 @@ export class ApiService {
   createCategory(id: string, name: string): Promise<CategorySummary> { return firstValueFrom(this.http.post<CategorySummary>(`${this.base}/api/catalogs/${id}/categories`, { name, sortOrder: 0 })); }
   updateCategory(catalogId: string, categoryId: string, name: string, sortOrder: number): Promise<CategorySummary> { return firstValueFrom(this.http.put<CategorySummary>(`${this.base}/api/catalogs/${catalogId}/categories/${categoryId}`, { name, sortOrder })); }
   deactivateCategory(catalogId: string, categoryId: string): Promise<void> { return firstValueFrom(this.http.delete<void>(`${this.base}/api/catalogs/${catalogId}/categories/${categoryId}`)); }
-  products(id: string): Promise<ProductSummary[]> { return firstValueFrom(this.http.get<ProductSummary[]>(`${this.base}/api/catalogs/${id}/products`)); }
-  createProduct(id: string, value: { name: string; description?: string; price: number; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.post<ProductSummary>(`${this.base}/api/catalogs/${id}/products`, value)); }
-  updateProduct(catalogId: string, productId: string, value: { name: string; description?: string; price: number; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.put<ProductSummary>(`${this.base}/api/catalogs/${catalogId}/products/${productId}`, value)); }
+  products(id: string): Promise<ProductSummary[]> { return firstValueFrom(this.http.get<ProductSummary[] | null>(`${this.base}/api/catalogs/${id}/products`)).then(value => value ?? []); }
+  createProduct(id: string, value: { name: string; description?: string; ingredients?: string; price: number; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.post<ProductSummary>(`${this.base}/api/catalogs/${id}/products`, value)); }
+  updateProduct(catalogId: string, productId: string, value: { name: string; description?: string; ingredients?: string; price: number; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.put<ProductSummary>(`${this.base}/api/catalogs/${catalogId}/products/${productId}`, value)); }
+  setPrimaryImage(productId: string, imageId: string): Promise<void> { return firstValueFrom(this.http.put<void>(`${this.base}/api/catalogs/products/${productId}/images/${imageId}/primary`, {})); }
   archiveProduct(catalogId: string, productId: string): Promise<void> { return firstValueFrom(this.http.delete<void>(`${this.base}/api/catalogs/${catalogId}/products/${productId}`)); }
   uploadImage(productId: string, file: File): Promise<unknown> { const data = new FormData(); data.append('file', file); return firstValueFrom(this.http.post(`${this.base}/api/catalogs/products/${productId}/images`, data)); }
   imageBlob(id: string): Promise<Blob> { return firstValueFrom(this.http.get(this.imageUrl(id), { responseType: 'blob' })); }
@@ -31,8 +32,16 @@ export class ApiService {
   uploadCatalogLogo(id: string, file: File): Promise<{ id: string }> { const data = new FormData(); data.append('file', file); return firstValueFrom(this.http.post<{ id: string }>(`${this.base}/api/catalogs/${id}/design/logo`, data)); }
   currentSubscription(): Promise<SubscriptionSummary> { return firstValueFrom(this.http.get<SubscriptionSummary>(`${this.base}/api/subscriptions/current`)); }
   publicPlans(): Promise<PublicPlanSummary[]> { return firstValueFrom(this.http.get<PublicPlanSummary[]>(`${this.base}/api/plans/public`)); }
+  exchangeRateUsdMxn(): Promise<ExchangeRateSummary> { return firstValueFrom(this.http.get<ExchangeRateSummary>(`${this.base}/api/plans/public/exchange-rate/usd-mxn`)); }
+  createTenantInvitation(email: string): Promise<TenantInvitationResult> { return firstValueFrom(this.http.post<TenantInvitationResult>(`${this.base}/api/tenant/invitations`, { email })); }
+  pendingTenantInvitations(): Promise<PendingTenantInvitation[]> { return firstValueFrom(this.http.get<PendingTenantInvitation[]>(`${this.base}/api/tenant/invitations/pending`)); }
+  acceptPendingTenantInvitation(id: string): Promise<TenantInvitationAccepted> { return firstValueFrom(this.http.post<TenantInvitationAccepted>(`${this.base}/api/tenant/invitations/pending/${id}/accept`, {})); }
+  rejectPendingTenantInvitation(id: string): Promise<void> { return firstValueFrom(this.http.post<void>(`${this.base}/api/tenant/invitations/pending/${id}/reject`, {})); }
+  acceptTenantInvitation(value: { token: string; email: string; displayName: string; password: string }): Promise<TenantInvitationAccepted> { return firstValueFrom(this.http.post<TenantInvitationAccepted>(`${this.base}/api/tenant/invitations/accept`, value)); }
+  acceptExistingTenantInvitation(token: string): Promise<TenantInvitationAccepted> { return firstValueFrom(this.http.post<TenantInvitationAccepted>(`${this.base}/api/tenant/invitations/accept-existing`, JSON.stringify(token), { headers: new HttpHeaders({ 'Content-Type': 'application/json' }) })); }
   subscriptionHistory(): Promise<SubscriptionHistoryItem[]> { return firstValueFrom(this.http.get<SubscriptionHistoryItem[]>(`${this.base}/api/subscriptions/history`)); }
-  submitTransfer(amount: number, reference: string, transferDateUtc?: string): Promise<PaymentReceipt> { return firstValueFrom(this.http.post<PaymentReceipt>(`${this.base}/api/payments/bank-transfers`, { amount, reference, transferDateUtc: transferDateUtc ? new Date(`${transferDateUtc}T12:00:00`).toISOString() : null })); }
+  submitTransfer(planCode: string, modules: string[], amount: number, reference: string, transferDateUtc?: string): Promise<PaymentReceipt> { return firstValueFrom(this.http.post<PaymentReceipt>(`${this.base}/api/payments/bank-transfers`, { planCode, modules, amount, reference, transferDateUtc: transferDateUtc ? new Date(`${transferDateUtc}T12:00:00`).toISOString() : null })); }
+  createMercadoPagoCheckout(amount: number, concept: string, method: 1 | 2, payerEmail: string): Promise<CheckoutPaymentResult> { return firstValueFrom(this.http.post<CheckoutPaymentResult>(`${this.base}/api/payments/mercadopago/checkout`, { amount, concept, method, payerEmail })); }
   pendingPayments(): Promise<PaymentReviewItem[]> { return firstValueFrom(this.http.get<PaymentReviewItem[]>(`${this.base}/api/payments/admin/pending`)); }
   reviewPayment(id: string, approve: boolean, note?: string): Promise<PaymentReviewResult> { return firstValueFrom(this.http.post<PaymentReviewResult>(`${this.base}/api/payments/admin/${id}/review`, { approve, note })); }
   adminSubscriptions(): Promise<AdminSubscriptionItem[]> { return firstValueFrom(this.http.get<AdminSubscriptionItem[]>(`${this.base}/api/admin/subscriptions`)); }

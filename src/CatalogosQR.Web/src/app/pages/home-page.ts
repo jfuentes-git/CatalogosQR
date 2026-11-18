@@ -9,15 +9,19 @@ import { PublicPlanSummary } from '../core/contracts';
 })
 export class HomePage implements OnInit {
   readonly freePlan = signal<PublicPlanSummary | null>(null);
+  readonly paidPlans = signal<PublicPlanSummary[]>([]);
 
   constructor(private api: ApiService) {}
 
   async ngOnInit(): Promise<void> {
+    void this.api.exchangeRateUsdMxn().catch(() => undefined);
     try {
       const plans = await this.api.publicPlans();
       this.freePlan.set(plans.find(plan => plan.code === 'FREE') ?? null);
+      this.paidPlans.set(plans.filter(plan => plan.code !== 'FREE'));
     } catch {
       this.freePlan.set(null);
+      this.paidPlans.set([]);
     }
   }
 

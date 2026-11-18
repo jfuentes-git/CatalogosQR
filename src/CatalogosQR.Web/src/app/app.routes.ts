@@ -17,6 +17,8 @@ import { InventoryPage } from './pages/inventory-page';
 import { OrdersPage } from './pages/orders-page';
 import { ModulesPage } from './pages/modules-page';
 import { AdminModulesPage } from './pages/admin-modules-page';
+import { TeamPage } from './pages/team-page';
+import { AcceptInvitationPage } from './pages/accept-invitation-page';
 
 export const routes: Routes = [
   { path: '', component: HomePage, pathMatch: 'full' },
@@ -25,11 +27,13 @@ export const routes: Routes = [
   { path: 'docs', component: HelpPage, data: { mode: 'docs' } },
   { path: 'faq', component: HelpPage, data: { mode: 'faq' } },
   { path: 'support', component: HelpPage, data: { mode: 'support' } },
+  { path: 'accept-invitation', component: AcceptInvitationPage },
   { path: 'app', component: AppShell, canActivate: [authGuard], children: [
     { path: '', component: DashboardPage },
     { path: 'catalogs', component: CatalogsPage },
     { path: 'catalogs/:catalogId', component: CatalogEditorPage },
     { path: 'subscription', component: SubscriptionPage },
+    { path: 'team', component: TeamPage },
     { path: 'payments-history', component: NoticePage, data: { title: 'Historial de pagos', description: 'Consulta los movimientos y el resultado de tus pagos reportados.' } },
     { path: 'business', component: NoticePage, data: { title: 'Datos del negocio', description: 'Consulta y actualiza la información de tu negocio.' } },
     { path: 'modules', component: ModulesPage },

@@ -13,6 +13,16 @@ public sealed class CatalogMediaService(CatalogosQrDbContext db, ITenantContext 
 {
     private const int MaximumImageBytes = 5 * 1024 * 1024;
 
+    public async Task SetPrimaryProductImageAsync(Guid productId, Guid imageId, CancellationToken ct)
+    {
+        var product = await db.Products.SingleOrDefaultAsync(x => x.Id == productId, ct) ?? throw new KeyNotFoundException("Producto no encontrado.");
+        if (!await entitlements.IsProductWithinLimitAsync(product.CatalogId, productId, ct)) throw new BusinessRuleException("El producto no se puede editar con el límite vigente.");
+        var image = await db.ProductImages.SingleOrDefaultAsync(x => x.Id == imageId && x.ProductId == productId, ct) ?? throw new KeyNotFoundException("Imagen no encontrada.");
+        var productImages = await db.ProductImages.Where(x => x.ProductId == productId).ToListAsync(ct);
+        foreach (var productImage in productImages) productImage.IsPrimary = productImage.Id == imageId;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<ImageUploadResult> AddProductImageAsync(Guid productId, byte[] bytes, string contentType, string? altText, CancellationToken ct)
     {
         var tenantId = tenantContext.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
@@ -21,6 +31,8 @@ public sealed class CatalogMediaService(CatalogosQrDbContext db, ITenantContext 
         var product = await db.Products.SingleOrDefaultAsync(x => x.Id == productId, ct) ?? throw new KeyNotFoundException("Producto no encontrado.");
         if (!await entitlements.IsProductWithinLimitAsync(product.CatalogId, productId, ct))
             throw new BusinessRuleException("No se pueden agregar imágenes a un producto que excede el límite vigente del plan gratuito.");
+        if (await db.ProductImages.CountAsync(x => x.ProductId == productId, ct) >= 3)
+            throw new BusinessRuleException("Cada producto puede tener hasta 3 imÃ¡genes activas.");
         var key = await storage.SaveAsync(tenantId, bytes, extension, ct);
         var image = new ProductImage { TenantId = tenantId, ProductId = product.Id, StorageKey = key, ContentType = contentType, SizeBytes = bytes.Length, AltText = string.IsNullOrWhiteSpace(altText) ? null : altText.Trim()[..Math.Min(altText.Trim().Length, 250)], IsPrimary = !await db.ProductImages.AnyAsync(x => x.ProductId == productId, ct) };
         db.ProductImages.Add(image);

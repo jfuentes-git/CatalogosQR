@@ -36,6 +36,18 @@ public sealed class TenantUser
     public DateTime JoinedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+public sealed class TenantInvitation : TenantEntity, ITenantOwned
+{
+    public string Email { get; set; } = string.Empty;
+    public string TokenHash { get; set; } = string.Empty;
+    public Guid RoleId { get; set; }
+    public Guid InvitedByUserId { get; set; }
+    public DateTime ExpiresAtUtc { get; set; }
+    public DateTime? AcceptedAtUtc { get; set; }
+    public DateTime? RevokedAtUtc { get; set; }
+    public DateTime? RejectedAtUtc { get; set; }
+}
+
 public sealed class Role
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -18,8 +18,15 @@ public sealed class PlanEntitlementService(
         ? options.Value.GracePeriodDays
         : throw new InvalidOperationException("Subscriptions:GracePeriodDays no puede ser negativo.");
 
-    public async Task<bool> HasActivePremiumAsync(Guid tenantId, CancellationToken cancellationToken) =>
-        (await GetPremiumAccessStateAsync(tenantId, cancellationToken)).HasAccess;
+    public async Task<bool> HasActivePremiumAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var state = await GetPremiumAccessStateAsync(tenantId, cancellationToken);
+        if (!state.HasAccess) return false;
+        return await (from subscription in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                      join plan in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals plan.Id
+                      where subscription.TenantId == tenantId && subscription.Status == SubscriptionStatus.Active && plan.Code == "PREMIUM"
+                      select subscription.Id).AnyAsync(cancellationToken);
+    }
 
     public async Task<PremiumAccessState> GetPremiumAccessStateAsync(Guid tenantId, CancellationToken cancellationToken)
     {
@@ -28,13 +35,16 @@ public sealed class PlanEntitlementService(
                                 join plan in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals plan.Id
                                 where subscription.TenantId == tenantId && subscription.Status == SubscriptionStatus.Active && !plan.IsFree
                                 orderby subscription.StartedAtUtc descending, subscription.CreatedAtUtc descending
-                                select subscription.CurrentPeriodEndUtc)
+                                select new { subscription.CurrentPeriodEndUtc, subscription.GraceReviewExtendedUntilUtc, subscription.PendingStartsAtUtc, subscription.PendingEndsAtUtc })
             .ToListAsync(cancellationToken);
 
-        var paidThrough = candidates.FirstOrDefault();
+        var current = candidates.FirstOrDefault();
+        if (current is null) return new PremiumAccessState(false, false, null, null);
+        var pendingPeriodStarted = current.PendingStartsAtUtc.HasValue && current.PendingStartsAtUtc.Value <= now && current.PendingEndsAtUtc.HasValue;
+        var paidThrough = pendingPeriodStarted ? current.PendingEndsAtUtc : current.CurrentPeriodEndUtc;
         if (!paidThrough.HasValue) return new PremiumAccessState(false, false, null, null);
 
-        var graceEndsAt = paidThrough.Value.AddDays(GracePeriodDays);
+        var graceEndsAt = pendingPeriodStarted ? paidThrough.Value.AddDays(GracePeriodDays) : current.GraceReviewExtendedUntilUtc ?? paidThrough.Value.AddDays(GracePeriodDays);
         if (paidThrough.Value > now)
             return new PremiumAccessState(true, false, paidThrough, graceEndsAt);
         if (graceEndsAt > now)
@@ -44,7 +54,7 @@ public sealed class PlanEntitlementService(
 
     public async Task<bool> HasActiveModuleAsync(Guid tenantId, string moduleCode, CancellationToken cancellationToken)
     {
-        if (!await HasActivePremiumAsync(tenantId, cancellationToken)) return false;
+        if (!(await GetPremiumAccessStateAsync(tenantId, cancellationToken)).HasAccess) return false;
         var now = DateTime.UtcNow;
         var moduleId = await db.PlatformModules.AsNoTracking()
             .Where(m => m.Code == moduleCode && m.IsActive)
@@ -56,21 +66,38 @@ public sealed class PlanEntitlementService(
             .Where(s => s.TenantId == tenantId && s.PlatformModuleId == moduleId.Value)
             .OrderByDescending(s => s.UpdatedAtUtc).ThenByDescending(s => s.CreatedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
-        return subscription is { Status: PlatformModuleStatus.Active } &&
-            (!subscription.EndsAtUtc.HasValue || subscription.EndsAtUtc.Value > now);
+        var effectivePlanId = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && s.PlanCode != "FREE")
+            .OrderByDescending(s => s.StartedAtUtc).Select(s => new { s.SubscriptionPlanId, s.PendingPlanId, s.PendingStartsAtUtc })
+            .FirstOrDefaultAsync(cancellationToken);
+        var planId = effectivePlanId is null ? (Guid?)null : effectivePlanId.PendingPlanId.HasValue && effectivePlanId.PendingStartsAtUtc <= now
+            ? effectivePlanId.PendingPlanId : effectivePlanId.SubscriptionPlanId;
+        var planIsAvailable = planId.HasValue && await db.PlanModules.AsNoTracking().AnyAsync(x => x.SubscriptionPlanId == planId.Value && x.PlatformModuleId == moduleId.Value && x.IsAvailable, cancellationToken);
+        if (!planIsAvailable) return false;
+        var pendingSelected = effectivePlanId?.PendingPlanId.HasValue == true && effectivePlanId.PendingStartsAtUtc <= now;
+        if (pendingSelected)
+        {
+            var pendingModules = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId && x.Status == SubscriptionStatus.Active && x.PendingStartsAtUtc <= now)
+                .Select(x => x.PendingModules).FirstOrDefaultAsync(cancellationToken);
+            return (pendingModules ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Contains(moduleCode, StringComparer.OrdinalIgnoreCase);
+        }
+        return subscription is { Status: PlatformModuleStatus.Active } && (!subscription.EndsAtUtc.HasValue || subscription.EndsAtUtc.Value > now);
     }
 
     public async Task<int> GetLimitAsync(string featureCode, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
         var premiumState = await GetPremiumAccessStateAsync(tenantId, cancellationToken);
-        var plan = premiumState.HasAccess
-            ? await (from subscription in db.Subscriptions.AsNoTracking()
-                     join candidate in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals candidate.Id
-                     where subscription.Status == SubscriptionStatus.Active && !candidate.IsFree
-                     orderby subscription.StartedAtUtc descending, subscription.CreatedAtUtc descending
-                     select candidate).FirstOrDefaultAsync(cancellationToken)
+        var activeSubscription = premiumState.HasAccess
+            ? await db.Subscriptions.AsNoTracking().Where(x => x.Status == SubscriptionStatus.Active && x.PlanCode != "FREE")
+                .OrderByDescending(x => x.StartedAtUtc).ThenByDescending(x => x.CreatedAtUtc)
+                .Select(x => new { x.SubscriptionPlanId, x.PendingPlanId, x.PendingStartsAtUtc }).FirstOrDefaultAsync(cancellationToken)
             : null;
+        var planId = activeSubscription?.PendingPlanId.HasValue == true && activeSubscription.PendingStartsAtUtc <= DateTime.UtcNow
+            ? activeSubscription.PendingPlanId : activeSubscription?.SubscriptionPlanId;
+        var plan = planId.HasValue ? await db.SubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == planId.Value, cancellationToken) : null;
 
         plan ??= await db.SubscriptionPlans.AsNoTracking()
             .Where(x => x.Code == "FREE" && x.IsFree && x.IsPublished && x.EffectiveFromUtc <= DateTime.UtcNow &&
@@ -84,6 +111,7 @@ public sealed class PlanEntitlementService(
             "catalogs.max" => plan.CatalogLimit,
             "categories.per_catalog.max" => plan.CategoryLimit,
             "products.per_catalog.max" => plan.ProductLimit,
+            "users.max" => plan.UserLimit,
             _ => throw new KeyNotFoundException($"La funcionalidad '{featureCode}' no está definida para el plan.")
         };
     }

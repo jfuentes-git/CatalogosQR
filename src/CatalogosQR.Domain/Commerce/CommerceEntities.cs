@@ -15,10 +15,29 @@ public sealed class SubscriptionPlan
     public int CatalogLimit { get; set; }
     public int CategoryLimit { get; set; }
     public int ProductLimit { get; set; }
+    public int UserLimit { get; set; } = 1;
     public bool IsFree { get; set; }
     public DateTime EffectiveFromUtc { get; set; } = DateTime.UtcNow;
     public DateTime? EffectiveToUtc { get; set; }
     public bool IsPublished { get; set; }
+}
+
+public sealed class PlanModule
+{
+    public Guid SubscriptionPlanId { get; set; }
+    public Guid PlatformModuleId { get; set; }
+    public bool IsAvailable { get; set; }
+}
+
+public sealed class ExchangeRate
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string BaseCurrency { get; set; } = "USD";
+    public string QuoteCurrency { get; set; } = "MXN";
+    public decimal Rate { get; set; }
+    public DateOnly RateDate { get; set; }
+    public DateTime FetchedAtUtc { get; set; }
+    public string Provider { get; set; } = "Frankfurter";
 }
 
 public sealed class Subscription : TenantEntity, ITenantOwned
@@ -34,6 +53,17 @@ public sealed class Subscription : TenantEntity, ITenantOwned
     public DateTime? StartedAtUtc { get; set; }
     public DateTime? CurrentPeriodStartUtc { get; set; }
     public DateTime? CurrentPeriodEndUtc { get; set; }
+    public DateTime? GraceReviewExtendedUntilUtc { get; set; }
+    public bool GraceExtensionUsed { get; set; }
+    public Guid? PendingPlanId { get; set; }
+    public string? PendingPlanCode { get; set; }
+    public int? PendingPlanVersion { get; set; }
+    public decimal? PendingPriceSnapshot { get; set; }
+    public string? PendingCurrency { get; set; }
+    public byte? PendingBillingPeriod { get; set; }
+    public string? PendingModules { get; set; }
+    public DateTime? PendingStartsAtUtc { get; set; }
+    public DateTime? PendingEndsAtUtc { get; set; }
     public DateTime? EndedAtUtc { get; set; }
     public byte Source { get; set; }
 }
@@ -54,13 +84,25 @@ public sealed class Payment : TenantEntity, ITenantOwned
     public Guid? SubscriptionId { get; set; }
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "MXN";
+    public decimal? AmountUsdSnapshot { get; set; }
+    public decimal? ExchangeRateSnapshot { get; set; }
+    public DateOnly? ExchangeRateDateSnapshot { get; set; }
+    public string? TargetPlanCode { get; set; }
+    public string? SelectedModules { get; set; }
     public PaymentMethod Method { get; set; } = PaymentMethod.BankTransfer;
+    public string Provider { get; set; } = "Manual";
     public PaymentStatus Status { get; set; } = PaymentStatus.Submitted;
     public DateTime? OccurredAtUtc { get; set; }
     public DateTime SubmittedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? ValidatedAtUtc { get; set; }
     public Guid? ValidatedByUserId { get; set; }
     public string? ValidationNote { get; set; }
+    public string? ExternalPaymentId { get; set; }
+    public string? ExternalPreferenceId { get; set; }
+    public string? ExternalReference { get; set; }
+    public DateTime? ExpiresAtUtc { get; set; }
+    public DateTime? PaidAtUtc { get; set; }
+    public string? FailureReason { get; set; }
 }
 
 public sealed class PaymentReference : TenantEntity, ITenantOwned

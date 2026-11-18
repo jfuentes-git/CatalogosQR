@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+﻿import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -17,6 +17,10 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
   readonly loading = signal(true); readonly busy = signal(false); readonly error = signal(''); readonly info = signal('');
   readonly showProductForm = signal(false); readonly editingProductId = signal<string | null>(null); readonly editingCategoryId = signal<string | null>(null);
   readonly selectedFile = signal<File | null>(null);
+  readonly selectedFiles = signal<File[]>([]);
+  readonly selectedFilePreviews = signal<string[]>([]);
+  readonly selectedPrimaryIndex = signal(0);
+  readonly enlargedProductImage = signal<string | null>(null);
   readonly imageUrls = signal<Record<string, string>>({});
   readonly design = signal<CatalogDesignDetails | null>(null);
   readonly logoUrl = signal<string | null>(null);
@@ -25,7 +29,7 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
   readonly subscription = signal<SubscriptionSummary | null>(null);
   readonly backgroundPresets = CATALOG_BACKGROUNDS;
   catalogId = '';
-  name = ''; description = ''; categoryName = '';
+  name = ''; description = ''; productIngredients = ''; categoryName = '';
   productName = ''; productDescription = ''; productPrice = 0; productCurrency = 'MXN'; productCategoryId = '';
   designTheme = 'classic'; designFont = 'sans'; designPrimary = '#118477'; designAccent = '#F0B36A'; designBrandName = '';
   designBackground = 'none';
@@ -33,17 +37,21 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
   constructor(private route: ActivatedRoute, private api: ApiService) {}
 
   async ngOnInit(): Promise<void> { this.catalogId = this.route.snapshot.paramMap.get('catalogId') ?? ''; await this.load(); }
-  ngOnDestroy(): void { Object.values(this.imageUrls()).forEach(url => URL.revokeObjectURL(url)); if (this.logoUrl()) URL.revokeObjectURL(this.logoUrl()!); }
+  ngOnDestroy(): void { Object.values(this.imageUrls()).forEach(url => URL.revokeObjectURL(url)); this.selectedFilePreviews().forEach(url => URL.revokeObjectURL(url)); if (this.logoUrl()) URL.revokeObjectURL(this.logoUrl()!); }
   qrUrl(): string | null { const catalog = this.catalog(); return catalog?.status === 'Published' ? this.api.qrUrl(catalog.slug) : null; }
   publicUrl(): string | null { const catalog = this.catalog(); return catalog?.status === 'Published' ? `${globalThis.location.origin}/${catalog.slug}` : null; }
   imageUrl(id: string): string | null { return this.imageUrls()[id] ?? null; }
+  openProductImage(url: string): void { this.enlargedProductImage.set(url); }
+  closeProductImage(): void { this.enlargedProductImage.set(null); }
+  editingProduct(): ProductSummary | undefined { const id = this.editingProductId(); return this.products().find(product => product.id === id); }
+  async setPrimaryImage(imageId: string): Promise<void> { const product = this.editingProduct(); if (!product) return; this.busy.set(true); try { await this.api.setPrimaryImage(product.id, imageId); await this.loadProducts(); this.info.set('Imagen principal actualizada.'); } catch (error: unknown) { this.fail(error, 'No se pudo seleccionar la imagen principal.'); } finally { this.busy.set(false); } }
   backgroundThumbnail(code: string): string { return catalogBackgroundThumbnail(code); }
   previewBackground(): string | null { return catalogBackgroundPreviewImage(this.designBackground); }
   selectBackground(code: string): void { this.designBackground = code; }
   productLimitText(): string {
     const limit = this.productLimit();
-    if (limit === null) return 'El límite se consulta con el servicio.';
-    if (limit < 0) return 'sin límite';
+    if (limit === null) return 'El lÃ­mite se consulta con el servicio.';
+    if (limit < 0) return 'sin lÃ­mite';
     if (limit === 1) return '1 producto';
     return `hasta ${limit} productos`;
   }
@@ -61,8 +69,8 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
 
   async publish(): Promise<void> {
     this.error.set(''); this.info.set(''); this.busy.set(true);
-    try { this.catalog.set(await this.api.publishCatalog(this.catalogId)); this.info.set('Catálogo publicado. Tu QR ya está disponible.'); }
-    catch (error: unknown) { this.fail(error, 'No se pudo publicar. Agrega productos y revisa los límites de tu plan.'); }
+    try { this.catalog.set(await this.api.publishCatalog(this.catalogId)); this.info.set('CatÃ¡logo publicado. Tu QR ya estÃ¡ disponible.'); }
+    catch (error: unknown) { this.fail(error, 'No se pudo publicar. Agrega productos y revisa los lÃ­mites de tu plan.'); }
     finally { this.busy.set(false); }
   }
 
@@ -73,41 +81,42 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
       if (this.editingCategoryId()) await this.api.updateCategory(this.catalogId, this.editingCategoryId()!, name, this.categories().find(x => x.id === this.editingCategoryId())?.sortOrder ?? 0);
       else await this.api.createCategory(this.catalogId, name);
       this.categoryName = ''; this.editingCategoryId.set(null); await this.loadCategories();
-    } catch (error: unknown) { this.fail(error, 'No se pudo guardar la categoría. Es posible que hayas llegado al límite del plan gratuito.'); }
+    } catch (error: unknown) { this.fail(error, 'No se pudo guardar la categorÃ­a. Es posible que hayas llegado al lÃ­mite del plan gratuito.'); }
     finally { this.busy.set(false); }
   }
 
   editCategory(category: CategorySummary): void { this.editingCategoryId.set(category.id); this.categoryName = category.name; }
   cancelCategoryEdit(): void { this.editingCategoryId.set(null); this.categoryName = ''; }
   async deactivateCategory(category: CategorySummary): Promise<void> {
-    if (!globalThis.confirm(`¿Desactivar la categoría “${category.name}”? Los productos asociados quedarán sin categoría.`)) return;
+    if (!globalThis.confirm(`Â¿Desactivar la categorÃ­a â€œ${category.name}â€? Los productos asociados quedarÃ¡n sin categorÃ­a.`)) return;
     try { await this.api.deactivateCategory(this.catalogId, category.id); await this.loadCategories(); await this.loadProducts(); }
-    catch (error: unknown) { this.fail(error, 'No se pudo desactivar la categoría.'); }
+    catch (error: unknown) { this.fail(error, 'No se pudo desactivar la categorÃ­a.'); }
   }
 
   beginProduct(product?: ProductSummary): void {
     if (product?.isReadOnly) {
-      this.info.set('Este producto se conserva y puede consultarse, pero no puede modificarse con el límite vigente del plan Free.');
+      this.info.set('Este producto se conserva y puede consultarse, pero no puede modificarse con el lÃ­mite vigente del plan Free.');
       return;
     }
     if (!product && this.atProductLimit()) {
-      this.info.set('Alcanzaste el límite vigente de tu plan. Revisa las opciones Premium para agregar más productos.');
+      this.info.set('Alcanzaste el lÃ­mite vigente de tu plan. Revisa las opciones Premium para agregar mÃ¡s productos.');
       return;
     }
     this.error.set(''); this.selectedFile.set(null); this.editingProductId.set(product?.id ?? null);
-    this.productName = product?.name ?? ''; this.productDescription = product?.description ?? ''; this.productPrice = product?.price ?? 0; this.productCurrency = product?.currency ?? 'MXN'; this.productCategoryId = product?.categoryId ?? '';
+    this.productName = product?.name ?? ''; this.productDescription = product?.description ?? ''; this.productIngredients = product?.ingredients ?? ''; this.productPrice = product?.price ?? 0; this.productCurrency = product?.currency ?? 'MXN'; this.productCategoryId = product?.categoryId ?? '';
     this.showProductForm.set(true);
   }
-  cancelProduct(): void { this.showProductForm.set(false); this.editingProductId.set(null); this.selectedFile.set(null); }
-  onFileSelected(event: Event): void { const input = event.target as HTMLInputElement; this.selectedFile.set(input.files?.[0] ?? null); }
+  cancelProduct(): void { this.showProductForm.set(false); this.editingProductId.set(null); this.selectedFile.set(null); this.selectedFiles.set([]); this.selectedFilePreviews().forEach(url => URL.revokeObjectURL(url)); this.selectedFilePreviews.set([]); }
+  onFileSelected(event: Event): void { const input = event.target as HTMLInputElement; const incoming = Array.from(input.files ?? []); const files = [...this.selectedFiles(), ...incoming].slice(0, 3); this.selectedFilePreviews().forEach(url => URL.revokeObjectURL(url)); this.selectedFiles.set(files); this.selectedFilePreviews.set(files.map(file => URL.createObjectURL(file))); this.selectedFile.set(files[0] ?? null); input.value = ""; }
+  removeSelectedFile(index: number): void { const files = this.selectedFiles().filter((_, i) => i !== index); this.selectedFilePreviews().forEach(url => URL.revokeObjectURL(url)); this.selectedFiles.set(files); this.selectedFilePreviews.set(files.map(file => URL.createObjectURL(file))); this.selectedPrimaryIndex.set(Math.min(this.selectedPrimaryIndex(), Math.max(0, files.length - 1))); }
   onLogoSelected(event: Event): void { const input = event.target as HTMLInputElement; this.selectedLogo.set(input.files?.[0] ?? null); }
 
   async saveDesign(): Promise<void> {
     this.error.set(''); this.info.set(''); this.busy.set(true);
     try {
       const updated = await this.api.updateCatalogDesign(this.catalogId, { themeCode: this.designTheme, fontCode: this.designFont, primaryColor: this.designPrimary, accentColor: this.designAccent, brandName: this.designBrandName.trim() || null, backgroundCode: this.designBackground });
-      this.design.set(updated); this.info.set('Diseño del catálogo guardado.');
-    } catch (error: unknown) { this.fail(error, 'No se pudo guardar el diseño. Confirma que Premium esté activo.'); }
+      this.design.set(updated); this.info.set('DiseÃ±o del catÃ¡logo guardado.');
+    } catch (error: unknown) { this.fail(error, 'No se pudo guardar el diseÃ±o. Confirma que Premium estÃ© activo.'); }
     finally { this.busy.set(false); }
   }
 
@@ -128,18 +137,17 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
   async saveProduct(): Promise<void> {
     this.error.set(''); this.info.set(''); this.busy.set(true);
     try {
-      const body = { name: this.productName.trim(), description: this.productDescription.trim() || undefined, price: Number(this.productPrice), currency: this.productCurrency, categoryId: this.productCategoryId || null };
+      const body = { name: this.productName.trim(), description: this.productDescription.trim() || undefined, ingredients: this.productIngredients.trim() || undefined, price: Number(this.productPrice), currency: this.productCurrency, categoryId: this.productCategoryId || null };
       const product = this.editingProductId() ? await this.api.updateProduct(this.catalogId, this.editingProductId()!, body) : await this.api.createProduct(this.catalogId, body);
-      const file = this.selectedFile();
-      if (file) { try { await this.api.uploadImage(product.id, file); } catch (error: unknown) { this.fail(error, 'El producto se guardó, pero no pudimos subir la imagen. Comprueba que sea JPEG, PNG o WebP de hasta 5 MB.'); } }
+      const uploaded: string[] = []; for (const file of this.selectedFiles()) { try { const result = await this.api.uploadImage(product.id, file) as { id?: string }; if (result.id) uploaded.push(result.id); } catch (error: unknown) { this.fail(error, "El producto se guardó, pero no pudimos subir una imagen."); break; } } if (uploaded[this.selectedPrimaryIndex()]) await this.api.setPrimaryImage(product.id, uploaded[this.selectedPrimaryIndex()]);
       this.cancelProduct(); await this.loadProducts();
       if (!this.error()) this.info.set(this.editingProductId() ? 'Producto actualizado.' : 'Producto guardado.');
-    } catch (error: unknown) { this.fail(error, 'No se pudo guardar el producto. Revisa el límite de productos de tu plan.'); }
+    } catch (error: unknown) { this.fail(error, 'No se pudo guardar el producto. Revisa el lÃ­mite de productos de tu plan.'); }
     finally { this.busy.set(false); }
   }
 
   async archiveProduct(product: ProductSummary): Promise<void> {
-    if (!globalThis.confirm(`¿Archivar “${product.name}”?`)) return;
+    if (!globalThis.confirm(`¿Archivar "${product.name}"?`)) return;
     try { await this.api.archiveProduct(this.catalogId, product.id); await this.loadProducts(); }
     catch (error: unknown) { this.fail(error, 'No se pudo archivar el producto.'); }
   }
@@ -147,7 +155,7 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
   async archiveCatalog(): Promise<void> {
     if (!globalThis.confirm('¿Archivar este catálogo? Se conservará la información, pero ya no aparecerá públicamente.')) return;
     try { await this.api.archiveCatalog(this.catalogId); globalThis.location.assign('/app/catalogs'); }
-    catch (error: unknown) { this.fail(error, 'No se pudo archivar el catálogo.'); }
+    catch (error: unknown) { this.fail(error, 'No se pudo archivar el catÃ¡logo.'); }
   }
 
   private async load(): Promise<void> {
@@ -155,9 +163,9 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
     try {
       const [catalogs, categories, products, design, subscription] = await Promise.all([this.api.catalogs(), this.api.categories(this.catalogId), this.api.products(this.catalogId), this.api.catalogDesign(this.catalogId), this.api.currentSubscription()]);
       const selected = catalogs.find(x => x.id === this.catalogId);
-      if (!selected) throw new Error('Catálogo no encontrado.');
+      if (!selected) throw new Error('CatÃ¡logo no encontrado.');
       this.catalog.set(selected); this.name = selected.name; this.description = selected.description ?? ''; this.categories.set(categories); this.design.set(design); this.designTheme = design.themeCode; this.designFont = design.fontCode; this.designPrimary = design.primaryColor; this.designAccent = design.accentColor; this.designBrandName = design.brandName ?? ''; this.designBackground = design.backgroundCode || 'none'; this.subscription.set(subscription); this.productLimit.set(subscription.productLimit); await this.setProducts(products); await this.setLogo(design.logoId ?? null);
-    } catch { this.error.set('No pudimos cargar este catálogo. Comprueba que pertenezca a tu negocio.'); }
+    } catch { this.error.set('No pudimos cargar este catÃ¡logo. Comprueba que pertenezca a tu negocio.'); }
     finally { this.loading.set(false); }
   }
   private async loadCategories(): Promise<void> { this.categories.set(await this.api.categories(this.catalogId)); }
@@ -172,7 +180,12 @@ export class CatalogEditorPage implements OnInit, OnDestroy {
   private async setLogo(id: string | null): Promise<void> {
     if (this.logoUrl()) URL.revokeObjectURL(this.logoUrl()!);
     this.logoUrl.set(null);
-    if (id) { try { this.logoUrl.set(URL.createObjectURL(await this.api.designLogoBlob(id))); } catch { /* Si Premium ya no está activo el backend no sirve el logo. */ } }
+    if (id) { try { this.logoUrl.set(URL.createObjectURL(await this.api.designLogoBlob(id))); } catch { /* Si Premium ya no estÃ¡ activo el backend no sirve el logo. */ } }
   }
   private fail(error: unknown, fallback: string): void { const body = (error as { error?: ProblemDetails }).error; this.error.set(body?.detail || body?.title || fallback); }
 }
+
+
+
+
+

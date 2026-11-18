@@ -6,9 +6,19 @@ namespace CatalogosQR.Infrastructure.Subscriptions;
 
 public sealed class PublicPlanQueryService(CatalogosQrDbContext db) : IPublicPlanQueryService
 {
-    public async Task<IReadOnlyList<PublicPlanSummary>> GetPublishedPlansAsync(CancellationToken ct) =>
-        await db.SubscriptionPlans.AsNoTracking().Where(x => x.IsPublished)
-            .OrderBy(x => x.IsFree ? 0 : 1).ThenBy(x => x.Code).ThenByDescending(x => x.Version)
-            .Select(x => new PublicPlanSummary(x.Code, x.Name, x.CatalogLimit, x.CategoryLimit, x.ProductLimit))
-            .ToListAsync(ct);
+    public async Task<IReadOnlyList<PublicPlanSummary>> GetPublishedPlansAsync(CancellationToken ct)
+    {
+        var plans = await db.SubscriptionPlans.AsNoTracking().Where(x => x.IsPublished)
+            .OrderBy(x => x.IsFree ? 0 : 1).ThenBy(x => x.Price).ThenByDescending(x => x.Version).ToListAsync(ct);
+        var result = new List<PublicPlanSummary>(plans.Count);
+        foreach (var plan in plans)
+        {
+            var moduleIds = await db.PlanModules.AsNoTracking().Where(x => x.SubscriptionPlanId == plan.Id && x.IsAvailable)
+                .Select(x => x.PlatformModuleId).ToListAsync(ct);
+            var modules = await db.PlatformModules.AsNoTracking().Where(x => moduleIds.Contains(x.Id)).Select(x => x.Code).ToListAsync(ct);
+            result.Add(new PublicPlanSummary(plan.Code, plan.Name, plan.Price, plan.Currency, plan.CatalogLimit,
+                plan.CategoryLimit, plan.ProductLimit, plan.UserLimit, modules));
+        }
+        return result;
+    }
 }

@@ -5,6 +5,7 @@ public sealed record ImageUploadResult(Guid Id, string Url, string ContentType, 
 public interface ICatalogMediaService
 {
     Task<ImageUploadResult> AddProductImageAsync(Guid productId, byte[] bytes, string contentType, string? altText, CancellationToken ct);
+    Task SetPrimaryProductImageAsync(Guid productId, Guid imageId, CancellationToken ct);
     Task<(Stream Stream, string ContentType)> OpenImageAsync(Guid imageId, CancellationToken ct);
 }
 

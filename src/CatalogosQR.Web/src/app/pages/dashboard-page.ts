@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+﻿import { Component, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { CatalogSummary, SubscriptionSummary } from '../core/contracts';
@@ -10,6 +10,21 @@ import { CatalogSummary, SubscriptionSummary } from '../core/contracts';
 export class DashboardPage implements OnInit {
   readonly catalogs = signal<CatalogSummary[]>([]); readonly subscription = signal<SubscriptionSummary | null>(null); readonly loading = signal(true); readonly error = signal(''); readonly productCount = signal(0);
   constructor(private api: ApiService) {}
-  async ngOnInit(): Promise<void> { try { const [catalogs, subscription] = await Promise.all([this.api.catalogs(), this.api.currentSubscription()]); this.catalogs.set(catalogs); this.subscription.set(subscription); this.productCount.set((await Promise.all(catalogs.map(catalog => this.api.products(catalog.id)))).reduce((total, products) => total + products.length, 0)); } catch { this.error.set('No pudimos cargar tu espacio. Vuelve a iniciar sesión e intenta nuevamente.'); } finally { this.loading.set(false); } }
-  statusLabel(status?: string): string { return status === 'Active' ? 'Activa' : status === 'PendingActivation' ? 'Pendiente de activación' : status ?? 'Sin suscripción'; }
+  async ngOnInit(): Promise<void> {
+    try {
+      const [catalogs, subscription] = await Promise.all([this.api.catalogs(), this.api.currentSubscription()]);
+      this.catalogs.set(catalogs ?? []);
+      this.subscription.set(subscription);
+      const products = await Promise.all((catalogs ?? []).map(catalog => this.api.products(catalog.id)));
+      this.productCount.set(products.reduce((total, items) => total + (items?.length ?? 0), 0));
+    } catch (error: unknown) {
+      console.error('Error cargando el espacio de trabajo:', error);
+      const status = (error as { status?: number })?.status;
+      this.error.set(status === 401 ? 'Tu sesión expiró. Inicia sesión nuevamente.' : status === 403 ? 'Tu usuario no tiene acceso a este espacio de trabajo.' : 'No pudimos cargar tu espacio de trabajo. Intenta nuevamente.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+  statusLabel(status?: string): string { return status === 'Active' ? 'Activa' : status === 'PendingActivation' ? 'Pendiente de activaciÃ³n' : status ?? 'Sin suscripciÃ³n'; }
 }
+
