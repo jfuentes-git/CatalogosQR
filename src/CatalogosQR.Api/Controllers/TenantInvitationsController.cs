@@ -1,3 +1,4 @@
+using CatalogosQR.Api.Security;
 using CatalogosQR.Application.Identity;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,7 @@ public sealed class TenantInvitationsController(ITenantInvitationService invitat
 {
     [HttpPost]
     [Authorize(Policy = "TenantMember")]
+    [RequireTenantOwner]
     public async Task<ActionResult<TenantInvitationResult>> Create(CreateTenantInvitationRequest request, CancellationToken ct)
     {
         var invitation = await invitations.CreateAsync(request, ct);

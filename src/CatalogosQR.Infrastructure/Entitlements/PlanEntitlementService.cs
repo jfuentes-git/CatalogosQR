@@ -18,8 +18,31 @@ public sealed class PlanEntitlementService(
         ? options.Value.GracePeriodDays
         : throw new InvalidOperationException("Subscriptions:GracePeriodDays no puede ser negativo.");
 
+    public Task<bool> IsPlatformAdminTenantAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        (from membership in db.TenantUsers.IgnoreQueryFilters().AsNoTracking()
+         join user in db.Users.AsNoTracking() on membership.UserId equals user.Id
+         where membership.TenantId == tenantId && membership.Status == 1 && user.IsPlatformAdmin
+         select membership.UserId).AnyAsync(cancellationToken);
+
+    private async Task<SubscriptionPlan> GetPublishedPremiumPlanAsync(CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        return await db.SubscriptionPlans.AsNoTracking()
+            .Where(x => x.Code == "PREMIUM" && x.IsPublished && x.EffectiveFromUtc <= now &&
+                        (!x.EffectiveToUtc.HasValue || x.EffectiveToUtc > now))
+            .OrderByDescending(x => x.Version)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? await db.SubscriptionPlans.AsNoTracking()
+                .Where(x => x.Code == "PREMIUM")
+                .OrderByDescending(x => x.Version)
+                .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new BusinessRuleException("No está configurado un plan Premium vigente.");
+    }
+
     public async Task<bool> HasActivePremiumAsync(Guid tenantId, CancellationToken cancellationToken)
     {
+        if (await IsPlatformAdminTenantAsync(tenantId, cancellationToken)) return true;
+
         var state = await GetPremiumAccessStateAsync(tenantId, cancellationToken);
         if (!state.HasAccess) return false;
         return await (from subscription in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
@@ -30,6 +53,9 @@ public sealed class PlanEntitlementService(
 
     public async Task<PremiumAccessState> GetPremiumAccessStateAsync(Guid tenantId, CancellationToken cancellationToken)
     {
+        if (await IsPlatformAdminTenantAsync(tenantId, cancellationToken))
+            return new PremiumAccessState(true, false, null, null);
+
         var now = DateTime.UtcNow;
         var candidates = await (from subscription in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
                                 join plan in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals plan.Id
@@ -54,6 +80,12 @@ public sealed class PlanEntitlementService(
 
     public async Task<bool> HasActiveModuleAsync(Guid tenantId, string moduleCode, CancellationToken cancellationToken)
     {
+        if (await IsPlatformAdminTenantAsync(tenantId, cancellationToken))
+        {
+            return await db.PlatformModules.AsNoTracking()
+                .AnyAsync(m => m.Code == moduleCode && m.IsActive, cancellationToken);
+        }
+
         if (!(await GetPremiumAccessStateAsync(tenantId, cancellationToken)).HasAccess) return false;
         var now = DateTime.UtcNow;
         var moduleId = await db.PlatformModules.AsNoTracking()
@@ -89,15 +121,23 @@ public sealed class PlanEntitlementService(
     public async Task<int> GetLimitAsync(string featureCode, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
-        var premiumState = await GetPremiumAccessStateAsync(tenantId, cancellationToken);
-        var activeSubscription = premiumState.HasAccess
-            ? await db.Subscriptions.AsNoTracking().Where(x => x.Status == SubscriptionStatus.Active && x.PlanCode != "FREE")
-                .OrderByDescending(x => x.StartedAtUtc).ThenByDescending(x => x.CreatedAtUtc)
-                .Select(x => new { x.SubscriptionPlanId, x.PendingPlanId, x.PendingStartsAtUtc }).FirstOrDefaultAsync(cancellationToken)
-            : null;
-        var planId = activeSubscription?.PendingPlanId.HasValue == true && activeSubscription.PendingStartsAtUtc <= DateTime.UtcNow
-            ? activeSubscription.PendingPlanId : activeSubscription?.SubscriptionPlanId;
-        var plan = planId.HasValue ? await db.SubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == planId.Value, cancellationToken) : null;
+        SubscriptionPlan? plan;
+        if (await IsPlatformAdminTenantAsync(tenantId, cancellationToken))
+        {
+            plan = await GetPublishedPremiumPlanAsync(cancellationToken);
+        }
+        else
+        {
+            var premiumState = await GetPremiumAccessStateAsync(tenantId, cancellationToken);
+            var activeSubscription = premiumState.HasAccess
+                ? await db.Subscriptions.AsNoTracking().Where(x => x.Status == SubscriptionStatus.Active && x.PlanCode != "FREE")
+                    .OrderByDescending(x => x.StartedAtUtc).ThenByDescending(x => x.CreatedAtUtc)
+                    .Select(x => new { x.SubscriptionPlanId, x.PendingPlanId, x.PendingStartsAtUtc }).FirstOrDefaultAsync(cancellationToken)
+                : null;
+            var planId = activeSubscription?.PendingPlanId.HasValue == true && activeSubscription.PendingStartsAtUtc <= DateTime.UtcNow
+                ? activeSubscription.PendingPlanId : activeSubscription?.SubscriptionPlanId;
+            plan = planId.HasValue ? await db.SubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == planId.Value, cancellationToken) : null;
+        }
 
         plan ??= await db.SubscriptionPlans.AsNoTracking()
             .Where(x => x.Code == "FREE" && x.IsFree && x.IsPublished && x.EffectiveFromUtc <= DateTime.UtcNow &&
@@ -112,6 +152,7 @@ public sealed class PlanEntitlementService(
             "categories.per_catalog.max" => plan.CategoryLimit,
             "products.per_catalog.max" => plan.ProductLimit,
             "users.max" => plan.UserLimit,
+            "cash_registers.max" => plan.CashRegisterLimit,
             _ => throw new KeyNotFoundException($"La funcionalidad '{featureCode}' no está definida para el plan.")
         };
     }

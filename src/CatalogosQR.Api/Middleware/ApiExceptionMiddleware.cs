@@ -25,10 +25,15 @@ public sealed class ApiExceptionMiddleware(RequestDelegate next, ILogger<ApiExce
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             await context.Response.WriteAsJsonAsync(new ProblemDetails { Status = 404, Title = "Recurso no encontrado", Detail = ex.Message });
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new ProblemDetails { Status = 403, Title = "Acceso denegado" });
+            await context.Response.WriteAsJsonAsync(new ProblemDetails
+            {
+                Status = 403,
+                Title = "Acceso denegado",
+                Detail = string.IsNullOrWhiteSpace(ex.Message) ? null : ex.Message
+            });
         }
         catch (BusinessRuleException ex)
         {

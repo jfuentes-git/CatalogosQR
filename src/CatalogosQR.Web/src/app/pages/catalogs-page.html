@@ -1,1 +1,78 @@
-<section class="page-head"><div><span class="eyebrow">TU OFERTA DIGITAL</span><h1>Catálogos</h1><p>Administra los menús y colecciones que compartes.</p></div><button class="button" type="button" (click)="showForm.set(!showForm())">{{ showForm() ? 'Cancelar' : '+ Nuevo catálogo' }}</button></section>@if (showForm()) {<form class="create-card" (ngSubmit)="create()" #form="ngForm"><div><span class="eyebrow">CREA UN CATÁLOGO</span><h2>¿Qué quieres mostrar?</h2></div><label>Nombre<input name="name" [(ngModel)]="name" required maxlength="160" placeholder="Ej. Menú de temporada"></label><label>Enlace público<input name="slug" [(ngModel)]="slug" required pattern="[a-zA-Z0-9-]{3,100}" maxlength="100" placeholder="menu-de-temporada"><small>Usa letras sin acentos, números y guiones. Este enlace no puede cambiar.</small></label><label class="full">Descripción <span class="optional">Opcional</span><textarea name="description" [(ngModel)]="description" maxlength="1000" rows="2" placeholder="Cuéntale a tus clientes qué encontrarán aquí"></textarea></label>@if (error()) {<div class="error-box full">{{ error() }}</div>}<button class="button full" [disabled]="form.invalid || busy()">{{ busy() ? 'Creando…' : 'Crear catálogo' }} →</button></form>}@if (error() && !showForm()) {<div class="error-box">{{ error() }}</div>}<section class="catalog-section"><div class="section-title"><h2>Tus catálogos <span>{{ catalogs().length }}</span></h2></div>@if (loading()) {<div class="empty">Cargando catálogos…</div>}@else if (catalogs().length === 0) {<div class="empty"><div class="empty-art">▤</div><h3>Aún no tienes catálogos</h3><p>Crea tu primero y empieza a organizar tu oferta.</p><button class="outline-button" type="button" (click)="showForm.set(true)">Crear mi primer catálogo →</button></div>}@else {<div class="catalog-grid">@for (item of catalogs(); track item.id) {<article class="catalog-card"><div class="card-top"><span class="catalog-icon">▤</span><span class="status" [class.published]="item.status === 'Published'">{{ item.status === 'Published' ? 'Publicado' : item.status === 'Draft' ? 'Borrador' : item.status }}</span></div><h3>{{ item.name }}</h3><p>{{ item.description || 'Tu catálogo digital.' }}</p><span class="slug">{{ item.slug }}</span><div class="card-actions"><a class="outline-button" [routerLink]="['/app/catalogs',item.id]">Editar catálogo <span>→</span></a>@if (item.status === 'Published') {<a class="icon-action" [routerLink]="['/',item.slug]" aria-label="Ver catálogo público" title="Ver catálogo público">↗</a>}</div></article>}</div>}</section>
+<section class="page-head"><div><span class="eyebrow">TU OFERTA DIGITAL</span><h1>Catálogos</h1><p>Administra los menús y colecciones que compartes.</p></div><button class="button" type="button" (click)="showForm.set(!showForm())">{{ showForm() ? 'Cancelar' : '+ Nuevo catálogo' }}</button></section>
+
+@if (usage(); as u) {
+  <section class="usage-card" aria-label="Resumen de límites del plan">
+    <div class="usage-top">
+      <div class="usage-plan">
+        <span class="usage-label">Plan actual</span>
+        <strong>{{ u.planName }}</strong>
+      </div>
+      @if (api.isTenantOwner()) {
+        <a routerLink="/app/subscription" class="outline-button">Mejorar plan</a>
+      }
+    </div>
+    <div class="usage-grid">
+      <article class="usage-item">
+        <div class="usage-item-head">
+          <span class="usage-label">Catálogos</span>
+          <span class="usage-remaining" [class.full]="u.catalogsRemaining === 0">
+            {{ u.catalogsRemaining === null || u.catalogsRemaining === undefined ? 'Ilimitados' : 'Restan ' + u.catalogsRemaining }}
+          </span>
+        </div>
+        <strong class="usage-value">
+          {{ u.catalogsUsed }} <small>/ {{ u.catalogLimit < 0 ? 'Ilimitados' : u.catalogLimit }}</small>
+        </strong>
+        @if (u.catalogLimit > 0) {
+          <div class="usage-bar-track"><div class="usage-bar-fill" [class.full]="usagePercent(u.catalogsUsed, u.catalogLimit) >= 100" [style.width.%]="usagePercent(u.catalogsUsed, u.catalogLimit)"></div></div>
+        }
+      </article>
+
+      <article class="usage-item">
+        <div class="usage-item-head">
+          <span class="usage-label">Categorías guardadas</span>
+          <span class="usage-remaining" [class.full]="u.categoriesRemaining === 0">
+            {{ u.categoriesRemaining === null || u.categoriesRemaining === undefined ? 'Ilimitadas' : 'Restan ' + u.categoriesRemaining }}
+          </span>
+        </div>
+        <strong class="usage-value">
+          {{ u.categoriesUsed }} <small>/ {{ u.categoryLimit < 0 ? 'Ilimitadas' : u.categoryLimit }}</small>
+        </strong>
+        @if (u.categoryLimit > 0) {
+          <div class="usage-bar-track"><div class="usage-bar-fill" [class.full]="usagePercent(u.categoriesUsed, u.categoryLimit) >= 100" [style.width.%]="usagePercent(u.categoriesUsed, u.categoryLimit)"></div></div>
+        }
+      </article>
+
+      <article class="usage-item">
+        <div class="usage-item-head">
+          <span class="usage-label">Productos totales</span>
+          <span class="usage-remaining" [class.full]="u.productsRemaining === 0">
+            {{ u.productsRemaining === null || u.productsRemaining === undefined ? 'Ilimitados' : 'Restan ' + u.productsRemaining }}
+          </span>
+        </div>
+        <strong class="usage-value">
+          {{ u.productsTotal }} <small>/ {{ u.productLimit < 0 ? 'Ilimitados' : u.productLimit }}</small>
+        </strong>
+        <span class="usage-sub">{{ u.productsActive }} activo(s) · {{ u.productsArchived }} archivado(s)</span>
+        @if (u.productLimit > 0) {
+          <div class="usage-bar-track"><div class="usage-bar-fill" [class.full]="usagePercent(u.productsTotal, u.productLimit) >= 100" [style.width.%]="usagePercent(u.productsTotal, u.productLimit)"></div></div>
+        }
+      </article>
+    </div>
+  </section>
+}
+@if (showForm()) {<form class="create-card" (ngSubmit)="create()" #form="ngForm"><div><span class="eyebrow">CREA UN CATÁLOGO</span><h2>¿Qué quieres mostrar?</h2></div><label>Nombre<input name="name" [(ngModel)]="name" required maxlength="160" placeholder="Ej. Menú de temporada"></label><label>Enlace público<input name="slug" [(ngModel)]="slug" required pattern="[a-zA-Z0-9-]{3,100}" maxlength="100" placeholder="menu-de-temporada"><small>Usa letras sin acentos, números y guiones. Este enlace no puede cambiar.</small></label><label class="full">Descripción <span class="optional">Opcional</span><textarea name="description" [(ngModel)]="description" maxlength="1000" rows="2" placeholder="Cuéntale a tus clientes qué encontrarán aquí"></textarea></label>@if (error()) {<div class="error-box full">{{ error() }}</div>}<button class="button full" [disabled]="form.invalid || busy()">{{ busy() ? 'Creando…' : 'Crear catálogo' }} →</button></form>}
+@if (error() && !showForm()) {<div class="error-box" role="alert">{{ error() }}</div>}
+@if (success()) {<div class="success-box" role="status">{{ success() }}</div>}
+<section class="catalog-section"><div class="section-title"><h2>Tus catálogos <span>{{ catalogs().length }}</span></h2></div>@if (loading()) {<div class="empty">Cargando catálogos…</div>}@else if (catalogs().length === 0) {<div class="empty"><div class="empty-art">▤</div><h3>Aún no tienes catálogos</h3><p>Crea tu primero y empieza a organizar tu oferta.</p><button class="outline-button" type="button" (click)="showForm.set(true)">Crear mi primer catálogo →</button></div>}@else {<div class="catalog-grid">@for (item of catalogs(); track item.id) {<article class="catalog-card"><div class="card-top"><span class="catalog-icon">▤</span><span class="status" [class.published]="item.status === 'Published'">{{ item.status === 'Published' ? 'Publicado' : item.status === 'Draft' ? 'Desactivado' : 'Archivado' }}</span></div><h3>{{ item.name }}</h3><p>{{ item.description || 'Tu catálogo digital.' }}</p><span class="slug">{{ item.slug }}</span>
+@if (item.status !== 'Archived') {
+  <div class="catalog-active-control">
+    <label class="active-check">
+      <input type="checkbox" [checked]="isDraftActive(item)" (change)="toggleDraftActive(item, $any($event.target).checked)">
+      <span>{{ isDraftActive(item) ? 'Catálogo activo' : 'Catálogo desactivado' }}</span>
+    </label>
+    <button type="button" class="save-status-btn" [disabled]="!hasStatusChange(item) || savingId() === item.id" (click)="saveStatus(item)">
+      {{ savingId() === item.id ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </div>
+}
+<div class="card-actions"><a class="outline-button" [routerLink]="['/app/catalogs',item.id]">Editar catálogo <span>→</span></a>@if (item.status === 'Published') {<a class="icon-action" [routerLink]="['/',item.slug]" aria-label="Ver catálogo público" title="Ver catálogo público">↗</a>}</div></article>}</div>}</section>

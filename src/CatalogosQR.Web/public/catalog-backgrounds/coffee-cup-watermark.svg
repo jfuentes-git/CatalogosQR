@@ -1,1 +1,36 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f1e8dc'/><defs><pattern id='p' width='180' height='150' patternUnits='userSpaceOnUse'><g transform='translate(20 5)' fill='#896c55' fill-opacity='.11' stroke='#896c55' stroke-opacity='.22' stroke-linecap='round' stroke-linejoin='round'><path d='M46 48h42v29a15 15 0 0 1-15 15H61a15 15 0 0 1-15-15z'/><path d='M88 55h8a10 10 0 0 1 0 20h-8M38 96h60M58 39q-7-8 0-16m14 16q-7-8 0-16' stroke-width='4'/></g></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fffbeb'/>
+      <stop offset='50%' stop-color='#fef3c7'/>
+      <stop offset='100%' stop-color='#fde68a'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Takeaway cup & Latte heart cup -->
+      <g transform='translate(60 70)'>
+        <!-- Paper takeaway cup with sleeve -->
+        <polygon points='-16,-24 16,-24 12,24 -12,24' fill='#fff' stroke='#ea580c' stroke-width='2.2'/>
+        <rect x='-18' y='-28' width='36' height='5' rx='2' fill='#ea580c' stroke='#c2410c' stroke-width='1.5'/>
+        <polygon points='-14,-6 14,-6 13,10 -13,10' fill='#ea580c' fill-opacity='.7'/>
+        <circle cx='0' cy='2' r='4' fill='#fff'/>
+      </g>
+      <!-- Coffee mug with heart steam -->
+      <g transform='translate(145 160)'>
+        <rect x='-18' y='-12' width='36' height='26' rx='6' fill='#7c2d12' fill-opacity='.4' stroke='#7c2d12' stroke-width='2.2'/>
+        <path d='M18 -6 Q28 -6 28 4 Q28 12 18 10' fill='none' stroke='#7c2d12' stroke-width='2.2'/>
+        <!-- Heart latte art steam -->
+        <path d='M0 -18 C-8 -26 -16 -18 0 -6 C16 -18 8 -26 0 -18 Z' fill='#ea580c' fill-opacity='.8' stroke='#c2410c' stroke-width='1.5'/>
+      </g>
+      <!-- Chemex pour-over -->
+      <g transform='translate(145 60)'>
+        <path d='M-10 -18 L10 -18 L4 -4 L12 16 L-12 16 L-4 -4 Z' fill='#ca8a04' fill-opacity='.25' stroke='#ca8a04' stroke-width='2'/>
+        <rect x='-6' y='-6' width='12' height='6' fill='#a16207'/>
+      </g>
+      <!-- Coffee beans scattered -->
+      <ellipse cx='50' cy='180' rx='6' ry='10' transform='rotate(30 50 180)' fill='#7c2d12' fill-opacity='.6'/>
+      <ellipse cx='75' cy='195' rx='6' ry='10' transform='rotate(-40 75 195)' fill='#ea580c' fill-opacity='.6'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

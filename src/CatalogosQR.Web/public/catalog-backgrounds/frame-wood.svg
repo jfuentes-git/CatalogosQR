@@ -1,0 +1,84 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <linearGradient id='woodH' x1='0%' y1='0%' x2='0%' y2='100%'>
+      <stop offset='0%' stop-color='#2e180d'/>
+      <stop offset='25%' stop-color='#4a2815'/>
+      <stop offset='60%' stop-color='#3a1e0f'/>
+      <stop offset='85%' stop-color='#56301a'/>
+      <stop offset='100%' stop-color='#261309'/>
+    </linearGradient>
+    <linearGradient id='woodV' x1='0%' y1='0%' x2='100%' y2='0%'>
+      <stop offset='0%' stop-color='#2e180d'/>
+      <stop offset='25%' stop-color='#4a2815'/>
+      <stop offset='60%' stop-color='#3a1e0f'/>
+      <stop offset='85%' stop-color='#56301a'/>
+      <stop offset='100%' stop-color='#261309'/>
+    </linearGradient>
+    <linearGradient id='goldTrim' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#d4af37'/>
+      <stop offset='50%' stop-color='#f9e076'/>
+      <stop offset='100%' stop-color='#aa7c11'/>
+    </linearGradient>
+    <filter id='innerShadow' x='-10%' y='-10%' width='120%' height='120%'>
+      <feDropShadow dx='0' dy='0' stdDeviation='10' flood-color='#1a0c05' flood-opacity='0.6'/>
+    </filter>
+    <radialGradient id='paperBg' cx='50%' cy='50%' r='65%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='60%' stop-color='#faf7f0'/>
+      <stop offset='100%' stop-color='#f2ebdb'/>
+    </radialGradient>
+  </defs>
+
+  <!-- Base outer canvas -->
+  <rect width='800' height='1000' fill='#241208'/>
+
+  <!-- Outer wood frame border -->
+  <!-- Top bar -->
+  <polygon points='0,0 800,0 740,60 60,60' fill='url(#woodH)'/>
+  <!-- Bottom bar -->
+  <polygon points='0,1000 800,1000 740,940 60,940' fill='url(#woodH)'/>
+  <!-- Left bar -->
+  <polygon points='0,0 60,60 60,940 0,1000' fill='url(#woodV)'/>
+  <!-- Right bar -->
+  <polygon points='800,0 800,1000 740,940 740,60' fill='url(#woodV)'/>
+
+  <!-- Wood grain accents on borders -->
+  <line x1='10' y1='20' x2='790' y2='20' stroke='#f59e0b' stroke-opacity='0.25' stroke-width='1.5'/>
+  <line x1='20' y1='40' x2='780' y2='40' stroke='#d97706' stroke-opacity='0.2' stroke-width='1'/>
+  <line x1='20' y1='960' x2='780' y2='960' stroke='#f59e0b' stroke-opacity='0.25' stroke-width='1.5'/>
+  <line x1='10' y1='980' x2='790' y2='980' stroke='#d97706' stroke-opacity='0.2' stroke-width='1'/>
+  <line x1='20' y1='30' x2='20' y2='970' stroke='#f59e0b' stroke-opacity='0.25' stroke-width='1.5'/>
+  <line x1='780' y1='30' x2='780' y2='970' stroke='#f59e0b' stroke-opacity='0.25' stroke-width='1.5'/>
+
+  <!-- Miter joint lines in corners -->
+  <line x1='0' y1='0' x2='60' y2='60' stroke='#150904' stroke-width='3'/>
+  <line x1='800' y1='0' x2='740' y2='60' stroke='#150904' stroke-width='3'/>
+  <line x1='0' y1='1000' x2='60' y2='940' stroke='#150904' stroke-width='3'/>
+  <line x1='800' y1='1000' x2='740' y2='940' stroke='#150904' stroke-width='3'/>
+
+  <!-- Bevel edge inner molding -->
+  <rect x='58' y='58' width='684' height='884' fill='none' stroke='url(#goldTrim)' stroke-width='2.5' opacity='0.75'/>
+  <rect x='64' y='64' width='672' height='872' fill='none' stroke='#1a0c05' stroke-width='3'/>
+
+  <!-- Center canvas for products -->
+  <rect x='67' y='67' width='666' height='866' fill='url(#paperBg)' rx='4'/>
+
+  <!-- Inner delicate decorative border inside center canvas -->
+  <rect x='80' y='80' width='640' height='840' fill='none' stroke='#c2a675' stroke-width='1' stroke-dasharray='10,4' opacity='0.6'/>
+
+  <!-- Corner brass ornamental corner brackets -->
+  <g fill='#c29837' stroke='#785612' stroke-width='1'>
+    <!-- Top-left -->
+    <polygon points='60,60 100,60 100,75 75,75 75,100 60,100'/>
+    <circle cx='70' cy='70' r='3' fill='#ffe382'/>
+    <!-- Top-right -->
+    <polygon points='740,60 700,60 700,75 725,75 725,100 740,100'/>
+    <circle cx='730' cy='70' r='3' fill='#ffe382'/>
+    <!-- Bottom-left -->
+    <polygon points='60,940 100,940 100,925 75,925 75,900 60,900'/>
+    <circle cx='70' cy='930' r='3' fill='#ffe382'/>
+    <!-- Bottom-right -->
+    <polygon points='740,940 700,940 700,925 725,925 725,900 740,900'/>
+    <circle cx='730' cy='930' r='3' fill='#ffe382'/>
+  </g>
+</svg>

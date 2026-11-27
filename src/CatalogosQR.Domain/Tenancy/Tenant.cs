@@ -21,6 +21,15 @@ public sealed class Business : ITenantOwned
     public string Slug { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? WhatsAppNumber { get; set; }
+    public string? FacebookUrl { get; set; }
+    public string? InstagramUrl { get; set; }
+    public string? TwitterUrl { get; set; }
+    public string? StreetAddress { get; set; }
+    public string? Neighborhood { get; set; }
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string? PostalCode { get; set; }
+    public string? AddressReference { get; set; }
     public string TimeZoneId { get; set; } = "America/Mexico_City";
     public string DefaultCurrency { get; set; } = "MXN";
     public byte Status { get; set; }

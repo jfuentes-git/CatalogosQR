@@ -155,3 +155,112 @@ Las rutas de equipo son `POST /api/tenant/invitations` (propietario; token aleat
 La cobertura de integración incluye: referencia en el día 4 concede una extensión hasta el día 8; un reenvío posterior no concede otra; referencia durante el día 2 no extiende; planes y pagos manuales conservan aprobación explícita; una invitación expirada/consumida no puede reutilizarse; y miembros existentes continúan consultando la aplicación al degradarse a Free mientras se bloquean nuevas invitaciones por encima de su cupo.
 
 El detalle compartido de datos, endpoints, UI y las migraciones está en [planes-pagos-y-gracia.md](planes-pagos-y-gracia.md).
+
+## Generación y escaneabilidad de Códigos QR (noviembre de 2026)
+
+Se corrigió la generación de códigos QR vectoriales en `QrCodeService` (`CatalogosQR.Infrastructure/Catalogs/QrCodeService.cs`) para garantizar su detección inmediata en cámaras de teléfonos inteligentes y lectores ópticos:
+
+- **Cálculo dinámico de viewBox SVG**: La librería generadora (`QRCoder`) emite elementos `<svg>` con atributos `width` y `height`, pero sin atributo `viewBox`. El servicio ahora extrae dinámicamente el ancho y alto nativos de la matriz generada (`qrWidth`, `qrHeight`) y define `viewBox="0 0 {qrWidth} {qrHeight}"`. Se eliminó el valor estático anterior (`"0 0 200 200"`), el cual truncaba el 44 % del código QR e impedía visualizar los patrones de alineación y detección (finder patterns) superiores y laterales.
+- **Zona de silencio obligatoria (Quiet Zones)**: Se habilitó `drawQuietZones: true`, preservando los 4 módulos de margen en blanco requeridos por el estándar ISO/IEC 18004. Sin esta zona de aislamiento perimetral, los sensores de cámara no lograban delimitar el código frente al fondo de flyers y plantillas.
+- **Corrección de errores nivel H (High - 30 %)**: Se configuró `ECCLevel.H` (Reed-Solomon al 30 % de redundancia), permitiendo superponer el distintivo visual central sin comprometer la integridad de los datos codificados.
+- **Aislamiento perimetral del distintivo central**: El icono central "CQ" (`56x56` px centrado en `300, 535` del flyer o centro del código) cuenta con un contenedor blanco perimetral con bordes redondeados (`rx="8" ry="8"`), evitando que los trazos del logotipo colisionen o fusionen con los módulos adyacentes del código.
+
+## Identidad visual en contratos de pedidos (`BusinessContactSummary`)
+
+Para permitir que los comprobantes de venta y comandas digitales rendericen la identidad del negocio de forma fidedigna:
+- Se actualizaron los contratos en `CatalogosQR.Application/Orders/OrderContracts.cs` y su implementación en `OrderService.cs` para exponer `LogoUrl` y `PrimaryColor` dentro de `BusinessContactSummary`.
+- El endpoint `GET /api/business/contact` entrega estos datos al frontend del negocio y del catálogo público, permitiendo tematizar dinámicamente las órdenes con el color corporativo y el logotipo oficial del establecimiento sin requerir llamadas adicionales.
+
+
+## Módulo de Caja (`CASHIER`) y Gestión de Expansiones por Plan (noviembre de 2026)
+
+Se incorporó el módulo de Caja (`CASHIER`) para operación Foodservice / HORECA con registro de cobros independientes por el negocio (sin pasarela de pagos al comprador final):
+
+- **Catálogo de módulos y planes**:
+  - `PlatformModules` incluye `CASHIER` ("Caja", Id `30000000-0000-0000-0000-000000000003`).
+  - `PlanModules` habilita `CASHIER` exclusivamente para los planes `PROFESSIONAL` y `PREMIUM` (v1 y v2). `FREE` y `STANDARD` no lo incluyen.
+- **Separación de estado operativo y financiero**:
+  - `Order` conserva intacto `OrderStatus` y agrega `PaymentStatus` (`Unpaid = 0`, `Paid = 1`) y `PaidAtUtc`.
+  - Nueva tabla multi-tenant `OrderCashPayments` (`OrderCashPayment`) que registra el método de pago (`Cash`, `CardTerminal`, `BankTransfer`, `Other`), monto total, efectivo recibido, cambio entregado, referencia opcional, cajero (`CashierUserId`) y fecha UTC, con índice único `(TenantId, OrderId)` para evitar doble cobro.
+- **Endpoints de Caja (`CashierController`)**:
+  - `GET /api/cashier/orders?paymentStatus=&search=`: Lista pedidos por cobrar (excluyendo rechazados y cancelados) o ya cobrados, con filtrado y detalle.
+  - `POST /api/cashier/orders/{orderId}/pay`: Registra el cobro en transacción `Serializable`, valida monto recibido en efectivo y calcula el cambio.
+  - `GET /api/cashier/daily-cut?date=`: Calcula el corte de caja del día en la zona horaria del negocio (`TimeZoneId`), incluyendo total cobrado, subtotal base, IVA 16 % incluido, tickets cobrados/pendientes y desglose por método de pago.
+- **Configuración de módulos del tenant (`ModulesController`)**:
+  - `GET /api/modules/current` expone `IsIncludedInPlan` además de `IsAvailable` y `Status`.
+  - `PUT /api/modules/current` permite a propietarios/administradores (`OWNER` / `ADMIN`) encender o apagar módulos incluidos en su plan vigente, validando entitlement en backend.
+  - Al aprobarse pagos de planes (`ManualPaymentService` y `MercadoPagoPaymentService`), los módulos del plan quedan activos por defecto si no se especifica una selección distinta.
+- **Migración EF Core**: Generada como `20261124015132_AddCashierModule` (pendiente de revisión y despliegue controlado; no se auto-aplica en producción).
+
+## Autogeneración de SKU, Despublicación de Catálogos y Regla de Cobro en Caja (noviembre de 2026)
+
+- **SKU autogenerado y único por negocio**:
+  - Nuevo endpoint `GET /api/catalogs/next-sku` y validación de unicidad `EnsureUniqueSkuAsync` en `CatalogService` (incluyendo productos activos, inactivos y archivados), con índice único filtrado `IX_Products_TenantId_Sku` (`[Sku] IS NOT NULL`).
+  - Migración EF Core: `20261124030130_AddProductSkuAutoGenerationAndBackfill` con backfill en SQL Server (`PROD-00000001`).
+- **Activar / desactivar catálogos y QR obsoleto**:
+  - Nuevo endpoint `POST /api/catalogs/{catalogId}/unpublish` que cambia el catálogo a `Draft` sin perder datos.
+  - `PublicCatalog` incluye `IsActive` y `AlternativeCatalogs` para mostrar una vista de marca con menús vigentes o contacto cuando un QR apunta a un catálogo pausado.
+- **Regla de cobro en Caja**:
+  - `CashierService.RegisterPaymentAsync` valida que el pedido esté en estado `Delivered` antes de permitir registrar su cobro.
+- **Webhooks y OXXO en Mercado Pago**:
+  - `MercadoPagoPaymentService` agrega `?source_news=webhooks` a `notification_url` y persiste `ExternalPaymentId` y `PaymentEvent` desde el webhook inicial (`payment.created` / `pending` / `in_process`) de forma idempotente.
+
+## Gestión de Equipo, Roles y Permisos por Módulo (RBAC), Perfil y Restricción de Propietario (noviembre de 2026)
+
+- **Modelo de datos y migración EF Core (`20261125040539_AddUserJobTitleAndRoleModulePermissions`)**:
+  - Columna opcional `JobTitle` (`nvarchar(80)`) en `Users` (`ApplicationUser`).
+  - Roles de sistema inmutables en `DomainRoles`: `OWNER` (**Administrador**) y `MEMBER` (**General**).
+  - Semilla de 4 permisos de módulos operativos en `Permissions` (`module.catalogs`, `module.orders`, `module.inventory`, `module.cashier`) y sus `RolePermissions` base.
+- **Contexto multi-tenant y bloqueo de usuarios desactivados**:
+  - `ITenantContext` y `TenantResolutionMiddleware` resuelven `IsTenantOwner`, `RoleId`, `RoleCode`, `RoleName` y `AllowedModuleCodes` (`HasModuleAccess`).
+  - El filtro de `/api/identity/login` en `Program.cs` bloquea con `403 Forbidden` el acceso a usuarios desactivados (`TenantUsers.Status = 0` sin membresía activa ni invitación pendiente), verificando previamente credenciales válidas para evitar enumeración de correos.
+- **Perfil de usuario (`ProfileController` — `/api/profile`)**:
+  - `GET /api/profile/me`, `PUT /api/profile/me` (edición de `DisplayName`, `PhoneNumber`, `JobTitle`; correo solo lectura) y `POST /api/profile/change-password` (`UserManager.ChangePasswordAsync`).
+- **Equipo y Roles (`TeamController` — `/api/team`, exclusivo `OWNER`)**:
+  - `GET /api/team`: resumen de asientos del plan (`ActiveUsers`, `PendingInvitations`, `OccupiedSeats`, `AvailableSeats`), miembros con puesto/rol/estado e invitaciones pendientes.
+  - `PUT /api/team/members/{memberUserId}/status`: activa/desactiva miembros (bloquea desactivar al `OWNER` actual y valida límite de usuarios del plan al reactivar).
+  - `PUT /api/team/members/{memberUserId}/role`, `PUT /api/team/members/{memberUserId}/job-title`, `POST /api/team/transfer-ownership` (intercambio atómico `OWNER` ↔ `General` en transacción `Serializable`) y `DELETE /api/team/invitations/{invitationId}`.
+  - CRUD de roles personalizados por tenant (`GET/POST/PUT/DELETE /api/team/roles`) y `POST /api/team/roles/suggested` (Cajero, Cocinero, Mesero, Control, Almacén), impidiendo eliminar roles con usuarios o invitaciones asignadas.
+  - `POST /api/tenant/invitations` acepta `roleId` opcional (por defecto `General`).
+- **Autorización estricta en API (`TenantAuthorizationAttributes.cs`)**:
+  - `[RequireTenantOwner]` aplicado a `TeamController`, `PaymentsController` (checkout, transferencias e historial), `SubscriptionsController` (historial), `ModulesController` (`PUT /current`), `BusinessContactController` (`PUT`) y `TenantInvitationsController` (`POST`).
+  - `[RequireModuleAccess(...)]` aplicado a `CatalogsController` y `CatalogDesignsController` (`CATALOGS`), `OrdersController` (`ORDERS`), `InventoryController` (`INVENTORY`) y `CashierController` (`CASHIER`).
+  - Nuevo endpoint de solo lectura `GET /api/business/active-catalogs` en `BusinessContactController` para que miembros sin permiso de `CATALOGS` consulten únicamente los catálogos publicados del negocio desde Resumen.
+
+## Mejoras en Pedidos, Imágenes de Productos, Inventario y Resumen de Uso de Catálogos (noviembre de 2026)
+
+- **Galería de imágenes en Pedidos**: `OrderItemSummary` incluye `PrimaryImageId` y `ImageIds` (lista completa ordenada por principal y `SortOrder`) poblados en lote por `OrderService.MapOrdersAsync`.
+- **Eliminación individual de imágenes de producto**: `DELETE /api/catalogs/products/{productId}/images/{imageId}` en `CatalogsController` / `CatalogMediaService.DeleteProductImageAsync`; si la imagen eliminada era la principal, reasigna `IsPrimary = true` automáticamente a la siguiente disponible.
+- **Estado del producto en Inventario**: `InventoryItemSummary` expone `ProductStatus` (`Active`, `Inactive`, `Archived`) para distinguir productos archivados que conservan saldo e historial en `InventoryItems`.
+- **Resumen de uso y límites de Catálogos**: `GET /api/catalogs/usage` (`CatalogService.GetUsageSummaryAsync`) devuelve el plan efectivo vigente, catálogos usados/límite/restantes, categorías guardadas/límite/restantes y productos totales (incluyendo archivados, con desglose de activos y archivados)/límite/restantes.
+- **Pruebas de integración**: Agregadas pruebas `Team_roles_and_module_permissions_enforce_owner_only_and_custom_role_access` y `Team_deactivation_blocks_login_and_ownership_transfer_swaps_roles` en `RegistrationFlowTests.cs` (aprobadas junto con `SqlServerSchemaModelTests`).
+
+## Costo de envío, Dashboard BI, Dirección del negocio, Cobro anticipado en Caja y Personalización en todos los planes (noviembre de 2026)
+
+- **Costo de envío a domicilio (`DeliveryFee`)**:
+  - Agregada columna `DeliveryFee` (`decimal(19,4)`, default `0`, check `CK_Orders_DeliveryFeeNonNegative`) en `Orders` (migración `AddOrderDeliveryFee`).
+  - `CreatePublicOrderRequest` valida que `DeliveryFee` sea `>= 0` y solo se acepte cuando `FulfillmentType == Delivery`.
+  - `Order.Subtotal` incluye `DeliveryFee` y se expone en `OrderSummary`, `PublicOrderReceipt` y `CashierOrderSummary`.
+- **Módulo de expansión Dashboard BI (`DASHBOARD`)**:
+  - Registrado en `PlatformModules` (`30000000-0000-0000-0000-000000000004`), habilitado en `PlanModules` exclusivamente para `PROFESSIONAL` y `PREMIUM` (v1 y v2), con permiso `module.dashboard` (`40000000-0000-0000-0000-000000000005`) asignado a `OWNER` y `MEMBER` (migración `AddDashboardModule`).
+  - Nuevo `DashboardController` (`[RequireModuleAccess("DASHBOARD")]`) con `GET /api/dashboard/overview?range=today|7d|30d|90d` y servicio `DashboardAnalyticsService` (ingresos, variación vs. periodo anterior, cobrado vs. pendiente, entregados sin cobrar, ticket promedio, productos estrella, ventas diarias, canales de entrega, métodos de pago, horas pico, recurrencia de clientes, stock bajo e insights).
+- **Dirección estructurada del negocio**:
+  - Agregados en `Business` / `Businesses` (migración `AddBusinessAddressFields`): `StreetAddress`, `Neighborhood`, `City`, `State`, `PostalCode` y `AddressReference` (todos opcionales).
+  - Expuestos y persistidos en `GET/PUT /api/business/contact` (`BusinessContactSummary` / `UpdateBusinessContactRequest`).
+- **Regla de cobro anticipado en Caja (`CashierService`)**:
+  - `RegisterPaymentAsync` permite cobrar pedidos de `Delivery` y `Pickup` desde estado `Ready` o `Delivered` (el pedido permanece abierto hasta marcarse como `Delivered`), mientras que `DineIn` continúa requiriendo estado `Delivered`.
+- **Personalización de catálogo digital para todos los planes (`CatalogDesignService`)**:
+  - Se removió la restricción exclusiva de `PREMIUM` en `CatalogDesignService` (`GetAsync`, `UpdateAsync`, `UploadLogoAsync`, `OpenLogoAsync`, `GetPublicAsync`), habilitando la personalización (colores, tipografía, logotipo, temas y fondos) desde el plan `FREE`. Se conserva estrictamente la autorización de propietario (`CanManageCatalogDesign`) para modificar o subir logos.
+
+## Sesiones de Caja, Cortes Independientes, Múltiples Cajas por Plan y Chat de Soporte RAG (noviembre de 2026)
+
+- **Sesiones de Caja y Cortes Independientes (`AddCashRegisterSessionsAndCuts`)**:
+  - `CashRegisterCut` (`Status`: `Open = 0`, `Closed = 1`) con índice único filtrado `(TenantId, RegisterCode) WHERE [Status] = 0` para impedir sesiones simultáneas en la misma caja física, `PreviousCutId` para vincular reaperturas y auditoría de entrega de responsabilidad (`ActiveCashierUserId`, `HandoverAtUtc`, `HandoverFromName`, `HandoverExpectedCash`, `HandoverCountedCash`, `HandoverCashDifference`; migración `AddHandoverCashCount`).
+  - `OrderCashPayment.CashRegisterCutId` vincula cada cobro a su corte exacto garantizando cortes independientes y consolidado diario sin duplicar ventas ni pagos.
+  - Endpoints: `POST /api/cashier/sessions/open`, `POST /api/cashier/sessions/{sessionId}/handover`, `POST /api/cashier/daily-cut/close`, `GET /api/cashier/daily-cut/history`.
+- **Catálogo de Cajas Físicas y Límites por Plan (`AddCashRegistersAndPlanLimits`)**:
+  - `SubscriptionPlan.CashRegisterLimit`: `PROFESSIONAL = 2`, `PREMIUM = 10` (`FREE`/`STANDARD = 0`), validado vía `PlanEntitlementService.GetLimitAsync("cash_registers.max")`.
+  - Nueva tabla multi-tenant `CashRegisters` con aprovisionamiento automático de `CAJA-1` ("Caja Principal").
+  - Endpoints: `GET /api/cashier/registers`, `POST /api/cashier/registers` (`[RequireTenantOwner]`), `PUT /api/cashier/registers/{registerId}` (`[RequireTenantOwner]`, impidiendo desactivar cajas con sesión abierta o la última caja activa).
+- **Agente de Soporte RAG (`IChatClient`)**:
+  - Contratos en `CatalogosQR.Application/Support/SupportContracts.cs`, `ResilientSupportChatClient` (OpenAI principal + conmutación automática a Anthropic; llaves únicamente en User Secrets / variables de entorno), `RagSupportAssistantService` (indexación por secciones de `docs/manual-usuario/` filtrada estrictamente por rol y módulos activos del usuario) y `POST /api/support/ask`.

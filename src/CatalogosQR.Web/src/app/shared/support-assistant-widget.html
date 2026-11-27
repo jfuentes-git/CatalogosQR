@@ -1,0 +1,130 @@
+<section
+  #drawerRef
+  class="assistant-drawer"
+  [class.dragging]="dragging()"
+  [style.left.px]="dragPos()?.left ?? null"
+  [style.top.px]="dragPos()?.top ?? null"
+  [style.right]="dragPos() ? 'auto' : null"
+  [style.bottom]="dragPos() ? 'auto' : null"
+  role="dialog"
+  aria-modal="false"
+  aria-label="Asistente de soporte CatálogosQR"
+>
+  <header class="assistant-header" (pointerdown)="startDrag($event)" title="Arrastra para mover la ventana">
+    <div class="assistant-title-wrap">
+      <span class="assistant-avatar" aria-hidden="true">💬</span>
+      <div>
+        <strong>Asistente de soporte</strong>
+        <small>Arrastra aquí para mover · Soporte técnico</small>
+      </div>
+    </div>
+    <div class="assistant-header-actions">
+      <button type="button" class="header-icon-btn" (click)="resetConversation()" title="Reiniciar conversación">↺</button>
+      <button type="button" class="header-icon-btn" (click)="closed.emit()" aria-label="Cerrar asistente">×</button>
+    </div>
+  </header>
+
+  <div class="assistant-messages" #messagesViewport>
+    @for (msg of messages(); track msg.id) {
+      <div class="msg-row" [class.user]="msg.sender === 'user'" [class.bot]="msg.sender === 'bot'">
+        <div class="msg-bubble">
+          <p class="msg-text">{{ msg.text }}</p>
+
+          @if (msg.bullets?.length) {
+            @if (msg.ordered) {
+              <ol class="msg-list">
+                @for (item of msg.bullets; track item) {
+                  <li>{{ item }}</li>
+                }
+              </ol>
+            } @else {
+              <ul class="msg-list">
+                @for (item of msg.bullets; track item) {
+                  <li>{{ item }}</li>
+                }
+              </ul>
+            }
+          }
+
+          @if (msg.route && msg.routeLabel) {
+            <a class="msg-route-link" [routerLink]="msg.route" (click)="navigateAndClose()">{{ msg.routeLabel }} →</a>
+          }
+
+          @if (msg.menuChoices?.length) {
+            <div class="choice-chips">
+              @for (mod of msg.menuChoices; track mod.id) {
+                <button type="button" class="choice-chip" (click)="selectMenu(mod)">
+                  {{ mod.moduleLabel }}
+                </button>
+              }
+            </div>
+          }
+
+          @if (msg.topicChoices?.length) {
+            <div class="topic-stack">
+              @for (topic of msg.topicChoices; track topic.id) {
+                <button
+                  type="button"
+                  class="topic-btn"
+                  [class.missing]="topic.kind === 'missing'"
+                  (click)="selectTopic(topic)"
+                >
+                  {{ topic.label }}
+                </button>
+              }
+            </div>
+          }
+
+          @if (msg.askResolved) {
+            <div class="resolved-prompt">
+              <span>¿Esta respuesta resolvió tu duda?</span>
+              <div class="resolved-actions">
+                <button type="button" class="resolved-yes" (click)="markResolved(msg.id, true)">✓ Sí, me ayudó</button>
+                <button type="button" class="resolved-no" (click)="markResolved(msg.id, false)">✕ No, necesito más ayuda</button>
+              </div>
+            </div>
+          }
+
+          @if (msg.showWhatsAppEscalation) {
+            <div class="escalation-box">
+              @if (hasSupportWhatsApp()) {
+                <a
+                  class="wa-escalate-btn"
+                  [href]="supportWhatsAppUrl()"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Hablar con un especialista en WhatsApp →
+                </a>
+              } @else {
+                <p class="wa-config-hint">
+                  Configura <code>supportWhatsAppNumber</code> en <code>environment.ts</code> para activar el enlace directo a soporte técnico.
+                </p>
+              }
+              <a class="docs-link" routerLink="/docs" (click)="navigateAndClose()">Abrir Centro de Ayuda completo</a>
+            </div>
+          }
+        </div>
+      </div>
+    }
+    @if (thinking()) {
+      <div class="msg-row bot">
+        <div class="msg-bubble thinking-bubble">Consultando guías con IA…</div>
+      </div>
+    }
+  </div>
+
+  <form class="assistant-composer" (ngSubmit)="submitQuestion()">
+    <input
+      #composerInput
+      type="text"
+      name="assistantInput"
+      [(ngModel)]="userInput"
+      [disabled]="thinking()"
+      placeholder="Escribe tu duda para consultarla con la IA…"
+      autocomplete="off"
+      aria-label="Escribe tu duda"
+    />
+    <button type="submit" [disabled]="thinking() || !userInput.trim()">{{ thinking() ? '…' : 'Enviar' }}</button>
+  </form>
+</section>

@@ -1,0 +1,43 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='parchment' cx='50%' cy='50%' r='65%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='70%' stop-color='#fbf6ed'/>
+      <stop offset='100%' stop-color='#f0e5d1'/>
+    </radialGradient>
+  </defs>
+
+  <rect width='800' height='1000' fill='url(#parchment)'/>
+
+  <!-- Ornate vintage border frame -->
+  <rect x='32' y='32' width='736' height='936' fill='none' stroke='#5c3d2e' stroke-width='3'/>
+  <rect x='42' y='42' width='716' height='916' fill='none' stroke='#8b5e3c' stroke-width='1.2' stroke-dasharray='6,4'/>
+  <rect x='52' y='52' width='696' height='896' fill='none' stroke='#5c3d2e' stroke-width='1.5'/>
+
+  <!-- Botanical corner flourishes -->
+  <g stroke='#5c3d2e' stroke-width='1.8' fill='none'>
+    <!-- Top-Left -->
+    <path d='M32 80 C 45 80, 80 45, 80 32'/>
+    <path d='M42 90 C 55 90, 90 55, 90 42'/>
+    <circle cx='65' cy='65' r='4' fill='#8b5e3c'/>
+    <path d='M52 65 Q 65 52 78 65 Q 65 78 52 65 Z' fill='#d4a373' opacity='0.5'/>
+
+    <!-- Top-Right -->
+    <path d='M768 80 C 755 80, 720 45, 720 32'/>
+    <path d='M758 90 C 745 90, 710 55, 710 42'/>
+    <circle cx='735' cy='65' r='4' fill='#8b5e3c'/>
+    <path d='M748 65 Q 735 52 722 65 Q 735 78 748 65 Z' fill='#d4a373' opacity='0.5'/>
+
+    <!-- Bottom-Left -->
+    <path d='M32 920 C 45 920, 80 955, 80 968'/>
+    <path d='M42 910 C 55 910, 90 945, 90 958'/>
+    <circle cx='65' cy='935' r='4' fill='#8b5e3c'/>
+    <path d='M52 935 Q 65 922 78 935 Q 65 948 52 935 Z' fill='#d4a373' opacity='0.5'/>
+
+    <!-- Bottom-Right -->
+    <path d='M768 920 C 755 920, 720 955, 720 968'/>
+    <path d='M758 910 C 745 910, 710 945, 710 958'/>
+    <circle cx='735' cy='935' r='4' fill='#8b5e3c'/>
+    <path d='M748 935 Q 735 922 722 935 Q 735 948 748 935 Z' fill='#d4a373' opacity='0.5'/>
+  </g>
+</svg>

@@ -1,26 +1,141 @@
-﻿<section class="page-head"><div><span class="eyebrow">TU PLAN</span><h1>SuscripciÃ³n</h1><p>Elige un plan y registra tu transferencia. La activaciÃ³n requiere validaciÃ³n administrativa.</p></div></section>
-@if (loading()) { <div class="loading">Consultando planes y suscripciÃ³nâ€¦</div> } @else {
-  @if (error()) { <div class="error-box" role="alert">{{ error() }}</div> }
-  <section class="current-card"><div class="current-top"><div><span class="eyebrow">PLAN ACTUAL</span><h2>{{ subscription()?.effectivePlanCode ?? subscription()?.planCode ?? 'Sin plan' }}</h2></div><span class="status" [class.active]="subscription()?.hasPremiumAccess" [class.pending]="subscription()?.isInGracePeriod">{{ subscription()?.isInGracePeriod ? 'En periodo de gracia' : statusLabel(subscription()?.status) }}</span></div><div class="plan-dates"><div><small>VIGENTE HASTA</small><strong>{{ subscription()?.currentPeriodEndUtc ? (subscription()?.currentPeriodEndUtc | date:'d MMM y':'':'es-MX') : 'Sin vencimiento definido' }}</strong></div><div><small>PRODUCTOS POR CATÃLOGO</small><strong>{{ limit(subscription()?.productLimit ?? 0) }}</strong></div></div></section>
-  @if (subscription()?.isInGracePeriod) { <div class="downgrade-notice" role="status"><strong>Periodo de gracia: {{ subscription()?.graceDaysRemaining }} dÃ­a(s) restante(s).</strong> Las funciones actuales se mantienen hasta {{ subscription()?.gracePeriodEndsAtUtc | date:"d MMM y, HH:mm":"":"es-MX" }}. La extensiÃ³n adicional solo aplica si la referencia se envÃ­a durante los dÃ­as 4 o 5.</div> }
-  @else if (subscription()?.status === 'Expired' && subscription()?.effectivePlanCode === 'FREE') { <div class="downgrade-notice" role="status"><strong>Tu plan pagado venciÃ³.</strong> Tu cuenta sigue disponible con las funciones Free. Los datos se conservan; las funciones avanzadas estÃ¡n bloqueadas.</div> }
-  <section class="plans-section"><div class="section-heading"><div><span class="eyebrow">PLANES PAGADOS</span><h2>Elige cÃ³mo crecer</h2><p>Los precios se muestran en USD e incluyen IVA. El pago se realiza en pesos mexicanos.</p></div></div><div class="plan-grid">@for (plan of plans(); track plan.code) { <button type="button" class="plan-option" [class.selected]="selectedPlanCode() === plan.code" (click)="choosePlan(plan)" [attr.aria-pressed]="selectedPlanCode() === plan.code"><span class="plan-name">{{ plan.name }}</span><strong>${{ plan.price }} <small>USD / mes</small></strong><span>{{ limit(plan.catalogLimit) }} catÃ¡logo(s) Â· {{ limit(plan.categoryLimit) }} categorÃ­a(s) Â· {{ limit(plan.productLimit) }} productos Â· {{ plan.userLimit }} usuario(s)</span><span>PDF incluido</span></button> }</div></section>
-  @if (selectedPlan(); as plan) { <section class="transfer-section"><div class="section-heading"><div><span class="eyebrow">CONFIGURACIÃ“N DEL PLAN</span><h2>{{ plan.name }}</h2><p>Selecciona los mÃ³dulos que quieras utilizar. Puedes contratarlos con el plan y dejarlos desactivados.</p></div></div>
-    @if (plan.availableModules.length) { <fieldset class="module-options"><legend>MÃ³dulos incluidos que deseas activar</legend>@for (code of plan.availableModules; track code) { <label><input type="checkbox" [checked]="selectedModules().includes(code)" (change)="toggleModule(code, $any($event.target).checked)"><span>{{ moduleName(code) }}</span></label> }</fieldset> } @else { <p class="no-modules">Este plan no incluye mÃ³dulos adicionales.</p> }
-    <div class="exchange-quote"><div><span>Importe a transferir</span><strong>{{ amountMxn() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong><small>${{ plan.price }} USD</small></div>@if (exchangeRate(); as rate) { <p>Tipo de cambio de referencia: 1 USD = {{ rate.rate | number:'1.2-4':'es-MX' }} MXN Â· actualizado {{ rate.rateDate | date:'d MMM y':'':'es-MX' }} por {{ rate.provider }}. @if (rate.isStale) {<b>Se usa la Ãºltima tasa guardada.</b>}</p> }</div>
-    <div class="payment-methods"><button type="button" [class.selected]="paymentMethod === 'transfer'" (click)="paymentMethod='transfer'">Transferencia bancaria</button><button type="button" [class.selected]="paymentMethod === 'card'" (click)="paymentMethod='card'">Tarjeta Mercado Pago</button><button type="button" [class.selected]="paymentMethod === 'oxxo'" (click)="paymentMethod='oxxo'">OXXO</button></div>
-    @if (paymentMethod !== 'transfer') { <div class="automated-payment"><label>Correo del comprador<input name="payerEmail" type="email" [(ngModel)]="payerEmail" required placeholder="correo@ejemplo.com"></label><p>Serás redirigido a Mercado Pago. La suscripción solo cambia cuando el webhook confirma el pago.</p><button type="button" class="button" [disabled]="busy() || !payerEmail.trim() || !amountMxn()" (click)="startAutomatedPayment(paymentMethod === 'card' ? 1 : 2)">{{ busy() ? 'Abriendo checkout...' : paymentMethod === 'card' ? 'Pagar con tarjeta' : 'Generar pago OXXO' }} →</button></div> }
-    @if (paymentMethod === 'transfer') { <div class="transfer-body"><div class="section-heading transfer-heading"><div><span class="eyebrow">TRANSFERENCIA BANCARIA</span><h2>Registrar referencia</h2></div></div>@if (success()) { <div class="success-box" role="status">{{ success() }} @if (receipt()?.extendedGraceEndsAtUtc) { <small>Tu periodo de revisiÃ³n se extiende hasta {{ receipt()?.extendedGraceEndsAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}.</small> }</div> }
-    <form class="transfer-form" (ngSubmit)="submitTransfer()" #transferForm="ngForm"><label>Referencia de transferencia<input name="reference" [(ngModel)]="reference" required maxlength="200" placeholder="NÃºmero de rastreo o referencia"><small>No ingreses nÃºmeros de tarjeta ni contraseÃ±as.</small></label><label>Fecha de transferencia <span>Opcional</span><input name="transferDate" [(ngModel)]="transferDate" type="date"></label><div class="review-note"><span>i</span><p>La referencia no activa el plan. AdministraciÃ³n debe validar el pago. El monto queda registrado en pesos con la tasa mostrada.</p></div><button class="button full" [disabled]="transferForm.invalid || busy() || !exchangeRate() || !amountMxn()">{{ busy() ? 'Registrandoâ€¦' : 'Enviar referencia' }} â†’</button></form>
-</div> }
+<section class="page-head"><div><span class="eyebrow">TU PLAN</span><h1>Suscripción</h1><p>Elige un plan y registra tu transferencia. La activación requiere validación administrativa.</p></div><div class="head-actions"><a routerLink="/app/payments-history" class="history-btn">Ver historial de pagos →</a></div></section>
+@if (loading()) { <div class="loading">Consultando planes y suscripción…</div> } @else {
+  @if (error() && !alertModal()) { <div class="error-box" role="alert">{{ error() }}</div> }
+  @if (success() && !receipt()) { <div class="success-box" role="status">{{ success() }}</div> }
+  <section class="current-card"><div class="current-top"><div><span class="eyebrow">PLAN ACTUAL</span><h2>{{ subscription()?.effectivePlanCode ?? subscription()?.planCode ?? 'Sin plan' }}</h2></div><span class="status" [class.active]="subscription()?.hasPremiumAccess" [class.pending]="subscription()?.isInGracePeriod">{{ subscription()?.isInGracePeriod ? 'En periodo de gracia' : statusLabel(subscription()?.status) }}</span></div><div class="plan-dates"><div><small>VIGENTE HASTA</small><strong>{{ subscription()?.currentPeriodEndUtc ? (subscription()?.currentPeriodEndUtc | date:'d MMM y':'':'es-MX') : (subscription()?.hasPremiumAccess ? 'Indefinida' : 'Sin vencimiento definido') }}</strong></div><div><small>PRODUCTOS POR CATÁLOGO</small><strong>{{ limit(subscription()?.productLimit ?? 0) }}</strong></div></div></section>
+  @if (subscription()?.isInGracePeriod) { <div class="downgrade-notice" role="status"><strong>Periodo de gracia: {{ subscription()?.graceDaysRemaining }} día(s) restante(s).</strong> Las funciones actuales se mantienen hasta {{ subscription()?.gracePeriodEndsAtUtc | date:"d MMM y, HH:mm":"":"es-MX" }}. La extensión adicional solo aplica si la referencia se envía durante los días 4 o 5.</div> }
+  @else if (subscription()?.status === 'Expired' && subscription()?.effectivePlanCode === 'FREE') { <div class="downgrade-notice" role="status"><strong>Tu plan pagado venció.</strong> Tu cuenta sigue disponible con las funciones Free. Los datos se conservan; las funciones avanzadas están bloqueadas.</div> }
+  <section class="plans-section"><div class="section-heading"><div><span class="eyebrow">PLANES PAGADOS</span><h2>Elige cómo crecer</h2><p>Los precios se muestran en USD e incluyen IVA. El pago se realiza en pesos mexicanos.</p></div></div><div class="plan-grid">@for (plan of plans(); track plan.code) { <button type="button" class="plan-option" [class.selected]="selectedPlanCode() === plan.code" (click)="choosePlan(plan)" [attr.aria-pressed]="selectedPlanCode() === plan.code"><div class="plan-card-header"><span class="plan-name">{{ plan.name }}</span>@if (subscription()?.hasPremiumAccess && subscription()?.effectivePlanCode === plan.code) { <span class="active-badge">PLAN ACTIVO</span> }</div><strong>${{ plan.price }} <small>USD / mes</small></strong><span>{{ limit(plan.catalogLimit) }} catálogo(s) · {{ limit(plan.categoryLimit) }} categoría(s) · {{ limit(plan.productLimit) }} productos · {{ plan.userLimit }} usuario(s)</span><span>PDF incluido</span></button> }</div></section>
+  @if (selectedPlan(); as plan) { <section class="transfer-section"><div class="section-heading"><div><span class="eyebrow">CONFIGURACIÓN DEL PLAN</span><h2>{{ plan.name }}</h2><p>Selecciona los módulos que quieras utilizar. Puedes contratarlos con el plan y dejarlos desactivados.</p></div></div>
+    <fieldset class="module-options">
+      <legend>Módulos incluidos que deseas activar</legend>
+      <div class="module-checkbox-list">
+        @for (code of allModuleCodes; track code) {
+          <label [class.module-unavailable]="!plan.availableModules.includes(code)">
+            <input type="checkbox"
+              [checked]="plan.availableModules.includes(code) && selectedModules().includes(code)"
+              [disabled]="!plan.availableModules.includes(code)"
+              (change)="toggleModule(code, $any($event.target).checked)">
+            <span>{{ moduleName(code) }}</span>
+            @if (!plan.availableModules.includes(code)) {
+              <small class="module-not-included">(No incluido en este plan)</small>
+            }
+          </label>
+        }
+      </div>
+      @if (isCurrentPlanActive()) {
+        <div class="module-save-row">
+          <button type="button" class="button module-save-btn" [disabled]="savingModules()" (click)="saveActivePlanModules()">
+            {{ savingModules() ? 'Guardando…' : 'Guardar módulos' }}
+          </button>
+          @if (modulesMessage()) {
+            <span class="module-saved-msg" role="status">{{ modulesMessage() }}</span>
+          }
+        </div>
+      }
+    </fieldset>
+
+    @if (isCurrentPlanActive()) {
+      <div class="current-plan-banner" role="status">
+        <span class="banner-icon">✓</span>
+        <div class="banner-content">
+          <strong>Plan actualmente activo y habilitado</strong>
+          <p>Tu negocio ya cuenta con el plan <b>{{ plan.name }}</b> habilitado (@if (subscription()?.currentPeriodEndUtc) {vigente hasta el <b>{{ subscription()?.currentPeriodEndUtc | date:'d MMM y':'':'es-MX' }}</b>} @else {<b>vigencia indefinida</b>}). Los métodos de pago están deshabilitados para este plan. Para cambiar de plan, selecciona otra de las opciones de arriba.</p>
+        </div>
+      </div>
+    } @else {
+      @if (changeTierType() === 'downgrade') {
+        <div class="tier-notice downgrade-alert" role="alert">
+          <span class="notice-icon">⚠️</span>
+          <div>
+            <strong>Advertencia: Cambio a un plan menor (Downgrade)</strong>
+            <p>El plan <b>{{ plan.name }}</b> entrará en vigor hasta que termine el periodo de tu plan actual (el <b>{{ subscription()?.currentPeriodEndUtc ? (subscription()?.currentPeriodEndUtc | date:'d MMM y':'':'es-MX') : 'fin de periodo' }}</b>). Mientras tanto, tu negocio conservará todos los beneficios y límites de su plan actual.</p>
+          </div>
+        </div>
+      } @else if (changeTierType() === 'upgrade') {
+        <div class="tier-notice upgrade-alert" role="status">
+          <span class="notice-icon">⚡</span>
+          <div>
+            <strong>Mejora de plan (Upgrade)</strong>
+            <p>Al procesarse tu pago, el plan <b>{{ plan.name }}</b> se activará en ese mismo momento y se recalculará un nuevo periodo de facturación a partir de hoy.</p>
+          </div>
+        </div>
+      }
+
+      <div class="exchange-quote"><div><span>Importe a transferir</span><strong>{{ amountMxn() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong><small>${{ plan.price }} USD</small></div>@if (exchangeRate(); as rate) { <p>Tipo de cambio de referencia: 1 USD = {{ rate.rate | number:'1.2-4':'es-MX' }} MXN · actualizado {{ rate.rateDate | date:'d MMM y':'':'es-MX' }} por {{ rate.provider }}. @if (rate.isStale) {<b>Se usa la última tasa guardada.</b>}</p> }</div>
+      <div class="payment-methods"><button type="button" [class.selected]="paymentMethod === 'transfer'" (click)="paymentMethod='transfer'">Transferencia bancaria</button><button type="button" [class.selected]="paymentMethod === 'card'" (click)="paymentMethod='card'">Tarjeta Mercado Pago</button><button type="button" [class.selected]="paymentMethod === 'oxxo'" (click)="paymentMethod='oxxo'">OXXO</button></div>
+      @if (paymentMethod !== 'transfer') {
+        <div class="automated-payment">
+          <label>
+            Correo para comprobante / ficha de pago
+            <input name="payerEmail" type="email" [(ngModel)]="payerEmail" required placeholder="correo@ejemplo.com">
+          </label>
+
+          <div class="payer-email-note">
+            <div class="payer-email-note-header">
+              <span class="note-icon">ℹ</span>
+              <strong>¿Para qué se utiliza este correo?</strong>
+            </div>
+            <ul class="payer-email-bullets">
+              @if (paymentMethod === 'oxxo') {
+                <li><b>Ficha de pago OXXO:</b> Este correo vendrá impreso en la ficha de pago y Mercado Pago te enviará aquí la referencia digital con código de barras para pagar en tienda.</li>
+              } @else {
+                <li><b>Comprobante de pago:</b> Mercado Pago enviará a este correo el recibo y confirmación del cargo con tarjeta.</li>
+              }
+              <li><b>Totalmente editable:</b> Aparece prellenado con el correo de tu cuenta, pero puedes cambiarlo libremente si quien va a pagar o acudir a la sucursal es otra persona.</li>
+              <li><b>Tu suscripción queda vinculada a este negocio:</b> El plan se activará automáticamente en tu negocio de CatálogosQR al confirmarse el pago, sin importar el correo ingresado aquí.</li>
+            </ul>
+          </div>
+
+          <p class="automated-redirect-text">Serás redirigido a Mercado Pago para completar la operación. Tu suscripción se activará automáticamente en cuanto se confirme el pago.</p>
+          <button type="button" class="button" [disabled]="busy() || !payerEmail.trim() || !amountMxn()" (click)="startAutomatedPayment(paymentMethod === 'card' ? 1 : 2)">{{ busy() ? 'Abriendo checkout...' : paymentMethod === 'card' ? 'Pagar con tarjeta' : 'Generar pago OXXO' }} →</button>
+        </div>
+      }
+      @if (paymentMethod === 'transfer') {
+        <div class="transfer-body">
+          <div class="section-heading transfer-heading">
+            <div><span class="eyebrow">TRANSFERENCIA BANCARIA</span><h2>Registrar referencia</h2></div>
+          </div>
+          @if (success()) {
+            <div class="success-box" role="status">{{ success() }} @if (receipt()?.extendedGraceEndsAtUtc) { <small>Tu periodo de revisión se extiende hasta {{ receipt()?.extendedGraceEndsAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}.</small> }</div>
+          }
+          <form class="transfer-form" (ngSubmit)="submitTransfer()" #transferForm="ngForm">
+            <div class="transfer-fields-row">
+              <label class="transfer-field">
+                <span class="field-title">Referencia de transferencia</span>
+                <input name="reference" [(ngModel)]="reference" required maxlength="200" placeholder="Número de rastreo o referencia">
+                <small>No ingreses números de tarjeta ni contraseñas.</small>
+              </label>
+              <label class="transfer-field">
+                <span class="field-title">Fecha de transferencia <span class="optional-badge">Opcional</span></span>
+                <input name="transferDate" [(ngModel)]="transferDate" type="date">
+                <small class="field-hint-placeholder">&nbsp;</small>
+              </label>
+            </div>
+            <div class="review-note">
+              <span>i</span>
+              <p>La referencia no activa el plan. Administración debe validar el pago. El monto queda registrado en pesos con la tasa mostrada.</p>
+            </div>
+            <button class="button full" [disabled]="transferForm.invalid || busy() || !exchangeRate() || !amountMxn()">{{ busy() ? 'Registrando…' : 'Enviar referencia' }} →</button>
+          </form>
+        </div>
+      }
+    }
   </section> }
-  <section class="history-section"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTOS</span><h2>Historial de suscripciÃ³n</h2></div></div><div class="history-list">@for (item of history(); track item.id) { <article class="history-row"><span class="history-dot"></span><div><strong>{{ statusLabel(item.toStatus) }}</strong><p>{{ item.reason || 'ActualizaciÃ³n de suscripciÃ³n' }}</p><small>{{ item.effectiveAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</small></div></article> } @empty { <div class="empty">TodavÃ­a no hay movimientos en esta suscripciÃ³n.</div> }</div></section>
+  <section class="history-section"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTOS</span><h2>Historial de suscripción</h2></div></div><div class="history-list">@for (item of history(); track item.id) { <article class="history-row"><span class="history-dot"></span><div><strong>{{ statusLabel(item.toStatus) }}</strong><p>{{ item.reason || 'Actualización de suscripción' }}</p><small>{{ item.effectiveAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</small></div></article> } @empty { <div class="empty">Todavía no hay movimientos en esta suscripción.</div> }</div></section>
 }
 
-
-
-
-
-
-
-
+@if (alertModal(); as modal) {
+  <div class="alert-modal-backdrop" (click)="closeAlertModal()">
+    <div class="alert-modal-card" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="alert-modal-icon" aria-hidden="true">⚠️</div>
+      <div class="alert-modal-content">
+        <h3>{{ modal.title }}</h3>
+        <p>{{ modal.message }}</p>
+      </div>
+      <div class="alert-modal-actions">
+        <button type="button" class="button alert-modal-btn" (click)="closeAlertModal()">Entendido</button>
+      </div>
+    </div>
+  </div>
+}

@@ -16,6 +16,8 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
     {
         RequireTenant();
         var item = await db.Subscriptions.AsNoTracking().OrderByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
+        if (await entitlements.IsPlatformAdminTenantAsync(tenantContext.TenantId!.Value, ct))
+            return await BuildIndefinitePremiumSummaryAsync(item, ct);
         return item is null ? null : await ToSummaryAsync(item, ct);
     }
 
@@ -64,8 +66,45 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
         if (!tenantContext.IsPlatformAdmin) throw new UnauthorizedAccessException();
     }
 
+    private async Task<SubscriptionSummary> BuildIndefinitePremiumSummaryAsync(Subscription? existing, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var premiumPlan = await db.SubscriptionPlans.AsNoTracking()
+            .Where(p => p.Code == "PREMIUM" && p.IsPublished && p.EffectiveFromUtc <= now &&
+                        (!p.EffectiveToUtc.HasValue || p.EffectiveToUtc > now))
+            .OrderByDescending(p => p.Version)
+            .FirstOrDefaultAsync(ct)
+            ?? await db.SubscriptionPlans.AsNoTracking()
+                .Where(p => p.Code == "PREMIUM")
+                .OrderByDescending(p => p.Version)
+                .FirstAsync(ct);
+
+        return new SubscriptionSummary(
+            existing?.Id ?? Guid.Empty,
+            premiumPlan.Code,
+            premiumPlan.Version,
+            SubscriptionStatus.Active.ToString(),
+            existing?.StartedAtUtc ?? now,
+            existing?.CurrentPeriodStartUtc ?? now,
+            null,
+            premiumPlan.CatalogLimit,
+            premiumPlan.CategoryLimit,
+            premiumPlan.ProductLimit,
+            premiumPlan.Code,
+            true,
+            false,
+            null,
+            premiumPlan.Price,
+            premiumPlan.Currency,
+            premiumPlan.UserLimit,
+            0);
+    }
+
     private async Task<SubscriptionSummary> ToSummaryAsync(Subscription x, CancellationToken ct)
     {
+        if (await entitlements.IsPlatformAdminTenantAsync(x.TenantId, ct))
+            return await BuildIndefinitePremiumSummaryAsync(x, ct);
+
         var plan = await db.SubscriptionPlans.AsNoTracking().SingleAsync(p => p.Id == x.SubscriptionPlanId, ct);
         var access = await entitlements.GetPremiumAccessStateAsync(x.TenantId, ct);
         var isPremiumPlan = !plan.IsFree;

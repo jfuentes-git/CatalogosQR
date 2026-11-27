@@ -13,6 +13,12 @@ using CatalogosQR.Application.Inventory;
 using CatalogosQR.Infrastructure.Inventory;
 using CatalogosQR.Application.Orders;
 using CatalogosQR.Infrastructure.Orders;
+using CatalogosQR.Application.Cashier;
+using CatalogosQR.Infrastructure.Cashier;
+using CatalogosQR.Application.Dashboard;
+using CatalogosQR.Infrastructure.Dashboard;
+using CatalogosQR.Application.Support;
+using CatalogosQR.Infrastructure.Support;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -32,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
         services.AddScoped<IRegistrationService, RegistrationService>();
         services.AddScoped<ITenantInvitationService, TenantInvitationService>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddScoped<ITeamManagementService, TeamManagementService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<ICatalogMediaService, CatalogMediaService>();
         services.AddScoped<ICatalogDesignService, CatalogDesignService>();
@@ -47,6 +55,11 @@ public static class DependencyInjection
         services.AddHttpClient<IExchangeRateService, ExchangeRateService>(client => client.BaseAddress = new Uri("https://api.frankfurter.dev"));
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<ICashierService, CashierService>();
+        services.AddScoped<IDashboardAnalyticsService, DashboardAnalyticsService>();
+        services.Configure<SupportAiOptions>(configuration.GetSection(SupportAiOptions.SectionName));
+        services.AddHttpClient<IChatClient, ResilientSupportChatClient>();
+        services.AddScoped<ISupportAssistantService, RagSupportAssistantService>();
         services.AddScoped<IPlatformModuleService, PlatformModuleService>();
         services.AddHostedService<SubscriptionExpiryHostedService>();
 

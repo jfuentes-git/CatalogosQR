@@ -1,0 +1,3 @@
+{
+  "typescript.tsdk": "src/CatalogosQR.Web/node_modules/typescript/lib"
+}

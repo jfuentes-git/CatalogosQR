@@ -5,6 +5,7 @@ namespace CatalogosQR.Application.Identity;
 public sealed class CreateTenantInvitationRequest
 {
     [Required, EmailAddress, MaxLength(254)] public string Email { get; init; } = string.Empty;
+    public Guid? RoleId { get; init; }
 }
 
 public sealed class AcceptTenantInvitationRequest

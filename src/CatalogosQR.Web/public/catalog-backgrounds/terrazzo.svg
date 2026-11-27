@@ -1,1 +1,31 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f3eee5'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><path d='M22 24l10-6 8 10-11 7z M95 68l6-10 12 5-4 11z M175 29l10-7 5 12-10 5z M256 82l11-8 6 12-12 5z' fill='#9ba99a' fill-opacity='.22'/><circle cx='143' cy='84' r='4' fill='#9ba99a' fill-opacity='.15'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fff1f2'/>
+      <stop offset='50%' stop-color='#fdf2f8'/>
+      <stop offset='100%' stop-color='#fae8ff'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Pop multicolor terrazzo chips -->
+      <polygon points='30,25 45,18 42,38 25,40' fill='#06b6d4' fill-opacity='.55'/>
+      <polygon points='120,30 145,20 150,45 130,50' fill='#ec4899' fill-opacity='.55'/>
+      <polygon points='75,80 95,70 100,95 80,105' fill='#eab308' fill-opacity='.58'/>
+      <polygon points='165,90 180,80 185,110 160,115' fill='#8b5cf6' fill-opacity='.5'/>
+      <polygon points='20,130 48,120 40,150 15,145' fill='#10b981' fill-opacity='.55'/>
+      <polygon points='110,140 135,130 140,160 115,168' fill='#f97316' fill-opacity='.55'/>
+      <polygon points='65,190 90,175 95,205 70,215' fill='#ec4899' fill-opacity='.52'/>
+      <polygon points='150,195 180,185 185,215 155,225' fill='#06b6d4' fill-opacity='.55'/>
+      <!-- Small specks -->
+      <circle cx='80' cy='35' r='3.5' fill='#8b5cf6' fill-opacity='.5'/>
+      <circle cx='170' cy='50' r='3' fill='#10b981' fill-opacity='.5'/>
+      <circle cx='35' cy='85' r='4' fill='#f97316' fill-opacity='.5'/>
+      <circle cx='130' cy='95' r='3.5' fill='#06b6d4' fill-opacity='.5'/>
+      <circle cx='85' cy='145' r='4' fill='#ec4899' fill-opacity='.5'/>
+      <circle cx='175' cy='155' r='3' fill='#eab308' fill-opacity='.5'/>
+      <circle cx='30' cy='185' r='3.5' fill='#8b5cf6' fill-opacity='.5'/>
+      <circle cx='120' cy='210' r='4' fill='#10b981' fill-opacity='.5'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

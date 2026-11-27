@@ -1,0 +1,45 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <linearGradient id='woodBorder' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#5c3d24'/>
+      <stop offset='30%' stop-color='#78502f'/>
+      <stop offset='70%' stop-color='#4a301a'/>
+      <stop offset='100%' stop-color='#694427'/>
+    </linearGradient>
+    <radialGradient id='chalkBg' cx='50%' cy='50%' r='70%'>
+      <stop offset='0%' stop-color='#263232'/>
+      <stop offset='50%' stop-color='#1c2626'/>
+      <stop offset='100%' stop-color='#131c1c'/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer frame -->
+  <rect width='800' height='1000' fill='url(#woodBorder)'/>
+  
+  <!-- Outer frame bevel lines -->
+  <rect x='10' y='10' width='780' height='980' fill='none' stroke='#8c5e37' stroke-width='3' opacity='0.7'/>
+  <rect x='50' y='50' width='700' height='900' fill='none' stroke='#26150a' stroke-width='5'/>
+
+  <!-- Chalkboard slate interior -->
+  <rect x='55' y='55' width='690' height='890' fill='url(#chalkBg)' rx='3'/>
+
+  <!-- Chalk dust border accent -->
+  <rect x='70' y='70' width='660' height='860' fill='none' stroke='#ffffff' stroke-width='1.5' stroke-dasharray='12,6' opacity='0.4'/>
+  <rect x='75' y='75' width='650' height='850' fill='none' stroke='#f59e0b' stroke-width='1' opacity='0.35'/>
+
+  <!-- Chalk decorative corners -->
+  <g stroke='#ffffff' stroke-width='1.5' fill='none' opacity='0.5'>
+    <!-- TL -->
+    <path d='M70 95 C 70 80, 80 70, 95 70'/>
+    <circle cx='95' cy='95' r='3' fill='#ffffff'/>
+    <!-- TR -->
+    <path d='M730 95 C 730 80, 720 70, 705 70'/>
+    <circle cx='705' cy='95' r='3' fill='#ffffff'/>
+    <!-- BL -->
+    <path d='M70 905 C 70 920, 80 930, 95 930'/>
+    <circle cx='95' cy='905' r='3' fill='#ffffff'/>
+    <!-- BR -->
+    <path d='M730 905 C 730 920, 720 930, 705 930'/>
+    <circle cx='705' cy='905' r='3' fill='#ffffff'/>
+  </g>
+</svg>

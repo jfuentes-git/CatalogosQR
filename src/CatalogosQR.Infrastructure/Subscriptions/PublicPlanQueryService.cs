@@ -17,7 +17,7 @@ public sealed class PublicPlanQueryService(CatalogosQrDbContext db) : IPublicPla
                 .Select(x => x.PlatformModuleId).ToListAsync(ct);
             var modules = await db.PlatformModules.AsNoTracking().Where(x => moduleIds.Contains(x.Id)).Select(x => x.Code).ToListAsync(ct);
             result.Add(new PublicPlanSummary(plan.Code, plan.Name, plan.Price, plan.Currency, plan.CatalogLimit,
-                plan.CategoryLimit, plan.ProductLimit, plan.UserLimit, modules));
+                plan.CategoryLimit, plan.ProductLimit, plan.UserLimit, modules, plan.CashRegisterLimit));
         }
         return result;
     }

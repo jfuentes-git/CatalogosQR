@@ -14,16 +14,94 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
     public async Task<IReadOnlyList<TenantModuleSummary>> GetCurrentTenantSubscriptionsAsync(CancellationToken ct)
     {
         if (!tenant.TenantId.HasValue) throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
+        var tenantId = tenant.TenantId.Value;
+        var isPlatformAdminTenant = await entitlements.IsPlatformAdminTenantAsync(tenantId, ct);
+        var activePlanId = await GetActivePaidPlanIdAsync(tenantId, ct);
+        var allowedModuleIds = activePlanId.HasValue
+            ? await db.PlanModules.AsNoTracking()
+                .Where(x => x.SubscriptionPlanId == activePlanId.Value && x.IsAvailable)
+                .Select(x => x.PlatformModuleId)
+                .ToHashSetAsync(ct)
+            : new HashSet<Guid>();
+
         var modules = await db.PlatformModules.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code).ToListAsync(ct);
         var output = new List<TenantModuleSummary>(modules.Count);
         foreach (var module in modules)
         {
+            if (isPlatformAdminTenant)
+            {
+                output.Add(new TenantModuleSummary(module.Code, module.Name, PlatformModuleStatus.Active.ToString(), true, null, true));
+                continue;
+            }
+
             var subscription = await db.TenantModuleSubscriptions.AsNoTracking().Where(x => x.PlatformModuleId == module.Id)
                 .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
-            var available = await entitlements.HasActiveModuleAsync(tenant.TenantId.Value, module.Code, ct);
-            output.Add(new TenantModuleSummary(module.Code, module.Name, subscription?.Status.ToString() ?? "NotSubscribed", available, subscription?.EndsAtUtc));
+            var available = await entitlements.HasActiveModuleAsync(tenantId, module.Code, ct);
+            var included = allowedModuleIds.Contains(module.Id);
+            output.Add(new TenantModuleSummary(module.Code, module.Name, subscription?.Status.ToString() ?? "NotSubscribed", available, subscription?.EndsAtUtc, included));
         }
         return output;
+    }
+
+    public async Task<IReadOnlyList<TenantModuleSummary>> SaveCurrentTenantModulesAsync(SaveTenantModulesRequest request, Guid actorUserId, CancellationToken ct)
+    {
+        if (!tenant.TenantId.HasValue) throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
+        var tenantId = tenant.TenantId.Value;
+
+        var isOwnerOrAdmin = tenant.IsPlatformAdmin || await (from membership in db.TenantUsers.AsNoTracking()
+                                    join role in db.DomainRoles.AsNoTracking() on membership.RoleId equals role.Id
+                                    where membership.TenantId == tenantId && membership.UserId == actorUserId && membership.Status == 1 && (role.Code == "OWNER" || role.Code == "ADMIN")
+                                    select membership.UserId).AnyAsync(ct);
+        if (!isOwnerOrAdmin)
+            throw new UnauthorizedAccessException("Solo el propietario o administrador puede configurar los módulos.");
+
+        var activePlanId = await GetActivePaidPlanIdAsync(tenantId, ct);
+        var allowedModuleIds = activePlanId.HasValue
+            ? await db.PlanModules.AsNoTracking()
+                .Where(x => x.SubscriptionPlanId == activePlanId.Value && x.IsAvailable)
+                .Select(x => x.PlatformModuleId)
+                .ToHashSetAsync(ct)
+            : new HashSet<Guid>();
+
+        var requestedCodes = (request.EnabledModuleCodes ?? [])
+            .Select(x => x.Trim().ToUpperInvariant())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var modules = await db.PlatformModules.Where(x => x.IsActive).ToListAsync(ct);
+        foreach (var code in requestedCodes)
+        {
+            var match = modules.FirstOrDefault(m => m.Code == code)
+                ?? throw new BusinessRuleException($"El módulo '{code}' no existe.");
+            if (!allowedModuleIds.Contains(match.Id))
+                throw new BusinessRuleException($"Tu plan actual no incluye el módulo {match.Name}.");
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var module in modules)
+        {
+            if (!allowedModuleIds.Contains(module.Id)) continue;
+
+            var row = await db.TenantModuleSubscriptions
+                .Where(x => x.PlatformModuleId == module.Id)
+                .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.CreatedAtUtc)
+                .FirstOrDefaultAsync(ct);
+            if (row is null)
+            {
+                row = new TenantModuleSubscription { TenantId = tenantId, PlatformModuleId = module.Id };
+                db.TenantModuleSubscriptions.Add(row);
+            }
+
+            var enable = requestedCodes.Contains(module.Code);
+            row.Status = enable ? PlatformModuleStatus.Active : PlatformModuleStatus.Suspended;
+            if (enable && row.StartedAtUtc == default) row.StartedAtUtc = now;
+            row.GrantedByUserId = actorUserId;
+            row.Reason = enable ? "Habilitado por el propietario/administrador." : "Deshabilitado por el propietario/administrador.";
+            row.UpdatedAtUtc = now;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await GetCurrentTenantSubscriptionsAsync(ct);
     }
 
     public async Task<IReadOnlyList<AdminModuleSubscriptionSummary>> GetSubscriptionsAsync(Guid? tenantId, CancellationToken ct)
@@ -40,11 +118,23 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
                                subscription.CurrentPeriodEndUtc, subscription.GraceReviewExtendedUntilUtc, subscription.StartedAtUtc, subscription.CreatedAtUtc))
             .ToListAsync(ct);
         var plansByTenant = plans.GroupBy(x => x.TenantId).ToDictionary(x => x.Key, x => x.ToArray());
+        var platformAdminTenantIds = await (from membership in db.TenantUsers.IgnoreQueryFilters().AsNoTracking()
+                                            join user in db.Users.AsNoTracking() on membership.UserId equals user.Id
+                                            where tenantIds.Contains(membership.TenantId) && membership.Status == 1 && user.IsPlatformAdmin
+                                            select membership.TenantId).Distinct().ToHashSetAsync(ct);
         var now = DateTime.UtcNow;
         var rows = new List<AdminModuleSubscriptionSummary>();
         foreach (var business in businesses)
         foreach (var module in modules)
         {
+            if (platformAdminTenantIds.Contains(business.TenantId))
+            {
+                rows.Add(new AdminModuleSubscriptionSummary(business.TenantId, business.Name, module.Code, module.Name,
+                    PlatformModuleStatus.Active.ToString(), null, "Acceso indefinido de superadministrador.",
+                    true, "PREMIUM", SubscriptionStatus.Active.ToString(), null));
+                continue;
+            }
+
             var subscription = await db.TenantModuleSubscriptions.IgnoreQueryFilters().AsNoTracking()
                 .Where(x => x.TenantId == business.TenantId && x.PlatformModuleId == module.Id)
                 .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
@@ -98,12 +188,37 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
         return (await GetSubscriptionsAsync(tenantId, ct)).Single(x => x.ModuleCode == module.Code);
     }
 
+    private async Task<Guid?> GetActivePaidPlanIdAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (await entitlements.IsPlatformAdminTenantAsync(tenantId, ct))
+        {
+            var now = DateTime.UtcNow;
+            return await db.SubscriptionPlans.AsNoTracking()
+                .Where(p => p.Code == "PREMIUM" && p.IsPublished && p.EffectiveFromUtc <= now &&
+                            (!p.EffectiveToUtc.HasValue || p.EffectiveToUtc > now))
+                .OrderByDescending(p => p.Version)
+                .Select(p => (Guid?)p.Id)
+                .FirstOrDefaultAsync(ct)
+                ?? await db.SubscriptionPlans.AsNoTracking()
+                    .Where(p => p.Code == "PREMIUM")
+                    .OrderByDescending(p => p.Version)
+                    .Select(p => (Guid?)p.Id)
+                    .FirstOrDefaultAsync(ct);
+        }
+
+        var access = await entitlements.GetPremiumAccessStateAsync(tenantId, ct);
+        if (!access.HasAccess) return null;
+
+        return await (from s in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                      join p in db.SubscriptionPlans.AsNoTracking() on s.SubscriptionPlanId equals p.Id
+                      where s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && !p.IsFree
+                      orderby s.StartedAtUtc descending
+                      select (Guid?)p.Id).FirstOrDefaultAsync(ct);
+    }
+
     private async Task<bool> IsModuleAvailableForCurrentPlanAsync(Guid tenantId, Guid moduleId, CancellationToken ct)
     {
-        var planId = await (from s in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
-                            join p in db.SubscriptionPlans.AsNoTracking() on s.SubscriptionPlanId equals p.Id
-                            where s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && !p.IsFree
-                            orderby s.StartedAtUtc descending select (Guid?)p.Id).FirstOrDefaultAsync(ct);
+        var planId = await GetActivePaidPlanIdAsync(tenantId, ct);
         return planId.HasValue && await db.PlanModules.AsNoTracking().AnyAsync(x => x.SubscriptionPlanId == planId.Value && x.PlatformModuleId == moduleId && x.IsAvailable, ct);
     }
 

@@ -4,7 +4,7 @@ using CatalogosQR.Domain.Commerce;
 namespace CatalogosQR.Application.Inventory;
 
 public sealed record InventorySettingsSummary(bool ControlStockEnabled);
-public sealed record InventoryItemSummary(Guid Id, Guid ProductId, string ProductName, string? Sku, decimal QuantityOnHand, string UnitCode, decimal? ReorderLevel, bool IsLowStock);
+public sealed record InventoryItemSummary(Guid Id, Guid ProductId, string ProductName, string? Sku, decimal QuantityOnHand, string UnitCode, decimal? ReorderLevel, bool IsLowStock, Guid? CategoryId = null, string? CategoryName = null, string ProductStatus = "Active");
 public sealed record InventoryMovementSummary(Guid Id, Guid InventoryItemId, string MovementType, decimal QuantityChange, decimal BalanceAfter, DateTime OccurredAtUtc, Guid? ActorUserId, Guid? OrderId, string? Note);
 
 public sealed class UpdateStockControlRequest { public bool Enabled { get; init; } }

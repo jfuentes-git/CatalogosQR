@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CatalogosQR.Api.Security;
 using CatalogosQR.Application.Catalogs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CatalogosQR.Api.Controllers;
 
 [ApiController]
-// [Authorize(Policy = "TenantMember")]
+[Authorize(Policy = "TenantMember")]
+[RequireModuleAccess("CATALOGS")]
 [Route("api/catalogs/{catalogId:guid}/design")]
 public sealed class CatalogDesignsController(ICatalogDesignService designs) : ControllerBase
 {

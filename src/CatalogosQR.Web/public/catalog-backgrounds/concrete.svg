@@ -1,1 +1,23 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#deded9'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='17' cy='20' r='2' fill='#9c9d96' fill-opacity='.16'/><circle cx='78' cy='58' r='2' fill='#9c9d96' fill-opacity='.12'/><circle cx='133' cy='31' r='1' fill='#9c9d96' fill-opacity='.18'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#f8fafc'/>
+      <stop offset='50%' stop-color='#f1f5f9'/>
+      <stop offset='100%' stop-color='#e2e8f0'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Memphis & Terracotta geometric terrazzo shapes -->
+      <path d='M30 40 A25 25 0 0 1 80 40 Z' fill='#ea580c' fill-opacity='.38'/>
+      <circle cx='140' cy='50' r='18' fill='#0284c7' fill-opacity='.35'/>
+      <rect x='130' y='140' width='35' height='35' rx='8' transform='rotate(20 147 157)' fill='#ca8a04' fill-opacity='.38'/>
+      <path d='M30 150 Q55 120 75 160 T100 140' fill='none' stroke='#0d9488' stroke-width='4' stroke-linecap='round' stroke-opacity='.45'/>
+      <circle cx='50' cy='210' r='10' fill='#ea580c' fill-opacity='.4'/>
+      <circle cx='80' cy='225' r='6' fill='#0284c7' fill-opacity='.4'/>
+      <circle cx='165' cy='220' r='12' fill='#10b981' fill-opacity='.35'/>
+      <polygon points='50,90 62,95 56,108 44,103' fill='#e11d48' fill-opacity='.35'/>
+      <polygon points='160,95 174,102 168,114' fill='#7c3aed' fill-opacity='.35'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

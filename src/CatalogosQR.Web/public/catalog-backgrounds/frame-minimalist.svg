@@ -1,0 +1,20 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='cleanBg' cx='50%' cy='50%' r='70%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='100%' stop-color='#f8faf9'/>
+    </radialGradient>
+  </defs>
+
+  <rect width='800' height='1000' fill='url(#cleanBg)'/>
+
+  <!-- Minimalist outer border with cut corners -->
+  <path d='M70 30 L730 30 L770 70 L770 930 L730 970 L70 970 L30 930 L30 70 Z' fill='none' stroke='#164e43' stroke-width='2' opacity='0.85'/>
+  <path d='M80 44 L720 44 L756 80 L756 920 L720 956 L80 956 L44 920 L44 80 Z' fill='none' stroke='#0d9488' stroke-width='1' opacity='0.4'/>
+
+  <!-- Corner square dots -->
+  <rect x='67' y='27' width='6' height='6' fill='#0d9488'/>
+  <rect x='727' y='27' width='6' height='6' fill='#0d9488'/>
+  <rect x='67' y='967' width='6' height='6' fill='#0d9488'/>
+  <rect x='727' y='967' width='6' height='6' fill='#0d9488'/>
+</svg>

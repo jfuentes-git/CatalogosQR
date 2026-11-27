@@ -1,1 +1,21 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#4a3529'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><path d='M0 22 Q90 4 180 24 T360 22 M0 75 Q110 58 240 78 T480 74 M80 0 Q65 45 85 100 M310 0 Q294 44 314 100' fill='none' stroke='#d0a16b' stroke-opacity='.22' stroke-width='2'/><path d='M0 48 Q70 35 135 51' fill='none' stroke='#d0a16b' stroke-opacity='.12'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#2b1810'/>
+      <stop offset='50%' stop-color='#1e0f08'/>
+      <stop offset='100%' stop-color='#150904'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <line x1='100' y1='0' x2='100' y2='250' stroke='#ea580c' stroke-width='1.5' stroke-opacity='.35'/>
+      <path d='M25 0 Q70 60 30 130 T35 250' fill='none' stroke='#f59e0b' stroke-width='2' stroke-opacity='.4'/>
+      <path d='M55 0 Q15 80 50 160 T60 250' fill='none' stroke='#ea580c' stroke-width='1.5' stroke-opacity='.35'/>
+      <ellipse cx='140' cy='90' rx='18' ry='28' fill='#ea580c' fill-opacity='.18' stroke='#f59e0b' stroke-width='2' stroke-opacity='.45'/>
+      <ellipse cx='140' cy='90' rx='8' ry='14' fill='#d97706' fill-opacity='.35'/>
+      <path d='M120 0 Q95 80 120 150 T160 250' fill='none' stroke='#f59e0b' stroke-width='2' stroke-opacity='.35'/>
+      <path d='M165 0 Q185 70 160 140 T150 250' fill='none' stroke='#ea580c' stroke-width='1.5' stroke-opacity='.3'/>
+      <ellipse cx='60' cy='220' rx='12' ry='18' fill='#f59e0b' fill-opacity='.15' stroke='#ea580c' stroke-width='1.8' stroke-opacity='.4'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CatalogosQR.Application.Payments;
 using CatalogosQR.Api.Contracts;
+using CatalogosQR.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,6 +15,7 @@ namespace CatalogosQR.Api.Controllers;
 public sealed class PaymentsController(IManualPaymentService payments, IConfiguration configuration) : ControllerBase
 {
     [HttpPost("mercadopago/checkout")]
+    [RequireTenantOwner]
     public async Task<ActionResult<CheckoutPaymentResult>> CreateMercadoPago
     (
 
@@ -79,11 +81,18 @@ public sealed class PaymentsController(IManualPaymentService payments, IConfigur
         return Ok();
     }
     [HttpPost("bank-transfers")]
+    [RequireTenantOwner]
     public async Task<ActionResult<PaymentReceipt>> SubmitTransfer(SubmitTransferRequest request, CancellationToken ct)
     {
         var result = await payments.SubmitTransferAsync(request, ct);
         return Accepted(result);
     }
+
+    [HttpGet("history")]
+    [Authorize(Policy = "TenantMember")]
+    [RequireTenantOwner]
+    public async Task<ActionResult<IReadOnlyList<TenantPaymentItem>>> History(CancellationToken ct)
+        => Ok(await payments.GetTenantPaymentHistoryAsync(ct));
 
     [HttpGet("admin/pending")]
     [Authorize(Policy = "PlatformAdmin")]

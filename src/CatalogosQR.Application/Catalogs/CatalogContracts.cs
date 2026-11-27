@@ -35,25 +35,43 @@ public class CreateProductRequest
 
 public sealed class UpdateProductRequest : CreateProductRequest { }
 
+public sealed record NextSkuSummary(string Sku);
+public sealed record CatalogUsageSummary(
+    string PlanName,
+    int CatalogsUsed,
+    int CatalogLimit,
+    int? CatalogsRemaining,
+    int CategoriesUsed,
+    int CategoryLimit,
+    int? CategoriesRemaining,
+    int ProductsTotal,
+    int ProductsActive,
+    int ProductsArchived,
+    int ProductLimit,
+    int? ProductsRemaining);
 public sealed record CatalogSummary(Guid Id, string Name, string Slug, string? Description, string Status, DateTime? PublishedAtUtc);
 public sealed record CategorySummary(Guid Id, string Name, int SortOrder, bool IsActive);
 public sealed record ProductSummary(Guid Id, string Name, string? Description, string? Ingredients, string? Sku, decimal Price, string Currency, string Status, Guid? CategoryId, IReadOnlyList<Guid> ImageIds, bool IsReadOnly = false);
 public sealed record PublicProductSummary(Guid Id, string Name, string? Description, string? Ingredients, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
 public sealed record PublicCatalogDesign(string BrandName, string ThemeCode, string FontCode, string PrimaryColor, string AccentColor, Guid? LogoId, string BackgroundCode);
-public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null, bool CanPrintPdf = false);
+public sealed record PublicActiveCatalogLink(string Name, string Slug, string? Description);
+public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null, bool CanPrintPdf = false, string? BusinessDescription = null, string? FacebookUrl = null, string? InstagramUrl = null, string? TwitterUrl = null, bool IsActive = true, IReadOnlyList<PublicActiveCatalogLink>? AlternativeCatalogs = null);
 
 public interface ICatalogService
 {
     Task<IReadOnlyList<CatalogSummary>> GetCatalogsAsync(CancellationToken ct);
+    Task<CatalogUsageSummary> GetUsageSummaryAsync(CancellationToken ct);
     Task<CatalogSummary> CreateCatalogAsync(CreateCatalogRequest request, CancellationToken ct);
     Task<CatalogSummary> UpdateCatalogAsync(Guid id, UpdateCatalogRequest request, CancellationToken ct);
     Task<CatalogSummary> PublishCatalogAsync(Guid id, CancellationToken ct);
+    Task<CatalogSummary> UnpublishCatalogAsync(Guid id, CancellationToken ct);
     Task ArchiveCatalogAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<CategorySummary>> GetCategoriesAsync(Guid catalogId, CancellationToken ct);
     Task<CategorySummary> CreateCategoryAsync(Guid catalogId, CreateCategoryRequest request, CancellationToken ct);
     Task<CategorySummary> UpdateCategoryAsync(Guid catalogId, Guid categoryId, CreateCategoryRequest request, CancellationToken ct);
     Task DeactivateCategoryAsync(Guid catalogId, Guid categoryId, CancellationToken ct);
     Task<IReadOnlyList<ProductSummary>> GetProductsAsync(Guid catalogId, CancellationToken ct);
+    Task<NextSkuSummary> GetNextSkuAsync(CancellationToken ct);
     Task<ProductSummary> CreateProductAsync(Guid catalogId, CreateProductRequest request, CancellationToken ct);
     Task<ProductSummary> UpdateProductAsync(Guid catalogId, Guid productId, UpdateProductRequest request, CancellationToken ct);
     Task ArchiveProductAsync(Guid catalogId, Guid productId, CancellationToken ct);

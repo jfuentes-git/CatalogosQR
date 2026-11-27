@@ -1,1 +1,40 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f4eadc'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='40' cy='40' r='16' fill='#a6533e' fill-opacity='.12'/><path d='M40 24l-5-7 8 3 6-5-2 9' fill='none' stroke='#a6533e' stroke-opacity='.2' stroke-width='2'/><path d='M100 82q14-25 34-12-7 23-34 12z' fill='#688451' fill-opacity='.16'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fff1f2'/>
+      <stop offset='50%' stop-color='#ffe4e6'/>
+      <stop offset='100%' stop-color='#fecdd3'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Plump red tomatoes with green calyx and basil leaves -->
+      <g transform='translate(60 70)'>
+        <circle cx='0' cy='4' r='24' fill='#ef4444' stroke='#b91c1c' stroke-width='2.5'/>
+        <!-- Calyx star -->
+        <path d='M0 -18 L4 -26 L1 -18 L8 -22 L3 -16 L10 -16 L4 -14' stroke='#15803d' stroke-width='2.2' fill='#16a34a' stroke-linecap='round'/>
+        <!-- Highlight -->
+        <ellipse cx='-8' cy='-4' rx='6' ry='4' fill='#fca5a5' fill-opacity='.8' transform='rotate(-30 -8 -4)'/>
+      </g>
+      <!-- Basil leaf beside -->
+      <g transform='translate(140 60) rotate(35)'>
+        <path d='M0 -22 C18 -15 20 10 0 16 C-20 10 -18 -15 0 -22 Z' fill='#16a34a' fill-opacity='.7' stroke='#15803d' stroke-width='2'/>
+        <path d='M0 -18 V12' stroke='#86efac' stroke-width='1.5'/>
+      </g>
+      <!-- Tomato 2 -->
+      <g transform='translate(140 180)'>
+        <circle cx='0' cy='4' r='22' fill='#ef4444' stroke='#b91c1c' stroke-width='2.5'/>
+        <path d='M0 -16 L4 -24 L1 -16 L8 -20 L3 -14 L10 -14 L4 -12' stroke='#15803d' stroke-width='2.2' fill='#16a34a' stroke-linecap='round'/>
+        <ellipse cx='-7' cy='-3' rx='5' ry='3' fill='#fca5a5' fill-opacity='.8' transform='rotate(-30 -7 -3)'/>
+      </g>
+      <!-- Basil leaf 2 -->
+      <g transform='translate(50 180) rotate(-40)'>
+        <path d='M0 -20 C16 -14 18 8 0 14 C-18 8 -16 -14 0 -20 Z' fill='#16a34a' fill-opacity='.7' stroke='#15803d' stroke-width='2'/>
+        <path d='M0 -16 V10' stroke='#86efac' stroke-width='1.5'/>
+      </g>
+      <!-- Olive oil drops -->
+      <circle cx='95' cy='120' r='5' fill='#eab308' fill-opacity='.65'/>
+      <circle cx='105' cy='135' r='3.5' fill='#eab308' fill-opacity='.65'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

@@ -1,1 +1,33 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#e9dfd1'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><ellipse cx='32' cy='30' rx='10' ry='6' transform='rotate(25 32 30)' fill='#684630' fill-opacity='.19'/><path d='M25 25q9 5 14 10' stroke='#e9dfd1' stroke-opacity='.55'/><ellipse cx='106' cy='75' rx='11' ry='6' transform='rotate(-32 106 75)' fill='#684630' fill-opacity='.15'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#451a03'/>
+      <stop offset='50%' stop-color='#2e1002'/>
+      <stop offset='100%' stop-color='#1c0801'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Coffee beans with golden crema split and aroma swirls -->
+      <g transform='translate(50 50) rotate(30)'>
+        <ellipse cx='0' cy='0' rx='16' ry='24' fill='#78350f' stroke='#fbbf24' stroke-width='2' stroke-opacity='.6'/>
+        <path d='M0 -22 Q5 -8 0 0 T0 22' fill='none' stroke='#fbbf24' stroke-width='2.5' stroke-linecap='round' stroke-opacity='.75'/>
+      </g>
+      <g transform='translate(150 70) rotate(-40)'>
+        <ellipse cx='0' cy='0' rx='14' ry='21' fill='#92400e' stroke='#f59e0b' stroke-width='2' stroke-opacity='.65'/>
+        <path d='M0 -19 Q-4 -6 0 0 T0 19' fill='none' stroke='#fde68a' stroke-width='2.2' stroke-linecap='round' stroke-opacity='.8'/>
+      </g>
+      <g transform='translate(60 170) rotate(-20)'>
+        <ellipse cx='0' cy='0' rx='15' ry='23' fill='#78350f' stroke='#fbbf24' stroke-width='2' stroke-opacity='.6'/>
+        <path d='M0 -21 Q-5 -7 0 0 T0 21' fill='none' stroke='#fbbf24' stroke-width='2.2' stroke-linecap='round' stroke-opacity='.75'/>
+      </g>
+      <g transform='translate(140 185) rotate(45)'>
+        <ellipse cx='0' cy='0' rx='16' ry='24' fill='#92400e' stroke='#f59e0b' stroke-width='2' stroke-opacity='.65'/>
+        <path d='M0 -22 Q4 -8 0 0 T0 22' fill='none' stroke='#fde68a' stroke-width='2.5' stroke-linecap='round' stroke-opacity='.8'/>
+      </g>
+      <!-- Steam swirls -->
+      <path d='M100 80 Q110 50 100 30 T110 0' fill='none' stroke='#f59e0b' stroke-width='2' stroke-opacity='.45' stroke-linecap='round'/>
+      <path d='M90 200 Q105 170 95 140 T105 110' fill='none' stroke='#fbbf24' stroke-width='2' stroke-opacity='.45' stroke-linecap='round'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

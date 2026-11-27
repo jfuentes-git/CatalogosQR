@@ -1,0 +1,119 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">FINANZAS Y FACTURACIÓN</span>
+    <h1>Historial de pagos</h1>
+    <p>Consulta tus pagos reportados por transferencia y pasarela automatizada, folios y estado de acreditación.</p>
+  </div>
+  <div class="head-actions">
+    <a routerLink="/app/subscription" class="primary-btn">Gestionar suscripción →</a>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="error-box" role="alert">{{ error() }}</div>
+}
+
+@if (loading()) {
+  <div class="loading-state">Consultando movimientos de pago…</div>
+} @else if (items().length === 0) {
+  <section class="empty-card">
+    <span class="empty-icon">💳</span>
+    <h2>No tienes pagos registrados</h2>
+    <p>Cuando realices una transferencia o pago por Mercado Pago para activar o renovar tu plan, aparecerá aquí su seguimiento detallado.</p>
+    <a routerLink="/app/subscription" class="primary-btn">Ver planes disponibles →</a>
+  </section>
+} @else {
+  <section class="metrics-grid">
+    <article class="metric-card">
+      <span class="metric-label">TOTAL REGISTROS</span>
+      <strong class="metric-value">{{ items().length }}</strong>
+      <small>Movimientos registrados</small>
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">PAGOS APROBADOS</span>
+      <strong class="metric-value approved">{{ approvedCount() }}</strong>
+      <small>Aplicados a tu suscripción</small>
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">EN REVISIÓN / PENDIENTES</span>
+      <strong class="metric-value pending">{{ pendingCount() }}</strong>
+      <small>En proceso de confirmación</small>
+    </article>
+  </section>
+
+  <section class="payments-list">
+    @for (item of items(); track item.id) {
+      <article class="payment-card">
+        <div class="card-header">
+          <div class="method-info">
+            <span class="method-icon">{{ methodIcon(item) }}</span>
+            <div>
+              <h3>{{ methodLabel(item) }}</h3>
+              <span class="provider-tag">{{ item.provider }}</span>
+            </div>
+          </div>
+          <span class="status-pill" [class]="statusClass(item.status)">
+            {{ statusLabel(item.status) }}
+          </span>
+        </div>
+
+        <div class="card-body">
+          <div class="amount-block">
+            <span class="amount-main">
+              {{ item.amount | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}
+              <small>{{ item.currency }}</small>
+            </span>
+            @if (item.amountUsd) {
+              <span class="amount-sub">
+                ${{ item.amountUsd }} USD @if (item.exchangeRate) { · TC: ${{ item.exchangeRate | number:'1.2-4':'es-MX' }} MXN }
+              </span>
+            }
+          </div>
+
+          <div class="details-grid">
+            <div>
+              <span class="detail-label">PLAN SOLICITADO</span>
+              <strong class="detail-value">{{ item.targetPlanCode ?? 'No especificado' }}</strong>
+            </div>
+            <div>
+              <span class="detail-label">MÓDULOS INCLUIDOS</span>
+              <strong class="detail-value">{{ item.selectedModules || 'Ninguno' }}</strong>
+            </div>
+            <div>
+              <span class="detail-label">REFERENCIA / FOLIO</span>
+              <strong class="detail-value mono">{{ item.reference || item.externalPaymentId || 'Sin folio' }}</strong>
+            </div>
+            <div>
+              <span class="detail-label">FECHA DE REPORTE</span>
+              <strong class="detail-value">{{ item.submittedAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</strong>
+            </div>
+            @if (item.paidAtUtc) {
+              <div>
+                <span class="detail-label">FECHA DE ACREDITACIÓN</span>
+                <strong class="detail-value">{{ item.paidAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</strong>
+              </div>
+            }
+          </div>
+
+          @if (item.validationNote) {
+            <div class="note-box">
+              <span class="note-label">Nota de revisión:</span>
+              <p>{{ item.validationNote }}</p>
+            </div>
+          }
+
+          @if (item.failureReason) {
+            <div class="error-notice">
+              <span class="note-label">Motivo de rechazo:</span>
+              <p>{{ item.failureReason }}</p>
+            </div>
+          }
+        </div>
+      </article>
+    }
+  </section>
+}
+
+<div class="footer-note">
+  <p>Todos los precios se cotizan en USD con IVA incluido y se cobran en MXN con la tasa de referencia registrada en el momento del pago. Las transferencias son validadas por el equipo de administración.</p>
+</div>

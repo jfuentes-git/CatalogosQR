@@ -39,6 +39,8 @@ public sealed class ManualPaymentService(CatalogosQrDbContext db, ITenantContext
             .OrderByDescending(x => x.CurrentPeriodEndUtc).FirstOrDefaultAsync(ct);
         if (subscription?.PendingPlanId is not null)
             throw new BusinessRuleException("Ya existe un cambio/renovación de plan aprobado para el siguiente periodo.");
+        if (subscription is not null && subscription.PlanCode == plan.Code && subscription.CurrentPeriodEndUtc is { } activeEnd && activeEnd > now)
+            throw new BusinessRuleException("Tu negocio ya tiene este plan activo y habilitado. Elige un plan diferente para solicitar un cambio.");
         var createdPending = subscription is null;
         if (subscription is null)
         {
@@ -81,6 +83,36 @@ public sealed class ManualPaymentService(CatalogosQrDbContext db, ITenantContext
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new PaymentReceipt(payment.Id, payment.Status.ToString(), subscription.Id, now, plan.Price, amountMxn, rate.Rate, extensionEnd);
+    }
+
+    public async Task<IReadOnlyList<TenantPaymentItem>> GetTenantPaymentHistoryAsync(CancellationToken ct)
+    {
+        var tenantId = tenantContext.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
+
+        return await (from p in db.Payments.AsNoTracking()
+                      where p.TenantId == tenantId
+                      join r in db.PaymentReferences.AsNoTracking() on new { p.TenantId, PaymentId = p.Id } equals new { r.TenantId, r.PaymentId } into refs
+                      from r in refs.DefaultIfEmpty()
+                      orderby p.SubmittedAtUtc descending
+                      select new TenantPaymentItem(
+                          p.Id,
+                          p.Amount,
+                          p.Currency,
+                          p.AmountUsdSnapshot,
+                          p.ExchangeRateSnapshot,
+                          p.ExchangeRateDateSnapshot,
+                          p.TargetPlanCode,
+                          p.SelectedModules,
+                          p.Method.ToString(),
+                          p.Provider,
+                          p.Status.ToString(),
+                          p.SubmittedAtUtc,
+                          p.PaidAtUtc,
+                          r != null ? r.ReferenceValue : p.ExternalReference,
+                          p.ExternalPaymentId,
+                          p.FailureReason,
+                          p.ValidationNote
+                      )).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<PaymentReviewItem>> GetPendingPaymentsAsync(CancellationToken ct)
@@ -132,12 +164,67 @@ public sealed class ManualPaymentService(CatalogosQrDbContext db, ITenantContext
             }
             else if (subscription.Status == SubscriptionStatus.Active && subscription.PlanCode != "FREE" && subscription.CurrentPeriodEndUtc is { } currentEnd && currentEnd > now)
             {
-                subscription.PendingPlanId = targetPlan.Id; subscription.PendingPlanCode = targetPlan.Code;
-                subscription.PendingPlanVersion = targetPlan.Version; subscription.PendingPriceSnapshot = targetPlan.Price;
-                subscription.PendingCurrency = targetPlan.Currency; subscription.PendingBillingPeriod = targetPlan.BillingPeriod;
-                subscription.PendingModules = payment.SelectedModules; subscription.PendingStartsAtUtc = currentEnd;
-                subscription.PendingEndsAtUtc = BillingPeriodCalculator.GetEnd(currentEnd, targetPlan.BillingPeriod);
-                db.SubscriptionHistory.Add(new SubscriptionHistory { TenantId = subscription.TenantId, SubscriptionId = subscription.Id, EventType = 6, FromStatus = SubscriptionStatus.Active, ToStatus = SubscriptionStatus.Active, EffectiveAtUtc = now, ActorUserId = actorUserId, Reason = $"Pago aprobado; el plan {targetPlan.Name} y sus módulos se aplicarán al vencer el periodo vigente el {currentEnd:O}." });
+                var currentPrice = subscription.PriceSnapshot > 0 ? subscription.PriceSnapshot : ((await db.SubscriptionPlans.IgnoreQueryFilters().Where(p => p.Id == subscription.SubscriptionPlanId).Select(p => (decimal?)p.Price).FirstOrDefaultAsync(ct)) ?? 0m);
+                var isUpgrade = targetPlan.Price > currentPrice;
+
+                if (isUpgrade)
+                {
+                    var previousPlanCode = subscription.PlanCode;
+                    subscription.SubscriptionPlanId = targetPlan.Id;
+                    subscription.PlanCode = targetPlan.Code;
+                    subscription.PlanVersion = targetPlan.Version;
+                    subscription.PriceSnapshot = targetPlan.Price;
+                    subscription.Currency = targetPlan.Currency;
+                    subscription.BillingPeriod = targetPlan.BillingPeriod;
+                    subscription.CurrentPeriodStartUtc = now;
+                    subscription.CurrentPeriodEndUtc = BillingPeriodCalculator.GetEnd(now, targetPlan.BillingPeriod);
+                    subscription.PendingPlanId = null;
+                    subscription.PendingPlanCode = null;
+                    subscription.PendingPlanVersion = null;
+                    subscription.PendingPriceSnapshot = null;
+                    subscription.PendingCurrency = null;
+                    subscription.PendingBillingPeriod = null;
+                    subscription.PendingModules = null;
+                    subscription.PendingStartsAtUtc = null;
+                    subscription.PendingEndsAtUtc = null;
+                    subscription.GraceReviewExtendedUntilUtc = null;
+                    subscription.GraceExtensionUsed = false;
+                    applyModulesImmediately = true;
+                    db.SubscriptionHistory.Add(new SubscriptionHistory
+                    {
+                        TenantId = subscription.TenantId,
+                        SubscriptionId = subscription.Id,
+                        EventType = 4,
+                        FromStatus = SubscriptionStatus.Active,
+                        ToStatus = SubscriptionStatus.Active,
+                        EffectiveAtUtc = now,
+                        ActorUserId = actorUserId,
+                        Reason = $"Upgrade inmediato del plan {previousPlanCode} al plan {targetPlan.Name}. Nuevo periodo de facturación hasta {subscription.CurrentPeriodEndUtc:O}."
+                    });
+                }
+                else
+                {
+                    subscription.PendingPlanId = targetPlan.Id;
+                    subscription.PendingPlanCode = targetPlan.Code;
+                    subscription.PendingPlanVersion = targetPlan.Version;
+                    subscription.PendingPriceSnapshot = targetPlan.Price;
+                    subscription.PendingCurrency = targetPlan.Currency;
+                    subscription.PendingBillingPeriod = targetPlan.BillingPeriod;
+                    subscription.PendingModules = payment.SelectedModules;
+                    subscription.PendingStartsAtUtc = currentEnd;
+                    subscription.PendingEndsAtUtc = BillingPeriodCalculator.GetEnd(currentEnd, targetPlan.BillingPeriod);
+                    db.SubscriptionHistory.Add(new SubscriptionHistory
+                    {
+                        TenantId = subscription.TenantId,
+                        SubscriptionId = subscription.Id,
+                        EventType = 6,
+                        FromStatus = SubscriptionStatus.Active,
+                        ToStatus = SubscriptionStatus.Active,
+                        EffectiveAtUtc = now,
+                        ActorUserId = actorUserId,
+                        Reason = $"Pago aprobado por cambio a plan menor ({targetPlan.Name}); se aplicará al vencer el periodo vigente el {currentEnd:O}."
+                    });
+                }
             }
             else if (subscription.Status == SubscriptionStatus.Active && subscription.PlanCode != "FREE")
             {
@@ -179,7 +266,7 @@ public sealed class ManualPaymentService(CatalogosQrDbContext db, ITenantContext
             var row = await db.TenantModuleSubscriptions.IgnoreQueryFilters().Where(x => x.TenantId == tenantId && x.PlatformModuleId == module.Id)
                 .OrderByDescending(x => x.UpdatedAtUtc).ThenByDescending(x => x.CreatedAtUtc).FirstOrDefaultAsync(ct);
             if (row is null) { row = new TenantModuleSubscription { TenantId = tenantId, PlatformModuleId = module.Id }; db.TenantModuleSubscriptions.Add(row); }
-            var active = selected.Contains(module.Code);
+            var active = string.IsNullOrWhiteSpace(selection) || selected.Contains(module.Code);
             row.Status = active ? PlatformModuleStatus.Active : PlatformModuleStatus.Suspended;
             row.StartedAtUtc = active ? now : row.StartedAtUtc; row.GrantedByUserId = actorId;
             row.Reason = "Selección de módulos del plan pagado."; row.UpdatedAtUtc = now;

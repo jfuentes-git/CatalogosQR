@@ -1,1 +1,40 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f5eedc'/><defs><pattern id='p' width='180' height='150' patternUnits='userSpaceOnUse'><g transform='translate(20 5)' fill='#aa8b4d' fill-opacity='.11' stroke='#aa8b4d' stroke-opacity='.22' stroke-linecap='round' stroke-linejoin='round'><path d='M47 57h46l-7 44H54zM52 55l-4-24m15 24V27m13 28 5-25m10 25 10-21' stroke-width='4'/><path d='M42 58h56' stroke-width='5'/><path d='M101 65h11v29h-11zM104 59h5v6h-5zM101 83h11' stroke-width='3'/></g></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fef2f2'/>
+      <stop offset='50%' stop-color='#fee2e2'/>
+      <stop offset='100%' stop-color='#fecaca'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Retro red fry box with golden french fries -->
+      <g transform='translate(65 70)'>
+        <!-- Fries sticking out -->
+        <rect x='-14' y='-28' width='6' height='26' rx='2' fill='#facc15' stroke='#ca8a04' stroke-width='1.5'/>
+        <rect x='-6' y='-34' width='6' height='32' rx='2' fill='#facc15' stroke='#ca8a04' stroke-width='1.5'/>
+        <rect x='2' y='-30' width='6' height='28' rx='2' fill='#facc15' stroke='#ca8a04' stroke-width='1.5'/>
+        <rect x='10' y='-24' width='6' height='22' rx='2' fill='#facc15' stroke='#ca8a04' stroke-width='1.5'/>
+        <!-- Red fry cup -->
+        <polygon points='-18,-4 18,-4 14,24 -14,24' fill='#ef4444' stroke='#b91c1c' stroke-width='2.2'/>
+        <path d='M-18 -4 Q0 6 18 -4' fill='#ef4444' stroke='#b91c1c' stroke-width='2'/>
+        <!-- Yellow logo arc -->
+        <circle cx='0' cy='10' r='6' fill='#facc15'/>
+      </g>
+      <!-- Soda cup with straw -->
+      <g transform='translate(145 160)'>
+        <!-- Straw -->
+        <line x1='0' y1='-14' x2='8' y2='-32' stroke='#ef4444' stroke-width='3.5' stroke-linecap='round'/>
+        <!-- Cup -->
+        <polygon points='-16,-14 16,-14 12,24 -12,24' fill='#0284c7' stroke='#0369a1' stroke-width='2.2'/>
+        <!-- Lid -->
+        <rect x='-18' y='-18' width='36' height='5' rx='2' fill='#fff' stroke='#0369a1' stroke-width='1.5'/>
+        <!-- White stripe -->
+        <polygon points='-15,0 15,0 13,10 -13,10' fill='#fff'/>
+      </g>
+      <!-- Retro diner stars -->
+      <polygon points='150,60 153,67 160,68 155,73 157,80 150,76 143,80 145,73 140,68 147,67' fill='#facc15'/>
+      <circle cx='50' cy='180' r='5' fill='#ef4444'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

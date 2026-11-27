@@ -1,1 +1,41 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#edf0e4'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><path d='M18 85Q30 30 83 14 77 61 18 85z M110 93Q120 42 171 22 166 69 110 93z' fill='#718b5b' fill-opacity='.13'/><path d='M18 85L75 23 M110 93l54-65' stroke='#718b5b' stroke-opacity='.2'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#f0fdf4'/>
+      <stop offset='50%' stop-color='#dcfce7'/>
+      <stop offset='100%' stop-color='#bbf7d0'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Fresh rosemary, basil and thyme in vibrant emerald and mint -->
+      <!-- Basil sprig -->
+      <g transform='translate(60 70)'>
+        <path d='M0 -25 C20 -20 22 5 0 10 C-22 5 -20 -20 0 -25 Z' fill='#16a34a' fill-opacity='.65' stroke='#15803d' stroke-width='2'/>
+        <path d='M0 -20 V8' stroke='#86efac' stroke-width='1.8'/>
+        <path d='M-18 -8 C-35 5 -15 25 -5 12 Z' fill='#22c55e' fill-opacity='.6' stroke='#15803d' stroke-width='1.5'/>
+        <path d='M18 -8 C35 5 15 25 5 12 Z' fill='#22c55e' fill-opacity='.6' stroke='#15803d' stroke-width='1.5'/>
+      </g>
+      <!-- Rosemary stem -->
+      <g transform='translate(150 80) rotate(25)'>
+        <path d='M0 45 V-35' stroke='#15803d' stroke-width='2.5' stroke-linecap='round'/>
+        <line x1='0' y1='-25' x2='-16' y2='-35' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='-25' x2='16' y2='-35' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='-10' x2='-18' y2='-20' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='-10' x2='18' y2='-20' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='5' x2='-18' y2='-5' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='5' x2='18' y2='-5' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='20' x2='-18' y2='10' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+        <line x1='0' y1='20' x2='18' y2='10' stroke='#16a34a' stroke-width='2' stroke-linecap='round'/>
+      </g>
+      <!-- Mint branch bottom left -->
+      <g transform='translate(60 190) rotate(-20)'>
+        <path d='M0 35 V-25' stroke='#15803d' stroke-width='2'/>
+        <ellipse cx='-14' cy='-12' rx='10' ry='6' transform='rotate(-30 -14 -12)' fill='#22c55e' fill-opacity='.6' stroke='#15803d' stroke-width='1.5'/>
+        <ellipse cx='14' cy='-12' rx='10' ry='6' transform='rotate(30 14 -12)' fill='#22c55e' fill-opacity='.6' stroke='#15803d' stroke-width='1.5'/>
+        <ellipse cx='-14' cy='12' rx='10' ry='6' transform='rotate(-30 -14 12)' fill='#16a34a' fill-opacity='.6' stroke='#15803d' stroke-width='1.5'/>
+        <ellipse cx='14' cy='12' rx='10' ry='6' transform='rotate(30 14 12)' fill='#16a34a' fill-opacity='.6' stroke='#15803d' stroke-width='1.5'/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

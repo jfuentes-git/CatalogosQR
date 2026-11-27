@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CatalogosQR.Api.Security;
 using CatalogosQR.Application.Catalogs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,11 +8,15 @@ namespace CatalogosQR.Api.Controllers;
 
 [ApiController]
 [Authorize(Policy = "TenantMember")]
+[RequireModuleAccess("CATALOGS")]
 [Route("api/catalogs")]
 public sealed class CatalogsController(ICatalogService catalogs, ICatalogMediaService media) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<CatalogSummary>>> Get(CancellationToken ct) => Ok(await catalogs.GetCatalogsAsync(ct));
+
+    [HttpGet("usage")]
+    public async Task<ActionResult<CatalogUsageSummary>> Usage(CancellationToken ct) => Ok(await catalogs.GetUsageSummaryAsync(ct));
 
     [HttpPost]
     public async Task<ActionResult<CatalogSummary>> Create(CreateCatalogRequest request, CancellationToken ct)
@@ -25,6 +30,9 @@ public sealed class CatalogsController(ICatalogService catalogs, ICatalogMediaSe
 
     [HttpPost("{catalogId:guid}/publish")]
     public async Task<ActionResult<CatalogSummary>> Publish(Guid catalogId, CancellationToken ct) => Ok(await catalogs.PublishCatalogAsync(catalogId, ct));
+
+    [HttpPost("{catalogId:guid}/unpublish")]
+    public async Task<ActionResult<CatalogSummary>> Unpublish(Guid catalogId, CancellationToken ct) => Ok(await catalogs.UnpublishCatalogAsync(catalogId, ct));
 
     [HttpDelete("{catalogId:guid}")]
     public async Task<IActionResult> ArchiveCatalog(Guid catalogId, CancellationToken ct) { await catalogs.ArchiveCatalogAsync(catalogId, ct); return NoContent(); }
@@ -44,6 +52,9 @@ public sealed class CatalogsController(ICatalogService catalogs, ICatalogMediaSe
 
     [HttpDelete("{catalogId:guid}/categories/{categoryId:guid}")]
     public async Task<IActionResult> DeactivateCategory(Guid catalogId, Guid categoryId, CancellationToken ct) { await catalogs.DeactivateCategoryAsync(catalogId, categoryId, ct); return NoContent(); }
+
+    [HttpGet("next-sku")]
+    public async Task<ActionResult<NextSkuSummary>> NextSku(CancellationToken ct) => Ok(await catalogs.GetNextSkuAsync(ct));
 
     [HttpGet("{catalogId:guid}/products")]
     public async Task<ActionResult<IReadOnlyList<ProductSummary>>> Products(Guid catalogId, CancellationToken ct) => Ok(await catalogs.GetProductsAsync(catalogId, ct));
@@ -75,6 +86,9 @@ public sealed class CatalogsController(ICatalogService catalogs, ICatalogMediaSe
 
     [HttpPut("products/{productId:guid}/images/{imageId:guid}/primary")]
     public async Task<IActionResult> SetPrimaryImage(Guid productId, Guid imageId, CancellationToken ct) { await media.SetPrimaryProductImageAsync(productId, imageId, ct); return NoContent(); }
+
+    [HttpDelete("products/{productId:guid}/images/{imageId:guid}")]
+    public async Task<IActionResult> DeleteImage(Guid productId, Guid imageId, CancellationToken ct) { await media.DeleteProductImageAsync(productId, imageId, ct); return NoContent(); }
 
     [AllowAnonymous]
     [HttpGet("images/{imageId:guid}")]

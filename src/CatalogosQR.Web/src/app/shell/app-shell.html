@@ -1,3 +1,172 @@
-<div class="shell"><aside class="sidebar"><a class="brand" routerLink="/"><span class="brand-mark">c.</span><span>catálogos<span class="brand-light">qr</span></span></a><div class="workspace-label">ESPACIO DE TRABAJO</div><nav aria-label="Navegación del negocio"><a routerLink="/app" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}"><span>⌂</span>Resumen</a><a routerLink="/app/catalogs" routerLinkActive="active"><span>▤</span>Catálogos</a><a routerLink="/app/orders" routerLinkActive="active"><span>✉</span>Pedidos</a><a routerLink="/app/inventory" routerLinkActive="active"><span>▦</span>Inventario</a><a routerLink="/app/subscription" routerLinkActive="active"><span>◉</span>Suscripción y pagos</a><a routerLink="/app/team" routerLinkActive="active"><span>♙</span>Equipo</a><a routerLink="/app/modules" routerLinkActive="active"><span>✣</span>Expansiones</a><a routerLink="/app/business" routerLinkActive="active"><span>⌂</span>Datos del negocio</a></nav>@if (auth.isPlatformAdmin()) {<div class="workspace-label">ADMINISTRACIÓN</div><nav aria-label="Herramientas administrativas"><a routerLink="/admin/payments" routerLinkActive="active">Transferencias</a><a routerLink="/admin/subscriptions" routerLinkActive="active">Suscripciones</a><a routerLink="/admin/modules" routerLinkActive="active">Expansiones premium</a></nav>}<div class="side-bottom"><a routerLink="/docs">Centro de ayuda</a><button class="logout" type="button" (click)="auth.logout()">Cerrar sesión <span>↪</span></button></div></aside><div class="main-column"><header class="topbar"><span>Tu espacio de trabajo</span><span class="avatar">N</span></header><main class="content">@if (pendingInvitations().length) {<section class="invitation-inbox" aria-labelledby="invitation-inbox-title"><div class="invitation-inbox-heading"><span class="invitation-badge">{{ pendingInvitations().length }}</span><div><h2 id="invitation-inbox-title">Invitaciones a negocios</h2><p>Tienes invitaciones pendientes. Solo puedes pertenecer a un negocio.</p></div></div>@for (invitation of pendingInvitations(); track invitation.invitationId) {<article class="pending-invitation"><div><strong>{{ invitation.businessName }}</strong><small>Vence {{ invitation.expiresAtUtc | date:"d MMM y, HH:mm":"":"es-MX" }}</small></div><div class="invitation-actions"><button class="invitation-reject" type="button" (click)="rejectInvitation(invitation.invitationId)" [disabled]="invitationActionId() !== null">Rechazar</button><button class="invitation-accept" type="button" (click)="acceptInvitation(invitation.invitationId)" [disabled]="invitationActionId() !== null">{{ invitationActionId() === invitation.invitationId ? 'Procesando…' : 'Aceptar invitación' }}</button></div></article>}</section>}
-@if (invitationError()) {<div class="tenant-plan-notice expired" role="alert">{{ invitationError() }}</div>}
-@if (invitationMessage()) {<div class="tenant-plan-notice" role="status">{{ invitationMessage() }}</div>}@if (subscription()?.isInGracePeriod) { <div class="tenant-plan-notice" role="status"><strong>Periodo de gracia: {{ subscription()?.graceDaysRemaining }} día(s) restante(s).</strong><span>Tu plan y módulos actuales continúan hasta {{ subscription()?.gracePeriodEndsAtUtc | date:"d MMM y, HH:mm":"":"es-MX" }}. La extensión de revisión aplica solo con referencia enviada en los días 4 o 5.</span><a routerLink="/app/subscription">Regularizar pago</a></div> } @else if (subscription()?.effectivePlanCode === "FREE" && subscription()?.planCode !== "FREE") { <div class="tenant-plan-notice expired" role="status"><strong>Tu cuenta volvió al plan Free.</strong><span>El acceso a la aplicación continúa; las funciones avanzadas están bloqueadas y tus datos se conservan.</span><a routerLink="/app/subscription">Ver planes</a></div> }<router-outlet /></main></div></div>
+<div class="shell">
+  @if (mobileMenuOpen()) {
+    <div class="drawer-backdrop" (click)="closeMobileMenu()" aria-hidden="true"></div>
+  }
+
+  <aside class="sidebar" [class.open]="mobileMenuOpen()" aria-label="Menú principal de navegación">
+    <div class="sidebar-header">
+      <a class="brand" routerLink="/" (click)="closeMobileMenu()">
+        <span class="brand-mark">c.</span>
+        <span>catálogos<span class="brand-light">qr</span></span>
+      </a>
+      <button type="button" class="sidebar-close" (click)="closeMobileMenu()" aria-label="Cerrar menú">✕</button>
+    </div>
+
+    <div class="sidebar-scrollable">
+      <div class="workspace-label">ESPACIO DE TRABAJO</div>
+      <nav aria-label="Navegación del negocio">
+        <a routerLink="/app" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="closeMobileMenu()">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span>Resumen
+        </a>
+        @if (api.hasModule('DASHBOARD')) {
+          <a routerLink="/app/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg></span>Dashboard BI
+          </a>
+        }
+        @if (api.hasRoleModule('CATALOGS')) {
+          <a routerLink="/app/catalogs" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/></svg></span>Catálogos
+          </a>
+        }
+        @if (api.hasModule('ORDERS')) {
+          <a routerLink="/app/orders" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>Pedidos
+          </a>
+        }
+        @if (api.hasModule('INVENTORY')) {
+          <a routerLink="/app/inventory" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>Inventario
+          </a>
+        }
+        @if (api.hasModule('CASHIER')) {
+          <a routerLink="/app/cashier" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg></span>Caja
+          </a>
+        }
+        @if (api.isTenantOwner()) {
+          <a routerLink="/app/subscription" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg></span>Suscripción y pagos
+          </a>
+          <a routerLink="/app/payments-history" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span>Historial de pagos
+          </a>
+          <a routerLink="/app/team" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Equipo y roles
+          </a>
+          <a routerLink="/app/modules" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span>Expansiones
+          </a>
+          <a routerLink="/app/business" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></svg></span>Datos del negocio
+          </a>
+        }
+        <a routerLink="/app/profile" routerLinkActive="active" (click)="closeMobileMenu()">
+          <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Mi perfil
+        </a>
+      </nav>
+
+      @if (auth.isPlatformAdmin()) {
+        <div class="workspace-label">ADMINISTRACIÓN</div>
+        <nav aria-label="Herramientas administrativas">
+          <a routerLink="/admin/payments" routerLinkActive="active" (click)="closeMobileMenu()">Transferencias</a>
+          <a routerLink="/admin/subscriptions" routerLinkActive="active" (click)="closeMobileMenu()">Suscripciones</a>
+          <a routerLink="/admin/modules" routerLinkActive="active" (click)="closeMobileMenu()">Expansiones premium</a>
+        </nav>
+      }
+
+      <div class="side-bottom">
+        <a routerLink="/docs" (click)="closeMobileMenu()">Centro de ayuda</a>
+        <button class="logout" type="button" (click)="auth.logout()">Cerrar sesión <span>↪</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="hamburger-btn" (click)="toggleMobileMenu()" [attr.aria-expanded]="mobileMenuOpen()" aria-label="Abrir menú de navegación">
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+        </button>
+        <span class="topbar-title">Tu espacio de trabajo</span>
+      </div>
+      <a class="topbar-user" routerLink="/app/profile" title="Ver mi perfil">
+        <div class="topbar-user-meta">
+          <span class="topbar-user-name">
+            @if (auth.isAuthenticated()) {
+              <span class="session-dot" title="Sesión activa" aria-label="Sesión activa"></span>
+            }
+            {{ userDisplayName() }}
+          </span>
+          @if (userRoleLabel()) {
+            <span class="topbar-user-role" [class.owner]="api.isTenantOwner()">{{ userRoleLabel() }}</span>
+          }
+        </div>
+        <span class="avatar" aria-hidden="true">{{ userInitials() }}</span>
+      </a>
+    </header>
+
+    <main class="content">
+      @if (pendingInvitations().length) {
+        <section class="invitation-inbox" aria-labelledby="invitation-inbox-title">
+          <div class="invitation-inbox-heading">
+            <span class="invitation-badge">{{ pendingInvitations().length }}</span>
+            <div>
+              <h2 id="invitation-inbox-title">Invitaciones a negocios</h2>
+              <p>Tienes invitaciones pendientes. Solo puedes pertenecer a un negocio.</p>
+            </div>
+          </div>
+          @for (invitation of pendingInvitations(); track invitation.invitationId) {
+            <article class="pending-invitation">
+              <div>
+                <strong>{{ invitation.businessName }}</strong>
+                <small>Vence {{ invitation.expiresAtUtc | date:"d MMM y, HH:mm":"":"es-MX" }}</small>
+              </div>
+              <div class="invitation-actions">
+                <button class="invitation-reject" type="button" (click)="rejectInvitation(invitation.invitationId)" [disabled]="invitationActionId() !== null">Rechazar</button>
+                <button class="invitation-accept" type="button" (click)="acceptInvitation(invitation.invitationId)" [disabled]="invitationActionId() !== null">{{ invitationActionId() === invitation.invitationId ? 'Procesando…' : 'Aceptar invitación' }}</button>
+              </div>
+            </article>
+          }
+        </section>
+      }
+
+      @if (invitationError()) {<div class="tenant-plan-notice expired" role="alert">{{ invitationError() }}</div>}
+      @if (invitationMessage()) {<div class="tenant-plan-notice" role="status">{{ invitationMessage() }}</div>}
+      @if (subscription()?.isInGracePeriod) {
+        <div class="tenant-plan-notice" role="status">
+          <strong>Periodo de gracia: {{ subscription()?.graceDaysRemaining }} día(s) restante(s).</strong>
+          <span>Tu plan y módulos actuales continúan hasta {{ subscription()?.gracePeriodEndsAtUtc | date:"d MMM y, HH:mm":"":"es-MX" }}. La extensión de revisión aplica solo con referencia enviada en los días 4 o 5.</span>
+          <a routerLink="/app/subscription">Regularizar pago</a>
+        </div>
+      } @else if (subscription()?.effectivePlanCode === "FREE" && subscription()?.planCode !== "FREE") {
+        <div class="tenant-plan-notice expired" role="status">
+          <strong>Tu cuenta volvió al plan Free.</strong>
+          <span>El acceso a la aplicación continúa; las funciones avanzadas están bloqueadas y tus datos se conservan.</span>
+          <a routerLink="/app/subscription">Ver planes</a>
+        </div>
+      }
+
+      <router-outlet />
+    </main>
+  </div>
+
+  <button
+    type="button"
+    class="support-fab"
+    [class.open]="supportOpen()"
+    (click)="toggleSupportAssistant()"
+    [attr.aria-expanded]="supportOpen()"
+    aria-label="Abrir asistente de soporte"
+  >
+    <span aria-hidden="true">{{ supportOpen() ? '✕' : '💬' }}</span>
+    <span>{{ supportOpen() ? 'Cerrar' : '¿Ayuda?' }}</span>
+  </button>
+
+  @defer (when supportOpen()) {
+    @if (supportOpen()) {
+      <app-support-assistant-widget (closed)="supportOpen.set(false)" />
+    }
+  }
+</div>

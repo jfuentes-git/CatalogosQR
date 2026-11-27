@@ -1,0 +1,256 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">CONFIGURACIÓN GENERAL</span>
+    <h1>Datos del negocio</h1>
+    <p>Administra la información de tu negocio, teléfono de WhatsApp para recepción de pedidos y enlace público.</p>
+  </div>
+  @if (slug()) {
+    <div class="head-actions">
+      <a [routerLink]="['/', slug()]" target="_blank" class="preview-btn">
+        <span>↗</span> Ver catálogo público
+      </a>
+    </div>
+  }
+</section>
+
+@if (error()) {
+  <div class="error-box" role="alert">{{ error() }}</div>
+}
+
+@if (success()) {
+  <div class="success-box" role="status">{{ success() }}</div>
+}
+
+@if (loading()) {
+  <div class="loading-state">Cargando datos del negocio…</div>
+} @else {
+  <div class="business-layout">
+    <section class="form-card">
+      <div class="card-heading">
+        <h2>Información del negocio</h2>
+        <p>Estos datos identifican tu negocio ante tus clientes y se muestran en tus catálogos y pedidos.</p>
+      </div>
+
+      <form (ngSubmit)="save()" #businessForm="ngForm" class="business-form">
+        <label>
+          <span class="label-text">Nombre del negocio <small class="req">*</small></span>
+          <input
+            type="text"
+            name="businessName"
+            [(ngModel)]="businessName"
+            required
+            maxlength="160"
+            placeholder="Ej. Cafetería La Aurora"
+          />
+          <small class="hint">Nombre visible en tus catálogos, pedidos y notificaciones.</small>
+        </label>
+
+        <label>
+          <span class="label-text">WhatsApp para pedidos</span>
+          <input
+            type="tel"
+            name="whatsAppNumber"
+            [(ngModel)]="whatsAppNumber"
+            maxlength="20"
+            placeholder="Ej. 5215512345678"
+          />
+          <small class="hint">
+            Número en formato internacional (código de país + número). Es el teléfono que se prellena automáticamente cuando un cliente envía un pedido desde tu catálogo.
+          </small>
+        </label>
+
+        <label>
+          <span class="label-text">Descripción o giro comercial <span>Opcional</span></span>
+          <textarea
+            name="description"
+            [(ngModel)]="description"
+            rows="3"
+            maxlength="500"
+            placeholder="Ej. Panadería artesanal y repostería fina con ingredientes naturales..."
+          ></textarea>
+          <small class="hint">Breve reseña sobre tus productos y especialidades.</small>
+        </label>
+
+        <div class="address-section">
+          <div class="social-section-heading">
+            <span class="social-badge">📍</span>
+            <div>
+              <h3>Dirección del negocio</h3>
+              <p>Ubicación física de tu establecimiento para referencias de entrega, recolección y comprobantes.</p>
+            </div>
+          </div>
+
+          <div class="address-grid">
+            <label class="address-field-wide">
+              <span class="label-text">Calle y número <span>Opcional</span></span>
+              <input
+                type="text"
+                name="streetAddress"
+                [(ngModel)]="streetAddress"
+                maxlength="200"
+                placeholder="Ej. Av. Insurgentes Sur 1234, Local B"
+              />
+            </label>
+
+            <label>
+              <span class="label-text">Colonia / Barrio <span>Opcional</span></span>
+              <input
+                type="text"
+                name="neighborhood"
+                [(ngModel)]="neighborhood"
+                maxlength="120"
+                placeholder="Ej. Del Valle"
+              />
+            </label>
+
+            <label>
+              <span class="label-text">Código postal <span>Opcional</span></span>
+              <input
+                type="text"
+                name="postalCode"
+                [(ngModel)]="postalCode"
+                maxlength="20"
+                placeholder="Ej. 03100"
+              />
+            </label>
+
+            <label>
+              <span class="label-text">Ciudad / Municipio <span>Opcional</span></span>
+              <input
+                type="text"
+                name="city"
+                [(ngModel)]="city"
+                maxlength="100"
+                placeholder="Ej. Ciudad de México"
+              />
+            </label>
+
+            <label>
+              <span class="label-text">Estado / Provincia <span>Opcional</span></span>
+              <input
+                type="text"
+                name="state"
+                [(ngModel)]="state"
+                maxlength="100"
+                placeholder="Ej. CDMX"
+              />
+            </label>
+
+            <label class="address-field-wide">
+              <span class="label-text">Referencias de ubicación <span>Opcional</span></span>
+              <input
+                type="text"
+                name="addressReference"
+                [(ngModel)]="addressReference"
+                maxlength="250"
+                placeholder="Ej. Entre calle X y calle Y, frente al parque"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div class="social-section">
+          <div class="social-section-heading">
+            <span class="social-badge">🌐</span>
+            <div>
+              <h3>Redes sociales y presencia digital</h3>
+              <p>Enlaces directos a tus perfiles oficiales. Se mostrarán en el pie de página de tu catálogo virtual y en el PDF descargable.</p>
+            </div>
+          </div>
+
+          <div class="social-grid">
+            <label class="social-field">
+              <span class="label-text"><span class="social-icon fb">f</span> Facebook <span>Opcional</span></span>
+              <input
+                type="text"
+                name="facebookUrl"
+                [(ngModel)]="facebookUrl"
+                maxlength="300"
+                placeholder="Ej. https://facebook.com/tunegocio o tunegocio"
+              />
+              <small class="hint">Enlace a tu página de Facebook.</small>
+            </label>
+
+            <label class="social-field">
+              <span class="label-text"><span class="social-icon ig">📸</span> Instagram <span>Opcional</span></span>
+              <input
+                type="text"
+                name="instagramUrl"
+                [(ngModel)]="instagramUrl"
+                maxlength="300"
+                placeholder="Ej. https://instagram.com/tunegocio o @tunegocio"
+              />
+              <small class="hint">Enlace o usuario de tu perfil de Instagram.</small>
+            </label>
+
+            <label class="social-field">
+              <span class="label-text"><span class="social-icon tw">𝕏</span> X / Twitter <span>Opcional</span></span>
+              <input
+                type="text"
+                name="twitterUrl"
+                [(ngModel)]="twitterUrl"
+                maxlength="300"
+                placeholder="Ej. https://x.com/tunegocio o @tunegocio"
+              />
+              <small class="hint">Enlace o usuario de tu cuenta de X / Twitter.</small>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="submit"
+            class="save-btn"
+            [disabled]="businessForm.invalid || busy() || !businessName.trim()"
+          >
+            {{ busy() ? 'Guardando cambios…' : 'Guardar datos del negocio' }} →
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="sidebar-cards">
+      <article class="info-card">
+        <div class="card-heading">
+          <span class="card-icon">🔗</span>
+          <h3>Enlace público de catálogos</h3>
+        </div>
+        <p>Tus clientes acceden a tus catálogos activos a través de este identificador único:</p>
+
+        <div class="slug-box">
+          <span class="slug-label">Identificador (slug)</span>
+          <strong class="slug-value">{{ slug() || 'No asignado' }}</strong>
+        </div>
+
+        <div class="url-copy-box">
+          <input type="text" [value]="getPublicCatalogUrl()" readonly class="url-input" />
+          <button type="button" class="copy-btn" (click)="copyPublicUrl()">
+            {{ copied() ? '✓ Copiado' : 'Copiar' }}
+          </button>
+        </div>
+        <small class="help-text">El identificador se crea al registrar el negocio y permanece inmutable para preservar la validez de los códigos QR impresos.</small>
+      </article>
+
+      <article class="info-card">
+        <div class="card-heading">
+          <span class="card-icon">⚙</span>
+          <h3>Configuración regional</h3>
+        </div>
+        <div class="regional-details">
+          <div>
+            <span>ZONA HORARIA</span>
+            <strong>{{ timeZoneId() }}</strong>
+          </div>
+          <div>
+            <span>MONEDA PREDETERMINADA</span>
+            <strong>{{ defaultCurrency() }} (Pesos mexicanos)</strong>
+          </div>
+          <div>
+            <span>ESTADO DEL NEGOCIO</span>
+            <strong class="badge-active">Activo</strong>
+          </div>
+        </div>
+      </article>
+    </aside>
+  </div>
+}

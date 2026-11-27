@@ -1,3 +1,4 @@
+using CatalogosQR.Api.Security;
 using CatalogosQR.Application.Inventory;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,7 @@ namespace CatalogosQR.Api.Controllers;
 
 [ApiController]
 [Authorize(Policy = "TenantMember")]
+[RequireModuleAccess("INVENTORY")]
 [Route("api/inventory")]
 public sealed class InventoryController(IInventoryService inventory) : ControllerBase
 {

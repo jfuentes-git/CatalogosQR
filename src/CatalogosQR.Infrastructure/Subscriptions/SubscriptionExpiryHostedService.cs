@@ -115,7 +115,15 @@ public sealed class SubscriptionExpiryHostedService(
                 Reason = $"Cambio de plan programado aplicado: {target.Name}."
             });
         }
-        var due = candidates.Where(x => (x.GraceReviewExtendedUntilUtc ?? x.CurrentPeriodEndUtc!.Value.AddDays(graceDays)) <= now).ToList();
+        var platformAdminTenantIds = await (from membership in db.TenantUsers.IgnoreQueryFilters().AsNoTracking()
+                                            join user in db.Users.AsNoTracking() on membership.UserId equals user.Id
+                                            where membership.Status == 1 && user.IsPlatformAdmin
+                                            select membership.TenantId).Distinct().ToHashSetAsync(ct);
+
+        var due = candidates
+            .Where(x => !platformAdminTenantIds.Contains(x.TenantId) &&
+                        (x.GraceReviewExtendedUntilUtc ?? x.CurrentPeriodEndUtc!.Value.AddDays(graceDays)) <= now)
+            .ToList();
 
         foreach (var subscription in due)
         {

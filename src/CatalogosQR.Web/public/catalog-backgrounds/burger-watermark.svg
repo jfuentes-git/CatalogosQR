@@ -1,1 +1,37 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f3ead9'/><defs><pattern id='p' width='180' height='150' patternUnits='userSpaceOnUse'><g transform='translate(20 5)' fill='#947348' fill-opacity='.11' stroke='#947348' stroke-opacity='.22' stroke-linecap='round' stroke-linejoin='round'><path d='M42 63q2-27 28-27t28 27zM42 68h56l-5 8H47zM43 80h54l-7 8H50zM48 91h46q-4 12-23 12T48 91z' stroke-width='3'/><path d='M49 66h42m-38 14 5-4 5 4 5-4 5 4 5-4 5 4 5-4' stroke-width='3'/></g></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fffbeb'/>
+      <stop offset='50%' stop-color='#fef3c7'/>
+      <stop offset='100%' stop-color='#fde68a'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Craft burger with cheddar drip and sesame seeds -->
+      <g transform='translate(70 70)'>
+        <!-- Top bun -->
+        <path d='M-24 0 Q-24 -20 0 -20 Q24 -20 24 0 Z' fill='#d97706' stroke='#b45309' stroke-width='2.2'/>
+        <!-- Sesame seeds -->
+        <ellipse cx='-10' cy='-12' rx='1.5' ry='2.5' fill='#fef3c7' transform='rotate(20 -10 -12)'/>
+        <ellipse cx='0' cy='-15' rx='1.5' ry='2.5' fill='#fef3c7'/>
+        <ellipse cx='10' cy='-11' rx='1.5' ry='2.5' fill='#fef3c7' transform='rotate(-20 10 -11)'/>
+        <!-- Tomato layer -->
+        <rect x='-25' y='1' width='50' height='6' rx='3' fill='#dc2626' stroke='#b91c1c' stroke-width='1.5'/>
+        <!-- Patty -->
+        <rect x='-26' y='8' width='52' height='8' rx='4' fill='#78350f' stroke='#451a03' stroke-width='2'/>
+        <!-- Melting cheddar cheese -->
+        <path d='M-23 8 L23 8 L18 16 L10 10 L0 18 L-8 10 L-18 16 Z' fill='#facc15' stroke='#ca8a04' stroke-width='1.5'/>
+        <!-- Bottom bun -->
+        <path d='M-24 17 L24 17 Q24 25 0 25 Q-24 25 -24 17 Z' fill='#d97706' stroke='#b45309' stroke-width='2.2'/>
+      </g>
+      <!-- Grill flames & stars -->
+      <g transform='translate(150 160)'>
+        <path d='M0 16 Q8 4 12 10 Q16 -4 8 -16 Q4 -2 0 6 Q-4 -8 -10 -12 Q-14 4 -6 16 Z' fill='#ea580c' stroke='#c2410c' stroke-width='2'/>
+        <circle cx='0' cy='4' r='4' fill='#facc15'/>
+      </g>
+      <circle cx='140' cy='60' r='5' fill='#ea580c' fill-opacity='.6'/>
+      <circle cx='60' cy='180' r='4' fill='#ca8a04' fill-opacity='.6'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

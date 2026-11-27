@@ -1,3 +1,390 @@
-<section class="page-head"><div><span class="eyebrow">USUARIOS DEL NEGOCIO</span><h1>Equipo</h1><p>Invita a personas para que accedan a las funciones disponibles de este negocio.</p></div></section>
-<section class="team-card"><h2>Invitar a una persona</h2><p>El enlace de un solo uso vence en 7 días. Compártelo por el canal que prefieras; CatálogosQR no envía correos.</p><form (ngSubmit)="create()" #form="ngForm"><label>Correo de la persona invitada<input type="email" name="email" [(ngModel)]="email" required maxlength="254" autocomplete="email" placeholder="persona@negocio.com"></label><button class="button" [disabled]="form.invalid || busy()">{{ busy() ? 'Creando…' : 'Crear enlace de invitación' }}</button></form>@if (invitation(); as invite) { <div class="invite-result"><strong>Invitación creada para {{ invite.email }}</strong><small>Vence {{ invite.expiresAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}. El plan actual permite {{ invite.userLimit < 0 ? 'usuarios ilimitados' : invite.userLimit + ' usuario(s)' }}.</small><input aria-label="Enlace de invitación" [value]="inviteUrl()" readonly (focus)="$any($event.target).select()"><button type="button" class="outline-button" (click)="copy()">Copiar enlace</button>@if(message()){<p role="status">{{ message() }}</p>}</div> }</section>
-@if(error()){<p class="error-box" role="alert">{{ error() }}</p>}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">USUARIOS Y PERMISOS DEL NEGOCIO</span>
+    <h1>Equipo y roles</h1>
+    <p>Administra los miembros de tu equipo, controla sus accesos por módulo y gestiona los asientos de tu plan.</p>
+  </div>
+</section>
+
+@if (overview(); as data) {
+  <section class="seats-card" aria-label="Resumen de usuarios del plan">
+    <div class="seats-grid">
+      <div class="seat-stat">
+        <span class="seat-label">Plan actual</span>
+        <strong>{{ data.seats.planName }}</strong>
+      </div>
+      <div class="seat-stat">
+        <span class="seat-label">Usuarios ocupados</span>
+        <strong>
+          {{ data.seats.occupiedSeats }}
+          <small>/ {{ data.seats.userLimit < 0 ? 'Ilimitados' : data.seats.userLimit }}</small>
+        </strong>
+        <span class="seat-sub">{{ data.seats.activeUsers }} activo(s) · {{ data.seats.pendingInvitations }} pendiente(s)</span>
+      </div>
+      <div class="seat-stat">
+        <span class="seat-label">Usuarios libres</span>
+        <strong [class.seat-full]="data.seats.availableSeats === 0">
+          {{ data.seats.availableSeats === null || data.seats.availableSeats === undefined ? 'Ilimitados' : data.seats.availableSeats }}
+        </strong>
+      </div>
+      <div class="seat-action">
+        <a routerLink="/app/subscription" class="outline-button">Mejorar plan</a>
+      </div>
+    </div>
+    @if (data.seats.userLimit > 0) {
+      <div class="seat-bar-track" aria-hidden="true">
+        <div class="seat-bar-fill" [class.full]="seatsUsagePercent() >= 100" [style.width.%]="seatsUsagePercent()"></div>
+      </div>
+    }
+  </section>
+}
+
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'members'" [class.active]="activeTab() === 'members'" (click)="activeTab.set('members')">
+    Miembros ({{ overview()?.members?.length ?? 0 }})
+  </button>
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'roles'" [class.active]="activeTab() === 'roles'" (click)="activeTab.set('roles')">
+    Roles y permisos ({{ roles().length }})
+  </button>
+</div>
+
+@if (activeTab() === 'members') {
+  <section class="team-card">
+    <h2>Invitar a una persona</h2>
+    <p class="card-subtitle">El enlace de un solo uso vence en 7 días. Compártelo por el canal que prefieras; CatálogosQR no envía correos.</p>
+    <form (ngSubmit)="createInvitation()" #form="ngForm" class="invite-form">
+      <label class="field-grow">
+        <span>Correo de la persona invitada</span>
+        <input type="email" name="email" [(ngModel)]="email" required maxlength="254" autocomplete="email" placeholder="persona@negocio.com">
+      </label>
+      <label class="field-role">
+        <span>Rol inicial</span>
+        <select name="inviteRoleId" [(ngModel)]="inviteRoleId">
+          @for (role of assignableRoles(); track role.roleId) {
+            <option [value]="role.roleId">{{ role.name }}</option>
+          }
+        </select>
+      </label>
+      <button class="button" [disabled]="form.invalid || busy()">
+        {{ busy() ? 'Creando…' : 'Crear enlace de invitación' }}
+      </button>
+    </form>
+
+    @if (invitation(); as invite) {
+      <div class="invite-result">
+        <strong>Invitación creada para {{ invite.email }}</strong>
+        <small>Vence {{ invite.expiresAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}.</small>
+        <div class="invite-link-row">
+          <input aria-label="Enlace de invitación" [value]="inviteUrl()" readonly (focus)="$any($event.target).select()">
+          <button type="button" class="outline-button" (click)="copyInviteUrl()">Copiar enlace</button>
+        </div>
+      </div>
+    }
+  </section>
+
+  @if (message()) {
+    <div class="status-ok" role="status">{{ message() }}</div>
+  }
+  @if (error()) {
+    <div class="status-err" role="alert">{{ error() }}</div>
+  }
+
+  <section class="team-card">
+    <div class="section-head">
+      <h2>Miembros del equipo</h2>
+      <span class="count-pill">{{ filteredMembers().length }} de {{ overview()?.members?.length ?? 0 }}</span>
+    </div>
+
+    <div class="filters-bar">
+      <input
+        type="search"
+        class="filter-input"
+        placeholder="Buscar por nombre, correo o puesto…"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)">
+
+      <select class="filter-select" [ngModel]="roleFilter()" (ngModelChange)="roleFilter.set($event)">
+        <option value="ALL">Todos los roles</option>
+        @for (role of roles(); track role.roleId) {
+          <option [value]="role.roleId">{{ role.name }}</option>
+        }
+      </select>
+
+      <select class="filter-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+        <option value="ALL">Todos los estados</option>
+        <option value="ACTIVE">Activos</option>
+        <option value="INACTIVE">Inactivos</option>
+      </select>
+
+      @if (hasActiveFilters()) {
+        <button type="button" class="text-button" (click)="clearFilters()">Limpiar filtros</button>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="muted-note">Cargando miembros…</p>
+    } @else if (!filteredMembers().length) {
+      <p class="muted-note">No se encontraron miembros con los filtros seleccionados.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="team-table">
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Puesto</th>
+              <th>Rol</th>
+              <th class="col-center">Activo</th>
+              <th class="col-right">Administración</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (member of filteredMembers(); track member.userId) {
+              <tr [class.inactive-row]="!member.isActive">
+                <td>
+                  <div class="member-name">{{ member.displayName }}</div>
+                  <div class="member-email">{{ member.email }}</div>
+                </td>
+                <td>
+                  @if (editingJobTitleUserId() === member.userId) {
+                    <div class="inline-edit">
+                      <input type="text" [(ngModel)]="editingJobTitleValue" maxlength="80" placeholder="Ej. Cajero" (keydown.enter)="saveJobTitle(member)">
+                      <button type="button" class="mini-btn primary" (click)="saveJobTitle(member)">Guardar</button>
+                      <button type="button" class="mini-btn" (click)="cancelEditJobTitle()">✕</button>
+                    </div>
+                  } @else {
+                    <div class="job-cell">
+                      <span>{{ member.jobTitle || 'Sin asignar' }}</span>
+                      <button type="button" class="edit-icon-btn" (click)="startEditJobTitle(member)" title="Editar puesto">✎</button>
+                    </div>
+                  }
+                </td>
+                <td>
+                  @if (member.isOwner) {
+                    <span class="owner-badge">★ Administrador</span>
+                  } @else {
+                    <select
+                      class="role-select"
+                      [ngModel]="member.roleId"
+                      (ngModelChange)="changeMemberRole(member, $event)"
+                      [attr.aria-label]="'Rol de ' + member.displayName">
+                      @for (role of assignableRoles(); track role.roleId) {
+                        <option [value]="role.roleId">{{ role.name }}</option>
+                      }
+                    </select>
+                  }
+                </td>
+                <td class="col-center">
+                  <label class="active-check">
+                    <input
+                      type="checkbox"
+                      [checked]="member.isActive"
+                      (change)="toggleMemberActive(member, $event)"
+                      [attr.aria-label]="'Estado activo de ' + member.displayName">
+                    <span>{{ member.isActive ? 'Activo' : 'Inactivo' }}</span>
+                  </label>
+                </td>
+                <td class="col-right">
+                  @if (member.isOwner) {
+                    <span class="muted-tag">Propietario actual</span>
+                  } @else if (member.isActive) {
+                    <button type="button" class="outline-button small" (click)="openTransferModal(member)">
+                      Transferir admin
+                    </button>
+                  } @else {
+                    <span class="muted-tag">Reactiva para transferir</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (overview()?.pendingInvitations?.length) {
+    <section class="team-card">
+      <div class="section-head">
+        <h2>Invitaciones pendientes</h2>
+        <span class="count-pill">{{ overview()?.pendingInvitations?.length }}</span>
+      </div>
+      <div class="table-wrap">
+        <table class="team-table">
+          <thead>
+            <tr>
+              <th>Correo</th>
+              <th>Rol asignado</th>
+              <th>Vence</th>
+              <th class="col-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (inv of overview()!.pendingInvitations; track inv.invitationId) {
+              <tr>
+                <td><strong>{{ inv.email }}</strong></td>
+                <td><span class="role-tag">{{ inv.roleName }}</span></td>
+                <td>{{ inv.expiresAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</td>
+                <td class="col-right">
+                  <button type="button" class="danger-outline small" (click)="revokeInvitation(inv.invitationId)">
+                    Cancelar invitación
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}
+
+@if (activeTab() === 'roles') {
+  <section class="team-card">
+    <div class="section-head">
+      <div>
+        <h2>Roles y módulos permitidos</h2>
+        <p class="card-subtitle">Define qué módulos puede ver cada rol. Los roles <strong>Administrador</strong> y <strong>General</strong> son del sistema y no se modifican.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="outline-button" (click)="seedSuggestedRoles()" [disabled]="roleBusyId() !== null">
+          {{ roleBusyId() === 'SUGGESTED' ? 'Creando…' : 'Crear roles sugeridos' }}
+        </button>
+        <button type="button" class="button" (click)="showNewRoleForm.set(!showNewRoleForm())">
+          {{ showNewRoleForm() ? 'Cerrar formulario' : '+ Nuevo rol' }}
+        </button>
+      </div>
+    </div>
+
+    @if (roleMessage()) {
+      <div class="status-ok" role="status">{{ roleMessage() }}</div>
+    }
+    @if (roleError()) {
+      <div class="status-err" role="alert">{{ roleError() }}</div>
+    }
+
+    @if (showNewRoleForm()) {
+      <form class="new-role-box" (ngSubmit)="createRole()" #newRoleForm="ngForm">
+        <h3>Nuevo rol personalizado</h3>
+        <div class="new-role-row">
+          <label class="field-grow">
+            <span>Nombre del rol</span>
+            <input type="text" name="newRoleName" [(ngModel)]="newRoleName" required maxlength="120" placeholder="Ej. Cajero, Cocinero, Mesero, Almacén">
+          </label>
+          <div class="new-role-checks">
+            @for (mod of moduleOptions; track mod.code) {
+              <label class="mod-check">
+                <input type="checkbox" [name]="'new_' + mod.code" [(ngModel)]="newRoleModules[mod.code]">
+                <span>{{ mod.label }}</span>
+              </label>
+            }
+          </div>
+          <button type="submit" class="button" [disabled]="newRoleForm.invalid || roleBusyId() !== null">
+            {{ roleBusyId() === 'NEW' ? 'Creando…' : 'Crear rol' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    <div class="table-wrap">
+      <table class="team-table roles-table">
+        <thead>
+          <tr>
+            <th>Rol</th>
+            @for (mod of moduleOptions; track mod.code) {
+              <th class="col-center">{{ mod.label }}</th>
+            }
+            <th class="col-center">Usuarios</th>
+            <th class="col-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (role of roles(); track role.roleId) {
+            <tr>
+              <td>
+                @if (role.isSystem) {
+                  <div class="role-name-cell">
+                    <strong>{{ role.name }}</strong>
+                    <span class="system-badge" [class.owner]="role.isOwner">
+                      {{ role.isOwner ? 'Sistema · Acceso total + Admin' : 'Sistema · Módulos operativos' }}
+                    </span>
+                  </div>
+                } @else {
+                  <input
+                    type="text"
+                    class="role-name-input"
+                    [(ngModel)]="roleDrafts()[role.roleId].name"
+                    maxlength="120"
+                    [attr.aria-label]="'Nombre del rol ' + role.name">
+                }
+              </td>
+              @for (mod of moduleOptions; track mod.code) {
+                <td class="col-center">
+                  @if (role.isSystem) {
+                    <input type="checkbox" [checked]="role.moduleCodes.includes(mod.code)" disabled>
+                  } @else {
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="roleDrafts()[role.roleId].modules[mod.code]"
+                      [attr.aria-label]="mod.label + ' para ' + role.name">
+                  }
+                </td>
+              }
+              <td class="col-center">
+                <span class="count-pill">{{ role.assignedUsersCount }}</span>
+              </td>
+              <td class="col-right">
+                @if (role.isSystem) {
+                  <span class="muted-tag">Fijo</span>
+                } @else {
+                  <div class="role-actions">
+                    <button type="button" class="mini-btn primary" (click)="saveRole(role)" [disabled]="roleBusyId() === role.roleId">
+                      {{ roleBusyId() === role.roleId ? '…' : 'Guardar' }}
+                    </button>
+                    <button type="button" class="danger-outline small" (click)="deleteRole(role)" [disabled]="roleBusyId() === role.roleId">
+                      Eliminar
+                    </button>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (alertModal(); as modal) {
+  <div class="modal-backdrop" (click)="closeAlertModal()">
+    <div class="modal-card" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-icon warn" aria-hidden="true">!</div>
+      <h3>{{ modal.title }}</h3>
+      <p>{{ modal.message }}</p>
+      <div class="modal-actions">
+        @if (modal.showUpgradeLink) {
+          <a routerLink="/app/subscription" class="button" (click)="closeAlertModal()">Ver planes y subir de plan</a>
+        }
+        <button type="button" class="outline-button" (click)="closeAlertModal()">Entendido</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (transferCandidate(); as target) {
+  <div class="modal-backdrop" (click)="transferCandidate.set(null)">
+    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-icon info" aria-hidden="true">★</div>
+      <h3>¿Transferir administración?</h3>
+      <p>
+        <strong>{{ target.displayName }}</strong> ({{ target.email }}) pasará a ser el nuevo <strong>Administrador (Owner)</strong> con acceso completo a suscripciones, pagos, expansiones, equipo y roles.
+        Tu cuenta pasará automáticamente al rol <strong>General (Member)</strong>.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="outline-button" (click)="transferCandidate.set(null)" [disabled]="transferring()">Cancelar</button>
+        <button type="button" class="button" (click)="confirmTransferOwnership()" [disabled]="transferring()">
+          {{ transferring() ? 'Transfiriendo…' : 'Sí, transferir administración' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -22,5 +22,10 @@ public sealed class SqlServerSchemaModelTests
         Assert.Contains("CK_Products_Price_NonNegative", sql);
         Assert.Contains("CK_Payments_Amount_Positive", sql);
         Assert.Contains("IX_Businesses_TenantId", sql);
+        Assert.Contains("[FacebookUrl] nvarchar(300)", sql);
+        Assert.Contains("[InstagramUrl] nvarchar(300)", sql);
+        Assert.Contains("[TwitterUrl] nvarchar(300)", sql);
+        Assert.Contains("[ExternalPaymentId] nvarchar(200)", sql);
+        Assert.Contains("IX_Payments_Provider_ExternalPaymentId", sql);
     }
 }

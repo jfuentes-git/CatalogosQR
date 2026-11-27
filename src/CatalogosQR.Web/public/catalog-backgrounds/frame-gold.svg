@@ -1,0 +1,59 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <linearGradient id='goldMain' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#c59b27'/>
+      <stop offset='30%' stop-color='#f3d573'/>
+      <stop offset='60%' stop-color='#aa7d11'/>
+      <stop offset='85%' stop-color='#f8e49b'/>
+      <stop offset='100%' stop-color='#936c0e'/>
+    </linearGradient>
+    <radialGradient id='ivoryBg' cx='50%' cy='50%' r='70%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='65%' stop-color='#fbf9f4'/>
+      <stop offset='100%' stop-color='#f4efe2'/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background Ivory Canvas -->
+  <rect width='800' height='1000' fill='url(#ivoryBg)'/>
+
+  <!-- Outer Double Gold Frame -->
+  <rect x='28' y='28' width='744' height='944' fill='none' stroke='url(#goldMain)' stroke-width='4'/>
+  <rect x='36' y='36' width='728' height='928' fill='none' stroke='#b88d1d' stroke-width='1' opacity='0.7'/>
+  <rect x='48' y='48' width='704' height='904' fill='none' stroke='url(#goldMain)' stroke-width='2'/>
+
+  <!-- Corner Flourishes / Neoclassical Ornaments -->
+  <g stroke='url(#goldMain)' stroke-width='2' fill='none'>
+    <!-- Top-Left -->
+    <path d='M28 75 C 55 75, 75 55, 75 28'/>
+    <path d='M48 95 C 75 95, 95 75, 95 48'/>
+    <circle cx='85' cy='85' r='5' fill='#c59b27'/>
+    <circle cx='60' cy='60' r='3' fill='#f3d573'/>
+
+    <!-- Top-Right -->
+    <path d='M772 75 C 745 75, 725 55, 725 28'/>
+    <path d='M752 95 C 725 95, 705 75, 705 48'/>
+    <circle cx='715' cy='85' r='5' fill='#c59b27'/>
+    <circle cx='740' cy='60' r='3' fill='#f3d573'/>
+
+    <!-- Bottom-Left -->
+    <path d='M28 925 C 55 925, 75 945, 75 972'/>
+    <path d='M48 905 C 75 905, 95 925, 95 952'/>
+    <circle cx='85' cy='915' r='5' fill='#c59b27'/>
+    <circle cx='60' cy='940' r='3' fill='#f3d573'/>
+
+    <!-- Bottom-Right -->
+    <path d='M772 925 C 745 925, 725 945, 725 972'/>
+    <path d='M752 905 C 725 905, 705 925, 705 952'/>
+    <circle cx='715' cy='915' r='5' fill='#c59b27'/>
+    <circle cx='740' cy='940' r='3' fill='#f3d573'/>
+  </g>
+
+  <!-- Center top & bottom subtle royal crest marks -->
+  <g stroke='url(#goldMain)' stroke-width='1.5' fill='none'>
+    <path d='M370 48 Q 400 35 430 48'/>
+    <circle cx='400' cy='42' r='3' fill='#c59b27'/>
+    <path d='M370 952 Q 400 965 430 952'/>
+    <circle cx='400' cy='958' r='3' fill='#c59b27'/>
+  </g>
+</svg>

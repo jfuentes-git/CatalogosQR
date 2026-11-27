@@ -1,1 +1,27 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#e9ded0'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='12' cy='15' r='2' fill='#79593c' fill-opacity='.18'/><circle cx='38' cy='51' r='1.5' fill='#79593c' fill-opacity='.16'/><circle cx='70' cy='28' r='2.3' fill='#79593c' fill-opacity='.2'/><circle cx='91' cy='87' r='1.6' fill='#79593c' fill-opacity='.17'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#3e2723'/>
+      <stop offset='60%' stop-color='#2b1a17'/>
+      <stop offset='100%' stop-color='#1b100e'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Latte art rosette & cinnamon swirl in amber & crema -->
+      <g transform='translate(70 70)'>
+        <circle cx='0' cy='0' r='30' fill='#5d4037' stroke='#d7ccc8' stroke-width='2' stroke-opacity='.5'/>
+        <path d='M-15 -10 Q0 -25 15 -10 Q20 5 0 20 Q-20 5 -15 -10 Z' fill='none' stroke='#ffb74d' stroke-width='2.5' stroke-opacity='.7'/>
+        <path d='M0 -20 V16' stroke='#ffe082' stroke-width='2.5' stroke-linecap='round' stroke-opacity='.8'/>
+      </g>
+      <g transform='translate(150 170)'>
+        <!-- Star anise spice -->
+        <circle cx='0' cy='0' r='5' fill='#ffb74d' fill-opacity='.7'/>
+        <path d='M0 -22 L4 -6 L18 -14 L8 0 L22 6 L6 6 L12 20 L0 8 L-12 20 L-6 6 L-22 6 L-8 0 L-18 -14 L-4 -6 Z' fill='#8d6e63' stroke='#ffb74d' stroke-width='1.8' stroke-opacity='.75'/>
+      </g>
+      <!-- Cinnamon roll -->
+      <path d='M40 170 Q70 150 60 190 T30 200' fill='none' stroke='#ffb74d' stroke-width='3' stroke-linecap='round' stroke-opacity='.55'/>
+      <path d='M140 50 Q160 30 150 70 T120 80' fill='none' stroke='#d7ccc8' stroke-width='2.5' stroke-linecap='round' stroke-opacity='.45'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

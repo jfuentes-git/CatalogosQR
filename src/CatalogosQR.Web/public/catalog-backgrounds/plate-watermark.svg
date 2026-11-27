@@ -1,1 +1,39 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f4ede3'/><defs><pattern id='p' width='180' height='150' patternUnits='userSpaceOnUse'><g transform='translate(20 5)' fill='#aa8e79' fill-opacity='.11' stroke='#aa8e79' stroke-opacity='.22' stroke-linecap='round' stroke-linejoin='round'><circle cx='70' cy='66' r='29'/><circle cx='70' cy='66' r='21'/><path d='M30 38v56m-5-56v19m10-19v19m-5-19v56m57-56v56m-4-56q8 9 0 20' stroke-width='3'/></g></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fafaf9'/>
+      <stop offset='50%' stop-color='#f5f5f4'/>
+      <stop offset='100%' stop-color='#e7e5e4'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Fine dining gourmet cloche dome & crossed cutlery -->
+      <g transform='translate(70 70)'>
+        <path d='M-24 10 A24 20 0 0 1 24 10 Z' fill='#be185d' fill-opacity='.2' stroke='#be185d' stroke-width='2.2'/>
+        <line x1='-30' y1='12' x2='30' y2='12' stroke='#be185d' stroke-width='2.5' stroke-linecap='round'/>
+        <circle cx='0' cy='-12' r='4' fill='#d97706' stroke='#b45309' stroke-width='1.5'/>
+        <line x1='-15' y1='5' x2='-10' y2='0' stroke='#f43f5e' stroke-width='1.5' stroke-linecap='round'/>
+      </g>
+      <!-- Crossed fork and spoon -->
+      <g transform='translate(145 160)'>
+        <line x1='-18' y1='-18' x2='18' y2='18' stroke='#d97706' stroke-width='2.5' stroke-linecap='round'/>
+        <line x1='18' y1='-18' x2='-18' y2='18' stroke='#d97706' stroke-width='2.5' stroke-linecap='round'/>
+        <ellipse cx='-20' cy='-20' rx='5' ry='8' transform='rotate(-45 -20 -20)' fill='#d97706' fill-opacity='.4'/>
+        <!-- Fork prongs -->
+        <path d='M14 -22 L22 -14 M17 -25 L25 -17 M20 -28 L28 -20' stroke='#d97706' stroke-width='2' stroke-linecap='round'/>
+      </g>
+      <!-- Chef toque hat -->
+      <g transform='translate(60 190)'>
+        <path d='M-14 8 C-22 0 -18 -15 -6 -12 C0 -22 15 -20 18 -10 C26 -8 24 6 14 8 Z' fill='#0284c7' fill-opacity='.2' stroke='#0284c7' stroke-width='2'/>
+        <rect x='-14' y='8' width='28' height='6' fill='#0284c7' fill-opacity='.4' stroke='#0284c7' stroke-width='1.5'/>
+      </g>
+      <!-- Wine glass silhouette -->
+      <g transform='translate(150 60)'>
+        <path d='M-8 -15 Q-10 0 0 5 Q10 0 8 -15 Z' fill='#be185d' fill-opacity='.3' stroke='#be185d' stroke-width='1.8'/>
+        <line x1='0' y1='5' x2='0' y2='16' stroke='#be185d' stroke-width='2'/>
+        <line x1='-7' y1='16' x2='7' y2='16' stroke='#be185d' stroke-width='2' stroke-linecap='round'/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

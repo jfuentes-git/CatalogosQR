@@ -1,0 +1,260 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">INTELIGENCIA DE NEGOCIO · EXPANSIÓN</span>
+    <h1>Dashboard BI</h1>
+    <p>Métricas clave de ventas, operación, productos estrella y alertas ejecutivas de {{ data()?.businessName || 'tu negocio' }}.</p>
+  </div>
+  <div class="range-bar" role="group" aria-label="Rango de análisis">
+    @for (opt of rangeOptions; track opt.key) {
+      <button type="button" [class.active]="range() === opt.key" (click)="selectRange(opt.key)" [disabled]="loading()">
+        {{ opt.label }}
+      </button>
+    }
+    <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading()" title="Actualizar métricas">↻</button>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="alert-error" role="alert">{{ error() }}</div>
+}
+
+@if (loading() && !data()) {
+  <div class="bi-loading">Analizando métricas del negocio…</div>
+} @else if (data(); as d) {
+  <!-- Insights strip -->
+  @if (d.insights.length) {
+    <section class="insights-grid" aria-label="Hallazgos y alertas automáticas">
+      @for (ins of d.insights; track ins.title) {
+        <article class="insight-card" [attr.data-severity]="ins.severity">
+          <span class="insight-dot" aria-hidden="true"></span>
+          <div>
+            <strong>{{ ins.title }}</strong>
+            <p>{{ ins.description }}</p>
+          </div>
+        </article>
+      }
+    </section>
+  }
+
+  <!-- Row 1: 4 Executive KPI Cards -->
+  <section class="kpi-grid" aria-label="Indicadores principales">
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">INGRESOS BRUTOS</span>
+        <span class="delta-pill" [class.up]="(d.revenueDeltaPercent ?? 0) > 0" [class.down]="(d.revenueDeltaPercent ?? 0) < 0">
+          {{ deltaText(d.revenueDeltaPercent) }}
+        </span>
+      </div>
+      <strong class="kpi-value">{{ d.totalRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+      <div class="kpi-sub">
+        <span>Cobrado: <b>{{ d.paidRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
+        <span>Por cobrar: <b>{{ d.pendingPaymentRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">PEDIDOS VÁLIDOS</span>
+        <span class="delta-pill" [class.up]="(d.ordersDeltaPercent ?? 0) > 0" [class.down]="(d.ordersDeltaPercent ?? 0) < 0">
+          {{ deltaText(d.ordersDeltaPercent) }}
+        </span>
+      </div>
+      <strong class="kpi-value">{{ d.validOrdersCount }}</strong>
+      <div class="kpi-sub">
+        <span>Entregados: <b>{{ d.completedOrdersCount }} ({{ d.completionRatePercent }}%)</b></span>
+        <span>Cancel/Rech: <b>{{ d.canceledOrRejectedCount }}</b></span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">TICKET PROMEDIO (AOV)</span>
+        <span class="delta-pill" [class.up]="(d.averageTicketDeltaPercent ?? 0) > 0" [class.down]="(d.averageTicketDeltaPercent ?? 0) < 0">
+          {{ deltaText(d.averageTicketDeltaPercent) }}
+        </span>
+      </div>
+      <strong class="kpi-value">{{ d.averageTicket | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+      <div class="kpi-sub">
+        <span>Artículos/pedido: <b>{{ d.avgItemsPerOrder | number:'1.0-1' }}</b></span>
+        <span>Clientes recurrentes: <b>{{ d.returningCustomersPercent }}%</b></span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">PULSO OPERATIVO HOY</span>
+        @if (d.lowStockCount > 0) {
+          <span class="delta-pill down">{{ d.lowStockCount }} bajo stock</span>
+        } @else {
+          <span class="delta-pill up">Stock saludable</span>
+        }
+      </div>
+      <strong class="kpi-value">{{ d.activeOrdersNowCount }} <small>en curso</small></strong>
+      <div class="kpi-sub">
+        <span>Clientes únicos: <b>{{ d.uniqueCustomersCount }}</b></span>
+        <span>Entregados sin cobrar: <b>{{ d.unpaidDeliveredCount }}</b></span>
+      </div>
+    </article>
+  </section>
+
+  <!-- Row 2: Daily Sales Chart + Channels & Payments -->
+  <div class="bi-grid-2">
+    <section class="bi-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">TENDENCIA DIARIA</span>
+          <h2>Ingresos por día</h2>
+        </div>
+        @if (hoveredDay(); as day) {
+          <div class="chart-tooltip">
+            <strong>{{ day.label }}</strong> · {{ day.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }} ({{ day.ordersCount }} ped.)
+          </div>
+        } @else {
+          <span class="chart-hint">Pasa el cursor sobre una barra para ver detalle</span>
+        }
+      </div>
+
+      @if (d.dailySales.length) {
+        <div class="bar-chart" (mouseleave)="hoveredDay.set(null)">
+          @for (pt of d.dailySales; track pt.date; let i = $index) {
+            <div class="bar-col" (mouseenter)="hoveredDay.set(pt)" (click)="hoveredDay.set(pt)">
+              <div class="bar-track">
+                <div
+                  class="bar-fill"
+                  [class.zero]="pt.revenue === 0"
+                  [class.active]="hoveredDay()?.date === pt.date"
+                  [style.height.%]="barHeightPercent(pt.revenue, maxDailyRevenue())">
+                </div>
+              </div>
+              <span class="bar-label">{{ showXAxisLabel(i, d.dailySales.length) ? pt.label : '' }}</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-note">Sin datos de ventas en este periodo.</p>
+      }
+    </section>
+
+    <section class="bi-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">MIX DE CANALES Y COBROS</span>
+          <h2>Modalidad de entrega y Caja</h2>
+        </div>
+      </div>
+
+      <div class="breakdown-group">
+        <h3>Canales de entrega</h3>
+        @for (ch of d.fulfillmentBreakdown; track ch.code) {
+          <div class="breakdown-row">
+            <div class="breakdown-head">
+              <strong>{{ ch.label }}</strong>
+              <span>{{ ch.count }} ped. · {{ ch.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }} ({{ ch.sharePercent }}%)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" [style.width.%]="ch.sharePercent"></div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="breakdown-group">
+        <h3>Métodos de pago registrados en Caja</h3>
+        @if (d.paymentMethodBreakdown.length) {
+          @for (pm of d.paymentMethodBreakdown; track pm.code) {
+            <div class="breakdown-row">
+              <div class="breakdown-head">
+                <strong>{{ pm.label }}</strong>
+                <span>{{ pm.count }} cobros · {{ pm.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }} ({{ pm.sharePercent }}%)</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill accent" [style.width.%]="pm.sharePercent"></div>
+              </div>
+            </div>
+          }
+        } @else {
+          <p class="empty-note">Aún no hay cobros registrados en Caja en este rango.</p>
+        }
+      </div>
+    </section>
+  </div>
+
+  <!-- Row 3: Top Products + Peak Hours + Low Stock -->
+  <div class="bi-grid-2">
+    <section class="bi-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">ANÁLISIS PARETO</span>
+          <h2>Top 5 productos estrella</h2>
+        </div>
+      </div>
+
+      @if (d.topProducts.length) {
+        <div class="top-products-list">
+          @for (p of d.topProducts; track p.productId + p.productName; let i = $index) {
+            <div class="top-product-row">
+              <span class="rank-badge">#{{ i + 1 }}</span>
+              <div class="top-product-info">
+                <div class="top-product-head">
+                  <strong>{{ p.productName }}</strong>
+                  <strong>{{ p.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+                </div>
+                <div class="top-product-sub">
+                  <span>{{ p.quantitySold | number:'1.0-2' }} vendidos</span>
+                  <span>{{ p.sharePercent }}% de ingresos</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" [style.width.%]="p.sharePercent"></div>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-note">Todavía no hay ventas de productos en este periodo.</p>
+      }
+    </section>
+
+    <section class="bi-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">DEMANDA POR HORARIO</span>
+          <h2>Horas pico de pedidos</h2>
+        </div>
+      </div>
+
+      @if (d.peakHours.length) {
+        <div class="peak-hours-chart">
+          @for (h of d.peakHours; track h.hour) {
+            <div class="peak-col" [title]="h.label + ' hrs · ' + h.ordersCount + ' pedido(s)'">
+              <span class="peak-count">{{ h.ordersCount }}</span>
+              <div class="peak-track">
+                <div class="peak-fill" [style.height.%]="barHeightPercent(h.ordersCount, maxPeakOrders())"></div>
+              </div>
+              <span class="peak-label">{{ h.label }}</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-note">Sin actividad horaria registrada en este periodo.</p>
+      }
+
+      @if (d.lowStockAlerts.length) {
+        <div class="low-stock-box">
+          <div class="low-stock-head">
+            <h3>Productos bajo mínimo ({{ d.lowStockAlerts.length }})</h3>
+            @if (api.hasModule('INVENTORY')) {
+              <a routerLink="/app/inventory">Ir a Inventario →</a>
+            }
+          </div>
+          @for (item of d.lowStockAlerts; track item.productId) {
+            <div class="low-stock-row">
+              <span>{{ item.productName }}</span>
+              <strong>{{ item.quantityOnHand | number:'1.0-2' }} / mín {{ item.reorderLevel | number:'1.0-2' }} {{ item.unitCode }}</strong>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+}

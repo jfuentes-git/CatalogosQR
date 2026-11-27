@@ -1,0 +1,541 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">PUNTO DE COBRO · HORECA</span>
+    <h1>Caja</h1>
+    <p>Registra cobros independientes (efectivo, terminal o transferencia), imprime comprobantes y consulta tu corte del día.</p>
+  </div>
+  @if (api.hasModule('CASHIER')) {
+    <div class="head-controls">
+      <select [(ngModel)]="selectedRegisterCode" (change)="refreshCutOnly()" aria-label="Seleccionar caja física" class="register-select">
+        @for (reg of activeRegisters(); track reg.code) {
+          <option [value]="reg.code">{{ reg.name }} ({{ reg.code }})</option>
+        }
+      </select>
+      <input type="date" [(ngModel)]="cutDate" (change)="refreshCutOnly()" aria-label="Fecha de corte">
+      <button type="button" class="refresh-btn" (click)="load()">Actualizar</button>
+      @if (dailyCut(); as cut) {
+        @if (!cut.isRegisterClosed && !cut.activeOpenSession) {
+          <button type="button" class="cut-action-btn close-cut-btn" (click)="openCloseCutModal()">
+            📋 Generar corte de caja
+          </button>
+        }
+      }
+    </div>
+  }
+</section>
+
+@if (loading()) {
+  <div class="empty-state">Cargando caja…</div>
+} @else if (!api.hasModule('CASHIER')) {
+  <section class="locked-card">
+    <h2>Módulo de Caja no activo</h2>
+    <p>Tu negocio no tiene habilitado el módulo de Caja en este momento. Puedes activarlo desde Expansiones si está incluido en tu plan, o mejorar tu plan a Profesional o Premium.</p>
+    <div class="locked-actions">
+      <a routerLink="/app/modules" class="button">Ir a Expansiones</a>
+      <a routerLink="/app/subscription" class="button secondary">Ver planes</a>
+    </div>
+  </section>
+} @else {
+  @if (error()) { <div class="alert error" role="alert">{{ error() }}</div> }
+  @if (success()) { <div class="alert success" role="status">{{ success() }}</div> }
+
+  @if (registersOverview(); as regOv) {
+    <section class="registers-quota-bar" aria-label="Cuota de cajas del plan">
+      <div class="registers-quota-info">
+        <span class="quota-eyebrow">CAJAS FÍSICAS · PLAN {{ regOv.planName.toUpperCase() }}</span>
+        <div class="quota-numbers">
+          <strong>{{ regOv.activeRegisters }} / {{ regOv.registerLimit }}</strong>
+          <span>caja(s) activa(s) · <b>{{ regOv.availableRegisters }}</b> disponible(s) por crear</span>
+        </div>
+      </div>
+      <div class="registers-quota-actions">
+        @if (api.isTenantOwner()) {
+          <button type="button" class="manage-registers-btn" (click)="openRegistersModal()">
+            ⚙ Administrar cajas
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  @if (dailyCut(); as cut) {
+    @if (cut.isRegisterClosed && cut.latestClosedCut; as closedCut) {
+      <div class="session-banner closed" role="status">
+        <div>
+          <strong>🔒 Caja cerrada ({{ closedCut.registerCode }} · {{ closedCut.cutNumber }})</strong>
+          <p>
+            Corte cerrado el {{ closedCut.closedAtUtc | date:'dd/MM/yyyy HH:mm':'':'es-MX' }} hrs por {{ closedCut.closedByName || 'Cajero' }}.
+            No se permiten nuevos cobros en esta sesión. Para registrar un nuevo pedido o cobro, abre una nueva sesión de caja o selecciona otra caja disponible.
+          </p>
+        </div>
+        <div class="session-banner-actions">
+          <button type="button" class="cut-action-btn open-session-btn" (click)="openNewSessionModal()">🔓 Abrir nueva sesión de caja</button>
+        </div>
+      </div>
+    } @else if (cut.activeOpenSession; as openSession) {
+      @if (!openSession.isOwnedByCurrentUser) {
+        <div class="session-banner handover" role="status">
+          <div>
+            <strong>⚠ Sesión activa de otro cajero ({{ openSession.registerCode }} · {{ openSession.cutNumber }})</strong>
+            <p>
+              Esta caja tiene una sesión abierta a cargo de <strong>{{ openSession.activeCashierName || 'otro cajero' }}</strong>.
+              No se generará otra sesión; usa el flujo de entrega de responsabilidad para continuar cobrando en esta sesión.
+            </p>
+          </div>
+          <button type="button" class="cut-action-btn handover-btn" (click)="openHandoverModal()">🤝 Continuar sesión (entrega de turno)</button>
+        </div>
+      } @else {
+        <div class="session-banner open" role="status">
+          <div>
+            <strong>🟢 Sesión activa ({{ openSession.registerCode }} · {{ openSession.cutNumber }})</strong>
+            <p>
+              Cajero responsable: {{ openSession.activeCashierName || 'Actual' }} ·
+              Cobros de esta sesión: <strong>{{ cut.currentSessionPaidOrdersCount ?? 0 }}</strong>
+              ({{ (cut.currentSessionTotalPaidAmount ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }})
+            </p>
+          </div>
+          <button type="button" class="cut-action-btn close-cut-btn" (click)="openCloseCutModal()">📋 Cerrar sesión y generar corte</button>
+        </div>
+      }
+    }
+
+    <section class="cut-summary" aria-label="Resumen consolidado del día">
+      <div class="cut-card highlight">
+        <small>CONSOLIDADO COBRADO DEL DÍA</small>
+        <strong>{{ cut.totalPaidAmount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        <span>Base: {{ cut.subtotalWithoutTax | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }} · IVA 16%: {{ cut.tax16Included | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</span>
+      </div>
+      <div class="cut-card">
+        <small>TICKETS DEL DÍA</small>
+        <strong>{{ cut.paidOrdersCount }} cobrado(s)</strong>
+        <span>{{ cut.unpaidOrdersCount }} pendiente(s) por cobrar</span>
+      </div>
+      <div class="cut-card">
+        <small>DESGLOSE POR MÉTODO</small>
+        <div class="method-breakdown">
+          @for (m of cut.byMethod; track m.method) {
+            <div><span>{{ methodLabel(m.method) }} ({{ m.count }})</span><b>{{ m.totalAmount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</b></div>
+          }
+        </div>
+      </div>
+      <div class="cut-card">
+        <small>ARQUEO DE GAVETA (SESIÓN ACTUAL)</small>
+        <div class="float-row">
+          <label for="cash-float">Fondo inicial</label>
+          <input id="cash-float" type="number" min="0" step="10" [(ngModel)]="initialFloat" [disabled]="!!cut.isRegisterClosed">
+        </div>
+        <div class="drawer-expected">
+          <span>Esperado en caja:</span>
+          <strong>{{ expectedDrawerCash() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+      </div>
+    </section>
+
+    @if (cut.cutsHistory?.length) {
+      <section class="cuts-history-card" aria-label="Cortes de caja cerrados del día">
+        <div class="cuts-history-head">
+          <div>
+            <small>TRAZABILIDAD FINANCIERA · {{ cut.registerCode }}</small>
+            <h3>Cortes cerrados del día ({{ cut.cutsHistory!.length }})</h3>
+          </div>
+          <span>Cada corte es independiente; el consolidado superior suma todos sin duplicar ventas.</span>
+        </div>
+        <div class="cuts-history-list">
+          @for (h of cut.cutsHistory!; track h.id) {
+            <div class="cut-history-row">
+              <div>
+                <strong>{{ h.cutNumber }}</strong>
+                <small>{{ h.closedAtUtc | date:'dd/MM/yyyy HH:mm':'':'es-MX' }} hrs · {{ h.closedByName || 'Cajero' }} · {{ h.paidOrdersCount }} ticket(s)</small>
+              </div>
+              <div class="cut-history-amounts">
+                <b>{{ h.totalPaidAmount | currency:h.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b>
+                <small [class.diff-neg]="h.cashDifference < 0" [class.diff-pos]="h.cashDifference > 0">
+                  Dif. efectivo: {{ h.cashDifference > 0 ? '+' : '' }}{{ h.cashDifference | currency:h.currency:'symbol-narrow':'1.2-2':'es-MX' }}
+                </small>
+              </div>
+              <button type="button" class="print-cut-mini-btn" (click)="printCutReceipt(h)">🖨️ Imprimir</button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+
+  <div class="cashier-toolbar">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" [class.active]="activeTab() === 'unpaid'" (click)="switchTab('unpaid')">
+        Por cobrar
+      </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'paid'" (click)="switchTab('paid')">
+        Cobrados
+      </button>
+    </div>
+    <form class="search-box" (ngSubmit)="load()">
+      <input type="search" name="search" [(ngModel)]="searchTerm" placeholder="Buscar folio, cliente, mesa o teléfono…">
+      <button type="submit">Buscar</button>
+    </form>
+  </div>
+
+  <div class="pos-workspace">
+    <section class="orders-column" aria-label="Listado de pedidos">
+      @if (!orders().length) {
+        <div class="empty-list">
+          <strong>{{ activeTab() === 'unpaid' ? 'No hay pedidos pendientes por cobrar' : 'No hay pedidos cobrados' }}</strong>
+          <p>{{ activeTab() === 'unpaid' ? 'Los nuevos pedidos del catálogo aparecerán aquí automáticamente.' : 'Registra un cobro en la pestaña Por cobrar para verlo aquí.' }}</p>
+        </div>
+      } @else {
+        @for (order of orders(); track order.id) {
+          <button type="button" class="pos-order-row" [class.selected]="selectedOrderId() === order.id" (click)="selectOrder(order)">
+            <div class="row-top">
+              <strong>{{ order.orderNumber }}</strong>
+              <span class="pay-badge" [class.paid]="order.paymentStatus === 'Paid'">
+                {{ order.paymentStatus === 'Paid' ? '• Pagado' : 'Por cobrar' }}
+              </span>
+            </div>
+            <div class="row-mid">
+              <span>{{ order.customerName }}</span>
+              <b>{{ order.subtotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b>
+            </div>
+            <div class="row-bot">
+              <span>{{ fulfillmentLabel(order.fulfillmentType) }}@if (order.tableNumber) { · Mesa {{ order.tableNumber }} }</span>
+              <small>{{ order.placedAtUtc | date:'dd/MM/yyyy HH:mm':'':'es-MX' }} hrs · {{ orderStatusLabel(order.status) }}</small>
+            </div>
+          </button>
+        }
+      }
+    </section>
+
+    <section class="checkout-column" aria-label="Detalle y registro de cobro">
+      @if (selectedOrder(); as order) {
+        <div class="checkout-card">
+          <div class="checkout-header">
+            <div>
+              <span class="eyebrow">{{ fulfillmentLabel(order.fulfillmentType) }}@if (order.tableNumber) { · MESA {{ order.tableNumber }} }</span>
+              <h2>{{ order.orderNumber }}</h2>
+              <p>{{ order.customerName }} · {{ order.customerPhone }}</p>
+            </div>
+            <div class="checkout-header-actions">
+              <span class="pay-badge large" [class.paid]="order.paymentStatus === 'Paid'">
+                {{ order.paymentStatus === 'Paid' ? '• PAGADO' : 'PENDIENTE DE COBRO' }}
+              </span>
+              <button type="button" class="print-ticket-header-btn" (click)="printOrderTicket(order)" title="Imprimir ticket de venta">
+                🧾 Imprimir ticket
+              </button>
+            </div>
+          </div>
+
+          <div class="checkout-items">
+            @for (item of order.items; track item.productId) {
+              <div class="checkout-item">
+                <span><b>{{ item.quantity | number:'1.0-4' }} ×</b> {{ item.productName }}</span>
+                <strong>{{ item.lineTotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+              </div>
+            }
+          </div>
+
+          @if (order.notes) {
+            <div class="checkout-note"><strong>Notas:</strong> {{ order.notes }}</div>
+          }
+
+          <div class="checkout-totals">
+            <div><span>Subtotal (base)</span><span>{{ subtotalWithoutTax(order.subtotal) | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</span></div>
+            <div><span>IVA (16 % incluido)</span><span>{{ tax16Amount(order.subtotal) | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</span></div>
+            <div class="grand-total"><strong>Total a cobrar</strong><strong>{{ order.subtotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          </div>
+
+          @if (order.paymentStatus !== 'Paid') {
+            <div class="payment-panel">
+              <h3>Método de pago del cliente</h3>
+              <div class="method-grid">
+                <button type="button" [class.active]="selectedMethod === 0" (click)="setMethod(0, order)">💵 Efectivo</button>
+                <button type="button" [class.active]="selectedMethod === 1" (click)="setMethod(1, order)">💳 Terminal / Tarjeta</button>
+                <button type="button" [class.active]="selectedMethod === 2" (click)="setMethod(2, order)">🏦 Transferencia</button>
+                <button type="button" [class.active]="selectedMethod === 3" (click)="setMethod(3, order)">🧾 Otro</button>
+              </div>
+
+              @if (selectedMethod === 0) {
+                <div class="cash-box">
+                  <label>
+                    <span>Efectivo recibido</span>
+                    <input type="number" min="0" step="1" [(ngModel)]="amountReceived">
+                  </label>
+                  <div class="quick-cash">
+                    <button type="button" (click)="setExactCash(order)">Exacto</button>
+                    <button type="button" (click)="setQuickCash(100)">$100</button>
+                    <button type="button" (click)="setQuickCash(200)">$200</button>
+                    <button type="button" (click)="setQuickCash(500)">$500</button>
+                  </div>
+                  <div class="change-display" [class.insufficient]="amountReceived < order.subtotal">
+                    <span>Cambio a entregar</span>
+                    @if (amountReceived < order.subtotal) {
+                      <strong>Monto insuficiente</strong>
+                    } @else {
+                      <strong>{{ changeAmount(order) | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <label class="ref-field">
+                  <span>Referencia / Últimos 4 dígitos de voucher (opcional)</span>
+                  <input type="text" maxlength="100" [(ngModel)]="paymentReference" placeholder="Ej. AUTH-4421 o folio">
+                </label>
+              }
+
+              <label class="ref-field">
+                <span>Nota interna de caja (opcional)</span>
+                <input type="text" maxlength="500" [(ngModel)]="paymentNote" placeholder="Observación del cobro">
+              </label>
+
+              <button type="button" class="button pay-submit-btn" [disabled]="!canSubmitPayment(order)" (click)="submitPayment(order)">
+                {{ busyPay() ? 'Registrando cobro…' : 'Registrar cobro' }}
+              </button>
+              @if (dailyCut()?.isRegisterClosed) {
+                <div class="delivered-required-alert" role="status">
+                  La caja <strong>{{ selectedRegisterCode }}</strong> está cerrada. Pulsa <strong>Abrir nueva sesión de caja</strong> para registrar nuevos cobros sin alterar el corte anterior.
+                </div>
+              } @else if (isBlockedByOtherCashier()) {
+                <div class="delivered-required-alert" role="status">
+                  La sesión activa pertenece a <strong>{{ dailyCut()?.activeOpenSession?.activeCashierName || 'otro cajero' }}</strong>. Realiza la <strong>entrega de responsabilidad</strong> para cobrar en esta caja.
+                </div>
+              } @else if (!isOrderPayable(order)) {
+                <div class="delivered-required-alert" role="status">
+                  @if (order.fulfillmentType === 'DineIn') {
+                    Este pedido es de <strong>consumo en el negocio</strong> y está en estado <strong>{{ orderStatusLabel(order.status) }}</strong>. Solo se habilita el cobro cuando ha sido marcado como <strong>Entregado</strong>.
+                  } @else {
+                    El pedido se encuentra en estado <strong>{{ orderStatusLabel(order.status) }}</strong>. Para entrega a domicilio o recolección, el cobro se habilita a partir del estado <strong>Listo</strong>.
+                  }
+                </div>
+              } @else if (order.status !== 'Delivered') {
+                <div class="open-order-notice" role="status">
+                  <strong>Aviso:</strong> Este pedido está en estado <strong>{{ orderStatusLabel(order.status) }}</strong>. Al cobrarlo quedará pagado, pero <strong>permanecerá abierto en Pedidos hasta que se marque como Entregado</strong>.
+                </div>
+              }
+            </div>
+          } @else if (order.payment; as pay) {
+            <div class="paid-summary">
+              @if (order.status !== 'Delivered') {
+                <div class="open-order-notice" role="status">
+                  <strong>Pedido pagado y aún abierto:</strong> Recuerda marcarlo como <strong>Entregado</strong> en el módulo de Pedidos al completar la entrega.
+                </div>
+              }
+              <div><span>Método registrado</span><strong>{{ methodLabel(pay.method) }}</strong></div>
+              <div><span>Fecha de cobro</span><strong>{{ pay.paidAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }} hrs</strong></div>
+              @if (pay.method === 'Cash') {
+                <div><span>Recibido</span><strong>{{ pay.amountReceived | currency:pay.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+                <div><span>Cambio entregado</span><strong>{{ pay.changeGiven | currency:pay.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+              }
+              @if (pay.reference) {
+                <div><span>Referencia</span><strong>{{ pay.reference }}</strong></div>
+              }
+              @if (pay.note) {
+                <div><span>Nota</span><strong>{{ pay.note }}</strong></div>
+              }
+              <button type="button" class="button print-ticket-cta" (click)="printOrderTicket(order)">
+                🧾 Imprimir ticket de venta
+              </button>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="checkout-placeholder">
+          <p>Selecciona un pedido de la lista para registrar su cobro o imprimir su comprobante.</p>
+        </div>
+      }
+    </section>
+  </div>
+
+  @if (showCloseCutModal() && dailyCut(); as cut) {
+    <div class="cut-modal-overlay" (click)="showCloseCutModal.set(false)" role="dialog" aria-modal="true" aria-labelledby="close-cut-title">
+      <div class="cut-modal" (click)="$event.stopPropagation()">
+        <div class="cut-modal-head">
+          <div>
+            <span class="eyebrow">CIERRE DE SESIÓN · {{ selectedRegisterCode }}</span>
+            <h3 id="close-cut-title">Generar corte de caja (Corte Z)</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="showCloseCutModal.set(false)">×</button>
+        </div>
+        <div class="cut-modal-summary">
+          <div><span>Tickets de esta sesión</span><strong>{{ cut.currentSessionPaidOrdersCount ?? 0 }}</strong></div>
+          <div><span>Total cobrado en esta sesión</span><strong>{{ (cut.currentSessionTotalPaidAmount ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          <div><span>Efectivo cobrado en esta sesión</span><strong>{{ (cut.currentSessionNetCash ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+        </div>
+        <label class="modal-field">
+          <span>Fondo inicial de gaveta</span>
+          <input type="number" min="0" step="10" [(ngModel)]="closeCutInitialFloat">
+        </label>
+        <div class="cut-modal-expected">
+          <span>Efectivo esperado en caja</span>
+          <strong>{{ closeCutExpectedCash() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <label class="modal-field">
+          <span>Efectivo contado físicamente</span>
+          <input type="number" min="0" step="1" [(ngModel)]="closeCutCountedCash">
+        </label>
+        <div class="cut-diff-box" [class.neg]="closeCutDifference() < 0" [class.pos]="closeCutDifference() > 0">
+          <span>Diferencia ({{ closeCutDifference() === 0 ? 'Cuadrado' : closeCutDifference() > 0 ? 'Sobrante' : 'Faltante' }})</span>
+          <strong>{{ closeCutDifference() > 0 ? '+' : '' }}{{ closeCutDifference() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <label class="modal-field">
+          <span>Observaciones del corte (opcional)</span>
+          <input type="text" maxlength="500" [(ngModel)]="closeCutNote" placeholder="Ej. Cierre turno vespertino sin novedades">
+        </label>
+        @if (cut.unpaidOrdersCount > 0) {
+          <div class="delivered-required-alert">
+            Nota: Existen <strong>{{ cut.unpaidOrdersCount }}</strong> pedido(s) pendientes por cobrar. Al cerrar el corte, esta caja quedará bloqueada hasta abrir una nueva sesión.
+          </div>
+        }
+        <div class="cut-modal-actions">
+          <button type="button" class="modal-cancel-btn" (click)="showCloseCutModal.set(false)">Cancelar</button>
+          <button type="button" class="button" [disabled]="busyCut()" (click)="confirmCloseCut()">
+            {{ busyCut() ? 'Cerrando corte…' : 'Cerrar caja y generar corte' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (showOpenSessionModal() && dailyCut(); as cut) {
+    <div class="cut-modal-overlay" (click)="showOpenSessionModal.set(false)" role="dialog" aria-modal="true" aria-labelledby="open-session-title">
+      <div class="cut-modal" (click)="$event.stopPropagation()">
+        <div class="cut-modal-head">
+          <div>
+            <span class="eyebrow">NUEVA SESIÓN · {{ selectedRegisterCode }}</span>
+            <h3 id="open-session-title">¿Abrir nueva sesión de caja?</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="showOpenSessionModal.set(false)">×</button>
+        </div>
+        <p class="modal-copy">
+          Se abrirá una <strong>nueva sesión de caja independiente</strong> vinculada a los cortes anteriores de hoy.
+          No se modificarán los cortes ya cerrados y el consolidado del día sumará todos los cortes sin duplicar ventas ni pagos.
+        </p>
+        @if (cut.cutsHistory?.length) {
+          <div class="previous-cuts-box">
+            <strong>Cortes existentes hoy en {{ selectedRegisterCode }}:</strong>
+            @for (prev of cut.cutsHistory!; track prev.id) {
+              <div class="previous-cut-item">
+                <span><b>{{ prev.cutNumber }}</b> · {{ prev.closedAtUtc | date:'dd/MM/yyyy HH:mm':'':'es-MX' }} · {{ prev.closedByName || 'Cajero' }}</span>
+                <strong>{{ prev.totalPaidAmount | currency:prev.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+              </div>
+            }
+          </div>
+        }
+        <label class="modal-field">
+          <span>Fondo inicial para la nueva sesión</span>
+          <input type="number" min="0" step="10" [(ngModel)]="openSessionInitialFloat">
+        </label>
+        <label class="modal-field">
+          <span>Motivo / nota de apertura (opcional)</span>
+          <input type="text" maxlength="500" [(ngModel)]="openSessionNote" placeholder="Ej. Llegó un pedido adicional después del cierre">
+        </label>
+        <div class="cut-modal-actions">
+          <button type="button" class="modal-cancel-btn" (click)="showOpenSessionModal.set(false)">Cancelar (mantener cerrada)</button>
+          <button type="button" class="button" [disabled]="busyCut()" (click)="confirmOpenNewSession()">
+            {{ busyCut() ? 'Abriendo sesión…' : 'Abrir nueva sesión de caja' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (showHandoverModal() && dailyCut()?.activeOpenSession; as openSession) {
+    <div class="cut-modal-overlay" (click)="showHandoverModal.set(false)" role="dialog" aria-modal="true" aria-labelledby="handover-title">
+      <div class="cut-modal" (click)="$event.stopPropagation()">
+        <div class="cut-modal-head">
+          <div>
+            <span class="eyebrow">ENTREGA DE RESPONSABILIDAD · {{ openSession.registerCode }}</span>
+            <h3 id="handover-title">Continuar sesión activa {{ openSession.cutNumber }}</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="showHandoverModal.set(false)">×</button>
+        </div>
+        <p class="modal-copy">
+          Existe una sesión abierta en <strong>{{ openSession.registerCode }}</strong> a cargo de <strong>{{ openSession.activeCashierName || 'otro cajero' }}</strong>.
+          Al confirmar, continuarás operando la misma sesión sin duplicarla y quedará registrado el arqueo rápido y el cambio de responsable.
+        </p>
+        <div class="cut-modal-expected">
+          <span>Efectivo esperado en gaveta al relevo</span>
+          <strong>{{ expectedDrawerCash() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <label class="modal-field">
+          <span>Efectivo contado físicamente al recibir (arqueo rápido)</span>
+          <input type="number" min="0" step="1" [(ngModel)]="handoverCountedCash">
+        </label>
+        <div class="cut-diff-box" [class.neg]="handoverDifference() < 0" [class.pos]="handoverDifference() > 0">
+          <span>Diferencia en el relevo ({{ handoverDifference() === 0 ? 'Cuadrado' : handoverDifference() > 0 ? 'Sobrante' : 'Faltante' }})</span>
+          <strong>{{ handoverDifference() > 0 ? '+' : '' }}{{ handoverDifference() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <label class="modal-field">
+          <span>Nota de entrega de turno (opcional)</span>
+          <input type="text" maxlength="500" [(ngModel)]="handoverNote" placeholder="Ej. Relevó turno de tarde con gaveta verificada">
+        </label>
+        <div class="cut-modal-actions">
+          <button type="button" class="modal-cancel-btn" (click)="showHandoverModal.set(false)">Cancelar</button>
+          <button type="button" class="button" [disabled]="busyCut()" (click)="confirmHandoverSession()">
+            {{ busyCut() ? 'Transfiriendo…' : 'Confirmar entrega de responsabilidad' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (showRegistersModal() && registersOverview(); as regOv) {
+    <div class="cut-modal-overlay" (click)="showRegistersModal.set(false)" role="dialog" aria-modal="true" aria-labelledby="registers-modal-title">
+      <div class="cut-modal" (click)="$event.stopPropagation()">
+        <div class="cut-modal-head">
+          <div>
+            <span class="eyebrow">CONFIGURACIÓN DE CAJAS · PLAN {{ regOv.planName.toUpperCase() }}</span>
+            <h3 id="registers-modal-title">Administrar cajas físicas</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="showRegistersModal.set(false)">×</button>
+        </div>
+
+        <div class="cut-modal-expected">
+          <span>Cajas activas: <strong>{{ regOv.activeRegisters }} de {{ regOv.registerLimit }}</strong></span>
+          <strong>{{ regOv.availableRegisters }} disponible(s)</strong>
+        </div>
+
+        @if (regOv.availableRegisters > 0) {
+          <form class="add-register-form" (ngSubmit)="createRegister()">
+            <input type="text" name="newRegisterName" [(ngModel)]="newRegisterName" maxlength="100" placeholder="Ej. Barra, Terraza, Domicilio…" required>
+            <button type="submit" class="button" [disabled]="busyCut() || !newRegisterName.trim()">+ Agregar caja</button>
+          </form>
+        } @else {
+          <div class="delivered-required-alert">
+            Alcanzaste el límite de <strong>{{ regOv.registerLimit }} caja(s) activa(s)</strong> de tu plan {{ regOv.planName }}. Desactiva una caja sin sesión abierta o mejora a <strong>Premium</strong> para habilitar hasta 10 cajas.
+          </div>
+        }
+
+        <div class="registers-manage-list">
+          @for (reg of regOv.registers; track reg.id) {
+            <div class="register-manage-row" [class.inactive]="!reg.isActive">
+              @if (editingRegisterId() === reg.id) {
+                <input type="text" [(ngModel)]="editingRegisterName" maxlength="100" class="rename-register-input">
+                <div class="register-row-actions">
+                  <button type="button" class="print-cut-mini-btn" (click)="saveRegisterName(reg)">Guardar</button>
+                  <button type="button" class="modal-cancel-btn" (click)="editingRegisterId.set(null)">Cancelar</button>
+                </div>
+              } @else {
+                <div>
+                  <strong>{{ reg.name }} <small>({{ reg.code }})</small></strong>
+                  <small>
+                    {{ reg.isActive ? 'Activa' : 'Inactiva' }}
+                    @if (reg.hasOpenSession) { · Sesión abierta ({{ reg.activeCashierName || 'Cajero' }}) }
+                  </small>
+                </div>
+                <div class="register-row-actions">
+                  <button type="button" class="print-cut-mini-btn" (click)="startRenameRegister(reg)">Renombrar</button>
+                  <button type="button" class="modal-cancel-btn" [disabled]="busyCut() || reg.hasOpenSession" (click)="toggleRegisterActive(reg)">
+                    {{ reg.isActive ? 'Desactivar' : 'Activar' }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="cut-modal-actions">
+          <button type="button" class="modal-cancel-btn" (click)="showRegistersModal.set(false)">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  }
+}

@@ -1,1 +1,24 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f4e9d2'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='24' cy='24' r='1.2' fill='#b9a17b' fill-opacity='.19'/><circle cx='93' cy='67' r='1.4' fill='#b9a17b' fill-opacity='.14'/><path d='M10 88 Q110 78 190 89 T380 86' fill='none' stroke='#b9a17b' stroke-opacity='.09'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fffbeb'/>
+      <stop offset='50%' stop-color='#fef3c7'/>
+      <stop offset='100%' stop-color='#fde68a'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Art Deco gold flourishes & sunbursts -->
+      <g stroke='#b45309' stroke-opacity='.4' stroke-width='1.8' fill='none'>
+        <path d='M100 0 A50 50 0 0 1 100 100 A50 50 0 0 0 100 200' stroke='#d97706' stroke-width='2'/>
+        <circle cx='100' cy='50' r='18' stroke='#f59e0b' stroke-width='2' fill='#f59e0b' fill-opacity='.18'/>
+        <circle cx='100' cy='150' r='18' stroke='#f59e0b' stroke-width='2' fill='#f59e0b' fill-opacity='.18'/>
+        <path d='M30 40 L50 20 L70 40 L50 60 Z' stroke='#d97706'/>
+        <path d='M150 140 L170 120 L190 140 L170 160 Z' stroke='#d97706'/>
+        <circle cx='50' cy='40' r='4' fill='#b45309' fill-opacity='.35'/>
+        <circle cx='170' cy='140' r='4' fill='#b45309' fill-opacity='.35'/>
+        <path d='M20 180 Q50 150 80 180 T140 180' stroke='#f59e0b' stroke-width='1.5' stroke-dasharray='4 2'/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

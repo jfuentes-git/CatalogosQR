@@ -49,6 +49,9 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
         if (products.Select(x => x.Currency).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
             throw new BusinessRuleException("El catálogo contiene monedas distintas y no se puede calcular el total del pedido.");
 
+        var deliveryFee = request.FulfillmentType == OrderFulfillmentType.Delivery
+            ? Math.Round(Math.Max(0m, request.DeliveryFee), 2, MidpointRounding.AwayFromZero)
+            : 0m;
         var placedAt = DateTime.UtcNow;
         var order = new Order
         {
@@ -57,7 +60,7 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
             Status = OrderStatus.PendingConfirmation, CustomerName = request.CustomerName.Trim(),
             CustomerPhone = NormalizeContact(request.CustomerPhone), FulfillmentType = request.FulfillmentType,
             DeliveryAddress = Clean(request.DeliveryAddress), TableNumber = Clean(request.TableNumber), Notes = Clean(request.Notes),
-            Currency = products[0].Currency, PlacedAtUtc = placedAt, IdempotencyKey = idempotencyKey.Trim()
+            Currency = products[0].Currency, DeliveryFee = deliveryFee, PlacedAtUtc = placedAt, IdempotencyKey = idempotencyKey.Trim()
         };
         var productById = products.ToDictionary(x => x.Id);
         var orderItems = requestedItems.Select(x =>
@@ -70,7 +73,7 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
                 Quantity = x.Quantity, LineTotal = product.Price * x.Quantity, CustomerNote = request.Items.First(i => i.ProductId == x.ProductId).CustomerNote?.Trim()
             };
         }).ToArray();
-        order.Subtotal = orderItems.Sum(x => x.LineTotal);
+        order.Subtotal = orderItems.Sum(x => x.LineTotal) + deliveryFee;
         db.Orders.Add(order);
         db.OrderItems.AddRange(orderItems);
         db.OrderStatusHistory.Add(new OrderStatusHistory
@@ -179,18 +182,68 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
     {
         EnsureTenantMemberAsync();
         var business = await db.Businesses.AsNoTracking().SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException("Negocio no encontrado.");
-        return new BusinessContactSummary(business.Name, business.WhatsAppNumber);
+        var design = await db.CatalogDesigns.AsNoTracking().Where(d => d.TenantId == TenantId && d.LogoAssetId != null).FirstOrDefaultAsync(ct)
+            ?? await db.CatalogDesigns.AsNoTracking().FirstOrDefaultAsync(d => d.TenantId == TenantId, ct);
+        var logoUrl = design?.LogoAssetId != null ? $"/api/catalogs/design-assets/{design.LogoAssetId}" : null;
+        return new BusinessContactSummary(
+            business.Name,
+            business.WhatsAppNumber,
+            business.Slug,
+            business.Description,
+            business.TimeZoneId,
+            business.DefaultCurrency,
+            business.FacebookUrl,
+            business.InstagramUrl,
+            business.TwitterUrl,
+            logoUrl,
+            design?.PrimaryColor,
+            business.StreetAddress,
+            business.Neighborhood,
+            business.City,
+            business.State,
+            business.PostalCode,
+            business.AddressReference);
     }
 
     public async Task<BusinessContactSummary> UpdateBusinessContactAsync(UpdateBusinessContactRequest request, CancellationToken ct)
     {
         EnsureTenantMemberAsync();
-        if (!tenant.CanManageCatalogDesign) throw new UnauthorizedAccessException("Solo el propietario del negocio puede cambiar el WhatsApp de pedidos.");
+        if (!tenant.CanManageCatalogDesign) throw new UnauthorizedAccessException("Solo el propietario del negocio puede cambiar los datos del negocio.");
         var business = await db.Businesses.SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException("Negocio no encontrado.");
         if (!string.IsNullOrWhiteSpace(request.BusinessName)) business.Name = request.BusinessName.Trim();
-        business.WhatsAppNumber = NormalizeWhatsAppNumber(request.WhatsAppNumber);
+        if (request.Description is not null) business.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        if (request.WhatsAppNumber is not null) business.WhatsAppNumber = NormalizeWhatsAppNumber(request.WhatsAppNumber);
+        if (request.FacebookUrl is not null) business.FacebookUrl = string.IsNullOrWhiteSpace(request.FacebookUrl) ? null : request.FacebookUrl.Trim();
+        if (request.InstagramUrl is not null) business.InstagramUrl = string.IsNullOrWhiteSpace(request.InstagramUrl) ? null : request.InstagramUrl.Trim();
+        if (request.TwitterUrl is not null) business.TwitterUrl = string.IsNullOrWhiteSpace(request.TwitterUrl) ? null : request.TwitterUrl.Trim();
+        if (request.StreetAddress is not null) business.StreetAddress = string.IsNullOrWhiteSpace(request.StreetAddress) ? null : request.StreetAddress.Trim();
+        if (request.Neighborhood is not null) business.Neighborhood = string.IsNullOrWhiteSpace(request.Neighborhood) ? null : request.Neighborhood.Trim();
+        if (request.City is not null) business.City = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim();
+        if (request.State is not null) business.State = string.IsNullOrWhiteSpace(request.State) ? null : request.State.Trim();
+        if (request.PostalCode is not null) business.PostalCode = string.IsNullOrWhiteSpace(request.PostalCode) ? null : request.PostalCode.Trim();
+        if (request.AddressReference is not null) business.AddressReference = string.IsNullOrWhiteSpace(request.AddressReference) ? null : request.AddressReference.Trim();
         await db.SaveChangesAsync(ct);
-        return new BusinessContactSummary(business.Name, business.WhatsAppNumber);
+        var design = await db.CatalogDesigns.AsNoTracking().Where(d => d.TenantId == TenantId && d.LogoAssetId != null).FirstOrDefaultAsync(ct)
+            ?? await db.CatalogDesigns.AsNoTracking().FirstOrDefaultAsync(d => d.TenantId == TenantId, ct);
+        var logoUrl = design?.LogoAssetId != null ? $"/api/catalogs/design-assets/{design.LogoAssetId}" : null;
+        return new BusinessContactSummary(
+            business.Name,
+            business.WhatsAppNumber,
+            business.Slug,
+            business.Description,
+            business.TimeZoneId,
+            business.DefaultCurrency,
+            business.FacebookUrl,
+            business.InstagramUrl,
+            business.TwitterUrl,
+            logoUrl,
+            design?.PrimaryColor,
+            business.StreetAddress,
+            business.Neighborhood,
+            business.City,
+            business.State,
+            business.PostalCode,
+            business.AddressReference);
     }
 
     private async Task DeductOrderStockAsync(Order order, CancellationToken ct)
@@ -254,17 +307,43 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
         if (orders.Count == 0) return [];
         var ids = orders.Select(x => x.Id).ToArray();
         var lines = await db.OrderItems.AsNoTracking().Where(x => ids.Contains(x.OrderId)).ToListAsync(ct);
-        return orders.Select(order => ToSummary(order, lines.Where(x => x.OrderId == order.Id).ToArray())).ToArray();
+        var productIds = lines.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).Distinct().ToArray();
+        var imagesByProduct = productIds.Length == 0
+            ? new Dictionary<Guid, Guid[]>()
+            : (await db.ProductImages.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == TenantId && productIds.Contains(x.ProductId))
+                .OrderByDescending(x => x.IsPrimary)
+                .ThenBy(x => x.SortOrder)
+                .Select(x => new { x.ProductId, x.Id })
+                .ToListAsync(ct))
+                .GroupBy(x => x.ProductId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToArray());
+
+        return orders.Select(order => ToSummary(order, lines.Where(x => x.OrderId == order.Id).ToArray(), imagesByProduct)).ToArray();
     }
 
-    private static OrderSummary ToSummary(Order order, IReadOnlyList<OrderItem> items) => new(
+    private static OrderSummary ToSummary(Order order, IReadOnlyList<OrderItem> items, IReadOnlyDictionary<Guid, Guid[]> imagesByProduct) => new(
         order.Id, order.OrderNumber, order.Status.ToString(), order.CustomerName, order.CustomerPhone, order.FulfillmentType.ToString(),
         order.DeliveryAddress, order.TableNumber, order.Notes, order.Currency, order.Subtotal, order.PlacedAtUtc,
         order.ConfirmedAtUtc, order.DeliveredAtUtc, order.StatusNote,
-        items.Select(x => new OrderItemSummary(x.ProductId ?? Guid.Empty, x.ProductNameSnapshot, x.SkuSnapshot, x.Quantity, x.UnitPrice, x.LineTotal, x.CustomerNote)).ToArray());
+        items.Select(x =>
+        {
+            var ids = x.ProductId.HasValue && imagesByProduct.TryGetValue(x.ProductId.Value, out var list) ? list : [];
+            return new OrderItemSummary(
+                x.ProductId ?? Guid.Empty,
+                x.ProductNameSnapshot,
+                x.SkuSnapshot,
+                x.Quantity,
+                x.UnitPrice,
+                x.LineTotal,
+                x.CustomerNote,
+                ids.Length > 0 ? ids[0] : null,
+                ids);
+        }).ToArray(),
+        order.PaymentStatus.ToString(), order.PaidAtUtc, order.DeliveryFee);
 
     private static PublicOrderReceipt ToReceipt(Order order, string? whatsappNumber) =>
-        new(order.Id, order.OrderNumber, order.Status.ToString(), order.Subtotal, order.Currency, whatsappNumber, order.PlacedAtUtc);
+        new(order.Id, order.OrderNumber, order.Status.ToString(), order.Subtotal, order.Currency, whatsappNumber, order.PlacedAtUtc, order.DeliveryFee);
 
     private async Task<bool> IsStockControlEnabledAsync(CancellationToken ct) =>
         await db.InventorySettings.AsNoTracking().AnyAsync(x => x.ControlStockEnabled, ct);

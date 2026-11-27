@@ -3,6 +3,8 @@ using CatalogosQR.Infrastructure;
 using CatalogosQR.Infrastructure.Identity;
 using CatalogosQR.Infrastructure.Persistence;
 using CatalogosQR.Infrastructure.Tenancy;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using CatalogosQR.Api.Security;
@@ -92,6 +94,38 @@ identityApi.AddEndpointFilter( async (invocation , next) =>
 
     if (HttpMethods.IsPost(http.Request.Method) && http.Request.Path.Equals("/api/identity/register" , StringComparison.OrdinalIgnoreCase))
         return Results.NotFound();
+
+    if (HttpMethods.IsPost(http.Request.Method) && http.Request.Path.Equals("/api/identity/login", StringComparison.OrdinalIgnoreCase))
+    {
+        var login = invocation.Arguments.OfType<LoginRequest>().FirstOrDefault();
+        if (login is not null && !string.IsNullOrWhiteSpace(login.Email) && !string.IsNullOrWhiteSpace(login.Password))
+        {
+            var userManager = http.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await userManager.FindByEmailAsync(login.Email.Trim());
+            if (user is not null && !user.IsPlatformAdmin && await userManager.CheckPasswordAsync(user, login.Password))
+            {
+                var db = http.RequestServices.GetRequiredService<CatalogosQrDbContext>();
+                var hasActive = await db.TenantUsers.IgnoreQueryFilters().AsNoTracking()
+                    .AnyAsync(x => x.UserId == user.Id && x.Status == 1, http.RequestAborted);
+                if (!hasActive)
+                {
+                    var hasDeactivated = await db.TenantUsers.IgnoreQueryFilters().AsNoTracking()
+                        .AnyAsync(x => x.UserId == user.Id && x.Status == 0, http.RequestAborted);
+                    var now = DateTime.UtcNow;
+                    var hasPendingInvite = !string.IsNullOrWhiteSpace(user.NormalizedEmail) &&
+                        await db.TenantInvitations.IgnoreQueryFilters().AsNoTracking()
+                            .AnyAsync(x => x.Email.ToUpper() == user.NormalizedEmail && x.AcceptedAtUtc == null && x.RevokedAtUtc == null && x.RejectedAtUtc == null && x.ExpiresAtUtc > now, http.RequestAborted);
+                    if (hasDeactivated && !hasPendingInvite)
+                    {
+                        return Results.Problem(
+                            statusCode: StatusCodes.Status403Forbidden,
+                            title: "Cuenta desactivada",
+                            detail: "Tu cuenta ha sido desactivada. Contacta al administrador del negocio para que reactive tu acceso.");
+                    }
+                }
+            }
+        }
+    }
 
     return await next(invocation);
 

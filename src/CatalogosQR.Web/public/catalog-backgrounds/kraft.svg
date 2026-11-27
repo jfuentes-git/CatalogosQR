@@ -1,1 +1,24 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#d4b58a'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='24' cy='24' r='1.2' fill='#75583d' fill-opacity='.19'/><circle cx='93' cy='67' r='1.4' fill='#75583d' fill-opacity='.14'/><path d='M10 88 Q110 78 190 89 T380 86' fill='none' stroke='#75583d' stroke-opacity='.09'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fed7aa'/>
+      <stop offset='50%' stop-color='#fdba74'/>
+      <stop offset='100%' stop-color='#fb923c'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Terracotta & Botanical artisan stamp motifs -->
+      <g stroke='#9a3412' stroke-opacity='.38' fill='#c2410c' fill-opacity='.25' stroke-linecap='round' stroke-linejoin='round'>
+        <circle cx='60' cy='60' r='26' fill='none' stroke-width='2.5' stroke-dasharray='5 3'/>
+        <path d='M60 42 v36 M46 60 h28' stroke-width='2'/>
+        <path d='M140 40 C130 60 145 85 165 75 C180 65 170 35 140 40 Z' stroke-width='2'/>
+        <path d='M150 45 L158 68' stroke-width='1.5'/>
+        <circle cx='140' cy='180' r='22' stroke-width='2.5'/>
+        <path d='M140 166 L144 176 L154 178 L147 185 L149 194 L140 190 L131 194 L133 185 L126 178 L136 176 Z' stroke-width='1.5' fill='#9a3412' fill-opacity='.35'/>
+        <path d='M40 160 Q20 200 50 220 T80 200' fill='none' stroke-width='2'/>
+        <circle cx='55' cy='195' r='4' fill='#9a3412' fill-opacity='.4'/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

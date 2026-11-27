@@ -1,25 +1,467 @@
-<header class="site-header wrap"><a class="brand" routerLink="/"><span class="brand-mark">c.</span><span>catálogos<span class="brand-light">qr</span></span></a><nav><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a routerLink="/faq">Preguntas frecuentes</a></nav><div class="header-actions"><a routerLink="/login" class="login-link">Iniciar sesión</a><a routerLink="/register" class="button button-small">Crear mi catálogo <span>↗</span></a></div></header>
-  <main><section class="hero wrap"><div class="hero-copy"><span class="eyebrow"><i></i> TU MENÚ, SIEMPRE A UN ESCANEO</span><h1>Un catálogo digital para que tu negocio <em>se vea bien.</em></h1><p class="hero-sub">Organiza tus productos y compártelos con un código QR. Tus clientes lo consultan desde su celular, sin descargar nada.</p><div class="hero-actions"><a routerLink="/register" class="button">Empieza gratis <span>→</span></a><a href="#como-funciona" class="text-action">Descubre cómo funciona <span>↓</span></a></div><div class="hero-note"><span class="check">✓</span> Sin tarjeta · Configuración sencilla</div></div><div class="hero-art" aria-label="Vista previa ilustrativa de un catálogo digital"><div class="sun-shape"></div><div class="phone"><div class="phone-camera"></div><div class="phone-screen"><div class="demo-brand">buen día <span>☀</span></div><div class="demo-cover"></div><div class="demo-title">Un buen día empieza aquí</div><div class="demo-caption">Hecho fresco, para ti.</div><div class="demo-tabs"><b>Favoritos</b><span>Pan dulce</span><span>Bebidas</span></div><div class="demo-item"><div class="demo-food food-one"></div><div><strong>Rol de canela</strong><small>Suave, recién horneado</small><b>$ 48</b></div></div><div class="demo-item"><div class="demo-food food-two"></div><div><strong>Latte de la casa</strong><small>Espresso y leche cremosa</small><b>$ 62</b></div></div></div></div><div class="float-card"><span class="qr-swatch">▦</span><div><strong>Tu QR, listo</strong><small>Para imprimir y compartir</small></div><span class="float-arrow">↗</span></div><div class="art-note">Una mejor manera de mostrar lo que haces.</div></div></section>
-  <section class="trust-band"><div class="wrap trust-inner"><span>Hecho para negocios que cuidan los detalles</span><div><b>01</b> Configura tu catálogo</div><div><b>02</b> Comparte tu código QR</div><div><b>03</b> Actualiza cuando quieras</div></div></section>
-  <section id="como-funciona" class="section wrap"><div class="section-heading"><span class="eyebrow">FÁCIL DESDE EL PRIMER DÍA</span><h2>De tus productos a un QR<br><em>en unos cuantos pasos.</em></h2><p>Tu catálogo vive en línea y se puede abrir desde cualquier teléfono.</p></div><div class="steps"><article><span class="step-num">01</span><div class="step-icon mint">✎</div><h3>Crea tu cuenta</h3><p>Registra tu negocio y empieza con el plan gratuito.</p></article><article><span class="step-num">02</span><div class="step-icon peach">▤</div><h3>Arma tu catálogo</h3><p>{{ howToStartText() }}</p></article><article><span class="step-num">03</span><div class="step-icon lavender">⌗</div><h3>Compártelo con un QR</h3><p>Publica tu catálogo y comparte el enlace o descarga el QR.</p></article></div></section>
-  <section id="planes" class="plans-band"><div class="wrap plans-inner"><div><span class="eyebrow">EMPIEZA A TU RITMO</span><h2>Empieza gratis.<br><em>Crece cuando quieras.</em></h2><p>Precios publicados en dólares, con IVA incluido. Al solicitar el pago, el total se convierte a pesos mexicanos con el tipo de cambio vigente.</p><a routerLink="/register" class="button">Crear mi cuenta <span>→</span></a></div><div class="public-plan-grid">
-    <article class="plan-card free-plan-card"><div class="plan-top"><span>PARA EMPEZAR</span><span class="plan-free">Gratis</span></div><h3>Un catálogo listo para compartir.</h3><p class="plan-description">Publica tus productos, comparte tu QR y empieza a mostrar tu negocio en línea.</p><ul><li>1 catálogo digital</li><li>1 categoría</li><li>{{ productLimitText() }}</li><li>1 usuario administrador</li><li>Código QR con identificación de CatálogosQR</li></ul><a routerLink="/register" class="outline-button">Comenzar gratis <span>↗</span></a></article>
-    @for (plan of paidPlans(); track plan.code) {
-      <article class="plan-card" [class.plan-premium-card]="plan.code === 'PREMIUM'"><div class="plan-top"><span>{{ plan.name }}</span><span class="plan-price">${{ plan.price }} {{ plan.currency }} / mes</span></div>
-        <h3>{{ plan.code === 'STANDARD' ? 'Más categorías y pedidos.' : plan.code === 'PROFESSIONAL' ? 'Más espacio y control.' : 'La experiencia completa.' }}</h3>
-        <p class="plan-description">{{ plan.code === 'STANDARD' ? 'Atiende solicitudes de pedido y organiza más productos en un catálogo.' : plan.code === 'PROFESSIONAL' ? 'Administra varios catálogos y elige si quieres activar pedidos o control de inventario.' : 'Lleva tu operación completa y adapta la imagen del catálogo a la identidad de tu negocio.' }}</p>
-        <ul>
-          <li>{{ plan.catalogLimit < 0 ? 'Catálogos ilimitados' : plan.catalogLimit + (plan.catalogLimit === 1 ? ' catálogo digital' : ' catálogos digitales') }}</li>
-          <li>{{ plan.categoryLimit < 0 ? 'Categorías ilimitadas por catálogo' : plan.categoryLimit + ' categorías por catálogo' }}</li>
-          <li>{{ plan.productLimit < 0 ? 'Productos ilimitados por catálogo' : plan.productLimit + ' productos por catálogo' }}</li>
-          <li>{{ plan.userLimit }} {{ plan.userLimit === 1 ? 'usuario' : 'usuarios' }} para el negocio</li>
-          <li>Impresión del catálogo en PDF incluida</li>
-          @for (module of plan.availableModules; track module) {<li>Módulo de {{ module === 'ORDERS' ? 'pedidos' : 'inventario' }} disponible para activar</li>}
-          @if (plan.code === 'PREMIUM') {<li>Personalización del catálogo: colores, tipografía, logotipo, temas y fondos</li>}
-        </ul>
-        <a routerLink="/register" class="outline-button">Elegir plan <span>↗</span></a><small>IVA incluido. El pago se realiza en pesos mexicanos según el tipo de cambio vigente.</small>
+<header class="site-header wrap">
+  <a class="brand" routerLink="/">
+    <span class="brand-mark">c.</span>
+    <span>catálogos<span class="brand-light">qr</span></span>
+  </a>
+  <nav aria-label="Navegación principal">
+    <a href="#modulos">Módulos</a>
+    <a href="#dashboard-bi">Dashboard BI</a>
+    <a href="#asistente-ia">Soporte IA</a>
+    <a href="#planes">Planes</a>
+    <a routerLink="/docs">Ayuda</a>
+  </nav>
+  <div class="header-actions">
+    <a routerLink="/login" class="login-link">Iniciar sesión</a>
+    <a routerLink="/register" class="button button-small">Crear cuenta gratis <span>→</span></a>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <span class="eyebrow"><i></i> SOFTWARE PARA RESTAURANTES, CAFETERÍAS Y COMERCIOS</span>
+      <h1>Tu menú QR, pedidos, caja e inventario <em>en un solo lugar.</em></h1>
+      <p class="hero-sub">
+        Publica tu catálogo digital con la identidad de tu marca y administra tu operación diaria: pedidos en mesa o a domicilio con mapa, comandas, stock automático, múltiples cajas y métricas en tiempo real.
+      </p>
+      <div class="hero-actions">
+        <a routerLink="/register" class="button">Empezar gratis <span>→</span></a>
+        <a href="#planes" class="text-action">Ver planes y módulos <span>↓</span></a>
+      </div>
+      <div class="hero-trust">
+        <span><b class="check">✓</b> Sin tarjeta para comenzar</span>
+        <span><b class="check">✓</b> Personalización desde el plan Gratis</span>
+        <span><b class="check">✓</b> Asistente con IA y soporte en WhatsApp</span>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-label="Vista previa ilustrativa de un menú digital QR">
+      <div class="sun-shape"></div>
+      <div class="phone">
+        <div class="phone-camera"></div>
+        <div class="phone-screen">
+          <div class="demo-brand">buen día <span>☀</span></div>
+          <div class="demo-cover"></div>
+          <div class="demo-title">Un buen día empieza aquí</div>
+          <div class="demo-caption">Hecho fresco, para ti.</div>
+          <div class="demo-tabs"><b>Favoritos</b><span>Pan dulce</span><span>Bebidas</span></div>
+          <div class="demo-item">
+            <div class="demo-food food-one"></div>
+            <div><strong>Rol de canela</strong><small>Suave, recién horneado</small><b>$ 48</b></div>
+          </div>
+          <div class="demo-item">
+            <div class="demo-food food-two"></div>
+            <div><strong>Latte de la casa</strong><small>Espresso y leche cremosa</small><b>$ 62</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="float-card">
+        <span class="qr-swatch" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+        </span>
+        <div>
+          <strong>Tu QR, listo para mesa o entrega</strong>
+          <small>Escaneo directo, sin instalar apps</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTORES (SEO & RELEVANCIA) -->
+  <section class="sectors-band" aria-label="Giros compatibles">
+    <div class="wrap sectors-inner">
+      <span class="sectors-label">Diseñado para operar negocios reales</span>
+      <div class="sectors-pills">
+        @for (sector of sectors; track sector) {
+          <span>{{ sector }}</span>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- CÓMO FUNCIONA -->
+  <section id="como-funciona" class="section wrap">
+    <div class="section-heading">
+      <span class="eyebrow">IMPLEMENTACIÓN SIN FRICCIÓN</span>
+      <h2>De tu lista de productos a una operación <em>ordenada.</em></h2>
+      <p>Comienza con tu catálogo digital en minutos y activa módulos operativos conforme crece tu demanda.</p>
+    </div>
+    <div class="steps">
+      <article>
+        <span class="step-num">01</span>
+        <div class="step-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </div>
+        <h3>Arma y personaliza tu catálogo</h3>
+        <p>{{ howToStartText() }}</p>
       </article>
-    }
-  </div></div></section>
-  <section class="premium-design-band"><div class="wrap premium-design-inner"><div class="step-icon mint premium-design-mark">✦</div><div><span class="eyebrow">UNA IMAGEN QUE HABLA DE TU NEGOCIO</span><h2>Tu catálogo digital, personalizado con tu marca.</h2><p>Con Premium puedes adaptar colores, tipografía, estilo y logo para que cada visita se sienta parte de tu negocio.</p></div><a routerLink="/register" class="outline-button">Conoce CatálogosQR <span>→</span></a></div></section>  <section class="closing wrap"><div class="closing-card"><div><span class="eyebrow">TU PRÓXIMO CLIENTE ESTÁ A UN ESCANEO</span><h2>¿Listo para mostrar<br>lo que hace especial<br><em>a tu negocio?</em></h2><a routerLink="/register" class="button light-button">Crea tu catálogo gratis <span>→</span></a></div><div class="closing-mark">c<span>.</span></div></div></section></main>
-  <footer class="site-footer wrap"><a class="brand" routerLink="/"><span class="brand-mark">c.</span><span>catálogos<span class="brand-light">qr</span></span></a><div><a routerLink="/docs">Documentación</a><a routerLink="/faq">Preguntas frecuentes</a><a routerLink="/support">Soporte</a></div><small>© 2026 CatálogosQR</small></footer>
+      <article>
+        <span class="step-num">02</span>
+        <div class="step-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h7v7h-7z"/></svg>
+        </div>
+        <h3>Publica tu QR y recibe pedidos</h3>
+        <p>Comparte el enlace o imprime tu QR. Tus clientes ordenan en mesa, para recoger o a domicilio con mapa interactivo.</p>
+      </article>
+      <article>
+        <span class="step-num">03</span>
+        <div class="step-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </div>
+        <h3>Controla caja, stock y ventas</h3>
+        <p>Descuenta inventario al aceptar, cobra en múltiples cajas con cortes Z auditables y revisa tus KPIs en tiempo real.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- MÓDULOS OPERATIVOS -->
+  <section id="modulos" class="modules-band">
+    <div class="wrap">
+      <div class="section-heading">
+        <span class="eyebrow">ECOSISTEMA MODULAR</span>
+        <h2>Cada área de tu negocio, <em>conectada y bajo control.</em></h2>
+        <p>Activa solo los módulos que tu operación requiere. Sin interfaces saturadas ni herramientas desconectadas.</p>
+      </div>
+
+      <div class="modules-grid">
+        <article class="module-card">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            </span>
+            <span class="plan-pill">Estándar · Profesional · Premium</span>
+          </div>
+          <h3>Pedidos, comandas y envíos con mapa</h3>
+          <p>Recibe solicitudes en mesa, recolección o entrega a domicilio con ubicación en mapa, costo de envío, desglose de IVA 16 %, notas por platillo y comandas para cocina.</p>
+        </article>
+
+        <article class="module-card">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+            </span>
+            <span class="plan-pill accent">Profesional (2 cajas) · Premium (10 cajas)</span>
+          </div>
+          <h3>Caja POS, múltiples cajas y Cortes Z</h3>
+          <p>Registra cobros en efectivo, terminal o transferencia, imprime tickets, administra varias cajas físicas, realiza entregas de turno con arqueo rápido y genera cortes independientes sin duplicar ventas.</p>
+        </article>
+
+        <article class="module-card">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            </span>
+            <span class="plan-pill accent">Profesional · Premium</span>
+          </div>
+          <h3>Control de inventario y alertas</h3>
+          <p>Controla existencias por SKU, registra entradas, salidas y ajustes con historial, recibe alertas de stock bajo y activa el descuento automático al aceptar pedidos.</p>
+        </article>
+
+        <article class="module-card">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <span class="plan-pill accent">Profesional (5) · Premium (10 usuarios)</span>
+          </div>
+          <h3>Equipo y roles por módulo</h3>
+          <p>Invita a tu personal y crea roles a la medida (cajero, cocina, mesero, almacén) para que cada persona vea exclusivamente los módulos y guías que necesita.</p>
+        </article>
+
+        <article class="module-card module-wide">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/></svg>
+            </span>
+            <span class="plan-pill">Todos los planes · PDF en planes pagados</span>
+          </div>
+          <h3>Catálogos personalizables con tu marca desde el plan Gratis</h3>
+          <p>Adapta colores, tipografía, logotipo, temas y fondos a la identidad de tu negocio, gestiona múltiples fotos por producto con SKU autogenerado y descarga tu carta en PDF o código QR listo para imprimir.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SPOTLIGHT 1: DASHBOARD BI -->
+  <section id="dashboard-bi" class="spotlight-band wrap">
+    <div class="spotlight-card light-spotlight">
+      <div class="spotlight-copy">
+        <span class="eyebrow">INTELIGENCIA DE NEGOCIO · DASHBOARD BI</span>
+        <h2>Decisiones claras con los <em>números reales</em> de tu negocio.</h2>
+        <p class="spotlight-lead">
+          Deja de adivinar qué platillos dejan más margen o a qué hora necesitas más personal. Nuestro Dashboard BI convierte tus pedidos, cobros e inventario en indicadores ejecutivos fáciles de interpretar.
+        </p>
+        <div class="spotlight-list">
+          <div class="spotlight-item">
+            <span class="item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>
+            </span>
+            <div>
+              <strong>Ingresos, ticket promedio y comparativo por periodo</strong>
+              <p>Analiza Hoy, 7, 30 o 90 días y mide al instante tu crecimiento contra el periodo anterior.</p>
+            </div>
+          </div>
+          <div class="spotlight-item">
+            <span class="item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+            </span>
+            <div>
+              <strong>Top productos estrella, horas pico y canales</strong>
+              <p>Identifica qué se vende más, en qué horarios y cómo se distribuyen mesa, recolección y domicilio.</p>
+            </div>
+          </div>
+          <div class="spotlight-item">
+            <span class="item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            </span>
+            <div>
+              <strong>Control financiero y alertas accionables</strong>
+              <p>Detecta pedidos entregados sin cobrar en Caja, productos bajo mínimo y clientes recurrentes.</p>
+            </div>
+          </div>
+        </div>
+        <div class="spotlight-actions">
+          <a routerLink="/register" class="button">Probar Dashboard BI <span>→</span></a>
+          <span class="plan-caption">Incluido en planes Profesional y Premium</span>
+        </div>
+      </div>
+
+      <!-- VISTA REALISTA DE DASHBOARD BI -->
+      <div class="bi-preview" aria-label="Vista ilustrativa del Dashboard BI de CatálogosQR">
+        <div class="bi-preview-head">
+          <div>
+            <small>RESUMEN EJECUTIVO</small>
+            <strong>Últimos 30 días</strong>
+          </div>
+          <span class="bi-live-pill">Actualizado en vivo</span>
+        </div>
+
+        <div class="bi-kpi-row">
+          <div class="bi-kpi primary">
+            <small>INGRESOS TOTALES</small>
+            <strong>$48,620</strong>
+            <span class="delta-up">+18.4 % vs periodo ant.</span>
+          </div>
+          <div class="bi-kpi">
+            <small>TICKET PROMEDIO</small>
+            <strong>$245.50</strong>
+            <span>198 pedidos válidos</span>
+          </div>
+          <div class="bi-kpi">
+            <small>RECURRENCIA</small>
+            <strong>42 %</strong>
+            <span>Clientes que vuelven</span>
+          </div>
+        </div>
+
+        <div class="bi-chart-box">
+          <div class="bi-box-head">
+            <span>Tendencia de ventas diarias</span>
+            <b>Domicilio 46 % · Mesa 34 % · Recolección 20 %</b>
+          </div>
+          <svg viewBox="0 0 320 110" class="bi-svg-chart" role="img" aria-label="Gráfica de tendencia de ventas">
+            <line x1="0" y1="25" x2="320" y2="25" stroke="#e8efec" stroke-width="1"/>
+            <line x1="0" y1="55" x2="320" y2="55" stroke="#e8efec" stroke-width="1"/>
+            <line x1="0" y1="85" x2="320" y2="85" stroke="#e8efec" stroke-width="1"/>
+            <rect x="14" y="54" width="24" height="36" rx="5" fill="#bfe3d8"/>
+            <rect x="58" y="42" width="24" height="48" rx="5" fill="#9cd4c3"/>
+            <rect x="102" y="48" width="24" height="42" rx="5" fill="#bfe3d8"/>
+            <rect x="146" y="30" width="24" height="60" rx="5" fill="#59b49f"/>
+            <rect x="190" y="22" width="24" height="68" rx="5" fill="#0b8375"/>
+            <rect x="234" y="14" width="24" height="76" rx="5" fill="#0b8375"/>
+            <rect x="278" y="26" width="24" height="64" rx="5" fill="#59b49f"/>
+            <text x="26" y="104" text-anchor="middle" font-size="9" fill="#6f8386">Lun</text>
+            <text x="70" y="104" text-anchor="middle" font-size="9" fill="#6f8386">Mar</text>
+            <text x="114" y="104" text-anchor="middle" font-size="9" fill="#6f8386">Mié</text>
+            <text x="158" y="104" text-anchor="middle" font-size="9" fill="#6f8386">Jue</text>
+            <text x="202" y="104" text-anchor="middle" font-size="9" fill="#6f8386">Vie</text>
+            <text x="246" y="104" text-anchor="middle" font-size="9" fill="#143439" font-weight="700">Sáb</text>
+            <text x="290" y="104" text-anchor="middle" font-size="9" fill="#6f8386">Dom</text>
+          </svg>
+        </div>
+
+        <div class="bi-top-box">
+          <div class="bi-box-head">
+            <span>Productos estrella</span>
+            <span class="bi-warn-tag">2 productos bajo mínimo</span>
+          </div>
+          <div class="bi-bar-item">
+            <div><span>Torta al pastor</span><b>$14,220</b></div>
+            <div class="bi-bar-track"><i style="width: 84%"></i></div>
+          </div>
+          <div class="bi-bar-item">
+            <div><span>Combo Tacos (5 pzs)</span><b>$11,480</b></div>
+            <div class="bi-bar-track"><i style="width: 68%"></i></div>
+          </div>
+          <div class="bi-bar-item">
+            <div><span>Agua fresca 1 L</span><b>$6,940</b></div>
+            <div class="bi-bar-track"><i style="width: 44%"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SPOTLIGHT 2: SOPORTE CON IA (RAG) Y WHATSAPP -->
+  <section id="asistente-ia" class="spotlight-band wrap">
+    <div class="spotlight-card dark-spotlight">
+      <div class="spotlight-copy">
+        <span class="dark-badge"><i class="live-dot"></i> DIFERENCIADOR EXCLUSIVO · SOPORTE CON IA 24/7</span>
+        <h2>Nunca trabajas solo:<br><em>ayuda con IA y soporte real.</em></h2>
+        <p class="spotlight-lead">
+          Resuelve cualquier duda en segundos sin salir de tu panel. Combinamos documentación guiada por rol, un <strong>agente de Inteligencia Artificial (RAG)</strong> respaldado en nuestras guías oficiales y <strong>atención personalizada por WhatsApp</strong> cuando necesitas a un especialista.
+        </p>
+        <div class="spotlight-list">
+          <div class="spotlight-item">
+            <span class="item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            </span>
+            <div>
+              <strong>Documentación segmentada por rol</strong>
+              <p>Guías paso a paso con rutas de menú reales; cada colaborador ve solo los temas que corresponden a su puesto.</p>
+            </div>
+          </div>
+          <div class="spotlight-item">
+            <span class="item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.5l-1.9-5.9L4.3 10.7l5.8-1.9Z"/></svg>
+            </span>
+            <div>
+              <strong>Agente con IA (RAG) sin respuestas inventadas</strong>
+              <p>Responde en lenguaje natural consultando exclusivamente el acervo oficial del sistema, disponible 24/7.</p>
+            </div>
+          </div>
+          <div class="spotlight-item">
+            <span class="item-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>
+            </span>
+            <div>
+              <strong>Escalamiento directo a WhatsApp con un agente</strong>
+              <p>Si aún necesitas apoyo, te conectamos con soporte humano llevando el contexto de tu negocio y consulta listo.</p>
+            </div>
+          </div>
+        </div>
+        <div class="spotlight-actions">
+          <a routerLink="/register" class="button light-button">Crear mi cuenta gratis <span>→</span></a>
+          <a routerLink="/docs" class="ghost-dark-btn">Explorar Centro de Ayuda <span>↗</span></a>
+        </div>
+      </div>
+
+      <div class="ai-mockup" aria-label="Vista ilustrativa del asistente de soporte con IA">
+        <div class="ai-mockup-head">
+          <div class="ai-mockup-title">
+            <span class="ai-mockup-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <div>
+              <strong>Asistente de soporte</strong>
+              <small><i></i> En línea 24/7 · Guías + IA RAG</small>
+            </div>
+          </div>
+          <span class="ai-rag-tag">IA + HUMANO</span>
+        </div>
+        <div class="ai-mockup-body">
+          <div class="ai-msg user">¿Cómo abro una nueva sesión si ya cerré mi corte de caja?</div>
+          <div class="ai-msg bot">
+            <p>En <b>Menú → Caja</b>, pulsa <b>Abrir nueva sesión de caja</b>, captura tu fondo inicial y confirma. Tu corte anterior queda intacto y el consolidado del día no duplica ventas.</p>
+            <div class="ai-msg-question">¿Esta respuesta resolvió tu duda?</div>
+            <div class="ai-msg-actions">
+              <span class="ai-chip-yes">✓ Sí, me ayudó</span>
+              <span class="ai-chip-no">✕ No, necesito más ayuda</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLANES Y PRECIOS -->
+  <section id="planes" class="plans-band">
+    <div class="wrap plans-inner">
+      <div class="section-heading">
+        <span class="eyebrow">PRECIOS TRANSPARENTES</span>
+        <h2>Empieza gratis.<br><em>Escala a tu propio ritmo.</em></h2>
+        <p>Precios publicados en dólares con IVA incluido. Al pagar con Mercado Pago o transferencia, el total se convierte a pesos mexicanos al tipo de cambio vigente.</p>
+      </div>
+
+      <div class="public-plan-grid">
+        <article class="plan-card free-plan-card">
+          <div class="plan-top">
+            <span>PARA EMPEZAR</span>
+            <span class="plan-free">Gratis</span>
+          </div>
+          <h3>Un catálogo listo para compartir.</h3>
+          <p class="plan-description">Publica tus productos, personaliza tu imagen y comparte tu QR en línea sin costo.</p>
+          <ul>
+            <li>1 catálogo digital</li>
+            <li>1 categoría</li>
+            <li>{{ productLimitText() }}</li>
+            <li>1 usuario administrador</li>
+            <li>Personalización: colores, tipografía, logo, temas y fondos</li>
+            <li>Código QR con identificación de CatálogosQR</li>
+          </ul>
+          <a routerLink="/register" class="outline-button">Comenzar gratis <span>↗</span></a>
+        </article>
+
+        @for (plan of paidPlans(); track plan.code) {
+          <article class="plan-card" [class.plan-featured]="plan.code === 'PROFESSIONAL'" [class.plan-premium-card]="plan.code === 'PREMIUM'">
+            <div class="plan-top">
+              <span>{{ plan.name }}@if (plan.code === 'PROFESSIONAL') { · Recomendado }</span>
+              <span class="plan-price">${{ plan.price }} {{ plan.currency }} / mes</span>
+            </div>
+            <h3>
+              {{ plan.code === 'STANDARD' ? 'Más productos y pedidos.' : plan.code === 'PROFESSIONAL' ? 'Operación completa y equipo.' : 'Sin límites para crecer.' }}
+            </h3>
+            <p class="plan-description">
+              {{ plan.code === 'STANDARD' ? 'Atiende pedidos desde tu catálogo y organiza más categorías con carta en PDF.' : plan.code === 'PROFESSIONAL' ? 'Opera hasta 3 catálogos, equipo por roles, 2 cajas físicas, inventario y Dashboard BI.' : 'Catálogos y productos ilimitados, hasta 10 usuarios, hasta 10 cajas físicas y control total.' }}
+            </p>
+            <ul>
+              <li>{{ plan.catalogLimit < 0 ? 'Catálogos ilimitados' : plan.catalogLimit + (plan.catalogLimit === 1 ? ' catálogo digital' : ' catálogos digitales') }}</li>
+              <li>{{ plan.categoryLimit < 0 ? 'Categorías ilimitadas por catálogo' : plan.categoryLimit + ' categorías por catálogo' }}</li>
+              <li>{{ plan.productLimit < 0 ? 'Productos ilimitados' : 'Hasta ' + plan.productLimit + ' productos' }}</li>
+              <li>{{ plan.userLimit > 1 ? 'Hasta ' + plan.userLimit + ' usuarios con equipo y roles' : '1 usuario administrador' }}</li>
+              <li>Personalización: colores, tipografía, logo, temas y fondos</li>
+              <li>Impresión del catálogo en PDF incluida</li>
+              @for (module of orderedModules(plan.availableModules); track module) {
+                <li>{{ moduleFeatureText(module, plan) }}</li>
+              }
+            </ul>
+            <a routerLink="/register" [class]="plan.code === 'PROFESSIONAL' ? 'button plan-cta-primary' : 'outline-button'">
+              Elegir {{ plan.name }} <span>↗</span>
+            </a>
+            <small>IVA incluido · Pago en MXN al tipo de cambio vigente.</small>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="closing wrap">
+    <div class="closing-card">
+      <div>
+        <span class="eyebrow">LISTO EN MINUTOS · SIN CONTRATOS FORZOSOS</span>
+        <h2>Lleva tu negocio a un sistema<br><em>tan ordenado como tu cocina.</em></h2>
+        <div class="closing-actions">
+          <a routerLink="/register" class="button light-button">Crear mi cuenta gratis <span>→</span></a>
+          <a routerLink="/faq" class="ghost-dark-btn">Ver preguntas frecuentes</a>
+        </div>
+      </div>
+      <div class="closing-mark" aria-hidden="true">c<span>.</span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer wrap">
+  <a class="brand" routerLink="/">
+    <span class="brand-mark">c.</span>
+    <span>catálogos<span class="brand-light">qr</span></span>
+  </a>
+  <div>
+    <a routerLink="/docs">Centro de ayuda</a>
+    <a routerLink="/faq">Preguntas frecuentes</a>
+    <a routerLink="/support">Soporte técnico</a>
+    <a routerLink="/login">Iniciar sesión</a>
+  </div>
+  <small>© 2026 CatálogosQR · Software para restaurantes y negocios</small>
+</footer>

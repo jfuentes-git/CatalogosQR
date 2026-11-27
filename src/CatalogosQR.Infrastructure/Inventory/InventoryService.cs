@@ -41,13 +41,24 @@ public sealed class InventoryService(CatalogosQrDbContext db, ITenantContext ten
     public async Task<IReadOnlyList<InventoryItemSummary>> GetItemsAsync(CancellationToken ct)
     {
         await EnsureModuleAsync(ct);
-        var rows = await db.InventoryItems.AsNoTracking().Where(x => x.IsActive)
-            .Join(db.Products.AsNoTracking(), i => new { i.TenantId, Id = i.ProductId }, p => new { p.TenantId, p.Id },
-                (i, p) => new { Item = i, Product = p })
-            .OrderBy(x => x.Product.Name)
-            .Select(x => new InventoryItemSummary(x.Item.Id, x.Item.ProductId, x.Product.Name, x.Product.Sku,
-                x.Item.QuantityOnHand, x.Item.UnitCode, x.Item.ReorderLevel,
-                x.Item.ReorderLevel.HasValue && x.Item.QuantityOnHand <= x.Item.ReorderLevel.Value))
+        var rows = await (from item in db.InventoryItems.AsNoTracking()
+                          join product in db.Products.AsNoTracking() on new { item.TenantId, Id = item.ProductId } equals new { product.TenantId, product.Id }
+                          join cat in db.Categories.AsNoTracking() on new { product.TenantId, Id = product.CategoryId } equals new { cat.TenantId, Id = (Guid?)cat.Id } into cats
+                          from category in cats.DefaultIfEmpty()
+                          where item.IsActive
+                          orderby product.Name
+                          select new InventoryItemSummary(
+                              item.Id,
+                              item.ProductId,
+                              product.Name,
+                              product.Sku,
+                              item.QuantityOnHand,
+                              item.UnitCode,
+                              item.ReorderLevel,
+                              item.ReorderLevel.HasValue && item.QuantityOnHand <= item.ReorderLevel.Value,
+                              product.CategoryId,
+                              category != null ? category.Name : null,
+                              product.Status.ToString()))
             .ToListAsync(ct);
         return rows;
     }
@@ -82,8 +93,12 @@ public sealed class InventoryService(CatalogosQrDbContext db, ITenantContext ten
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        var categoryName = product.CategoryId.HasValue
+            ? await db.Categories.AsNoTracking().Where(x => x.Id == product.CategoryId.Value).Select(x => x.Name).FirstOrDefaultAsync(ct)
+            : null;
         return new InventoryItemSummary(item.Id, product.Id, product.Name, product.Sku, item.QuantityOnHand, item.UnitCode,
-            item.ReorderLevel, item.ReorderLevel.HasValue && item.QuantityOnHand <= item.ReorderLevel.Value);
+            item.ReorderLevel, item.ReorderLevel.HasValue && item.QuantityOnHand <= item.ReorderLevel.Value,
+            product.CategoryId, categoryName, product.Status.ToString());
     }
 
     public async Task<IReadOnlyList<InventoryMovementSummary>> GetMovementsAsync(Guid productId, CancellationToken ct)

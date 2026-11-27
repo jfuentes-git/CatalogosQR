@@ -6,6 +6,8 @@ public enum PlatformModuleStatus : byte { Pending = 0, Active = 1, Suspended = 2
 public enum InventoryMovementType : byte { Entry = 0, Exit = 1, Adjustment = 2, OrderDeduction = 3, OrderReturn = 4 }
 public enum OrderStatus : byte { PendingConfirmation = 0, Accepted = 1, Rejected = 2, Preparing = 3, Ready = 4, Delivered = 5, Canceled = 6 }
 public enum OrderFulfillmentType : byte { Delivery = 0, Pickup = 1, DineIn = 2 }
+public enum OrderPaymentStatus : byte { Unpaid = 0, Paid = 1 }
+public enum CashPaymentMethod : byte { Cash = 0, CardTerminal = 1, BankTransfer = 2, Other = 3 }
 
 public sealed class PlatformModule
 {
@@ -64,6 +66,7 @@ public sealed class Order : TenantEntity
     public string? TableNumber { get; set; }
     public string? Notes { get; set; }
     public string Currency { get; set; } = "MXN";
+    public decimal DeliveryFee { get; set; }
     public decimal Subtotal { get; set; }
     public DateTime PlacedAtUtc { get; set; }
     public DateTime? ConfirmedAtUtc { get; set; }
@@ -73,6 +76,70 @@ public sealed class Order : TenantEntity
     public Guid? ConfirmedByUserId { get; set; }
     public string? StatusNote { get; set; }
     public string IdempotencyKey { get; set; } = string.Empty;
+    public OrderPaymentStatus PaymentStatus { get; set; } = OrderPaymentStatus.Unpaid;
+    public DateTime? PaidAtUtc { get; set; }
+}
+
+public sealed class OrderCashPayment : TenantEntity
+{
+    public Guid OrderId { get; set; }
+    public CashPaymentMethod Method { get; set; }
+    public decimal AmountDue { get; set; }
+    public decimal AmountReceived { get; set; }
+    public decimal ChangeGiven { get; set; }
+    public string Currency { get; set; } = "MXN";
+    public string? Reference { get; set; }
+    public DateTime PaidAtUtc { get; set; }
+    public Guid? CashierUserId { get; set; }
+    public Guid? CashRegisterCutId { get; set; }
+    public string? Note { get; set; }
+}
+
+public enum CashRegisterCutStatus : byte { Open = 0, Closed = 1 }
+
+public sealed class CashRegisterCut : TenantEntity
+{
+    public string RegisterCode { get; set; } = "CAJA-1";
+    public string CutNumber { get; set; } = string.Empty;
+    public DateOnly CutDateLocal { get; set; }
+    public CashRegisterCutStatus Status { get; set; } = CashRegisterCutStatus.Open;
+    public Guid? PreviousCutId { get; set; }
+    public DateTime OpenedAtUtc { get; set; }
+    public Guid? OpenedByUserId { get; set; }
+    public string? OpenedByName { get; set; }
+    public Guid? ActiveCashierUserId { get; set; }
+    public string? ActiveCashierName { get; set; }
+    public DateTime? HandoverAtUtc { get; set; }
+    public string? HandoverFromName { get; set; }
+    public string? HandoverNote { get; set; }
+    public decimal? HandoverExpectedCash { get; set; }
+    public decimal? HandoverCountedCash { get; set; }
+    public decimal? HandoverCashDifference { get; set; }
+    public int PaidOrdersCount { get; set; }
+    public decimal TotalPaidAmount { get; set; }
+    public decimal SubtotalWithoutTax { get; set; }
+    public decimal Tax16Included { get; set; }
+    public decimal CashTotal { get; set; }
+    public decimal CardTotal { get; set; }
+    public decimal TransferTotal { get; set; }
+    public decimal OtherTotal { get; set; }
+    public decimal InitialFloat { get; set; }
+    public decimal ExpectedCash { get; set; }
+    public decimal CountedCash { get; set; }
+    public decimal CashDifference { get; set; }
+    public string Currency { get; set; } = "MXN";
+    public DateTime? ClosedAtUtc { get; set; }
+    public Guid? ClosedByUserId { get; set; }
+    public string? ClosedByName { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class CashRegister : TenantEntity
+{
+    public string Code { get; set; } = "CAJA-1";
+    public string Name { get; set; } = "Caja Principal";
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; } = 1;
 }
 
 public sealed class OrderItem : TenantEntity

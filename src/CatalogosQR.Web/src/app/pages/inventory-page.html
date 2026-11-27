@@ -1,40 +1,282 @@
-<section class="page-head"><div><span class="eyebrow">MÓDULO PREMIUM</span><h1>Inventario</h1><p>Controla existencias y conserva el historial de cada movimiento.</p></div><button class="refresh" type="button" (click)="load()">Actualizar</button></section>
+<section class="page-head">
+  <div>
+    <span class="eyebrow">MÓDULO PREMIUM</span>
+    <h1>Inventario</h1>
+    <p>Controla existencias y conserva el historial de cada movimiento.</p>
+  </div>
+  <button class="refresh" type="button" (click)="load()">Actualizar</button>
+</section>
+
 @if (error()) {<div class="alert error" role="alert">{{ error() }}</div>}
 @if (success()) {<div class="alert success" role="status">{{ success() }}</div>}
-@if (loading()) {<div class="empty">Cargando inventario…</div>} @else {
+
+@if (loading()) {
+  <div class="empty">Cargando inventario…</div>
+} @else {
   <section class="stock-control-card">
-    <div><span class="toggle-icon">↕</span><div><strong>Control de stock en pedidos</strong><p>Cuando esté activo, aceptar pedidos validará y descontará existencias.</p></div></div>
-    <label class="switch"><input type="checkbox" [ngModel]="settings().controlStockEnabled" (ngModelChange)="toggleStockControl($event)" aria-label="Habilitar control de stock"><span></span></label>
+    <div>
+      <span class="toggle-icon">↕</span>
+      <div>
+        <strong>Control de stock en pedidos</strong>
+        <p>Cuando esté activo, aceptar pedidos validará y descontará existencias.</p>
+      </div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" [ngModel]="settings().controlStockEnabled" (ngModelChange)="toggleStockControl($event)" aria-label="Habilitar control de stock">
+      <span></span>
+    </label>
   </section>
-  <div class="inventory-layout">
-    <section class="panel-card">
-      <div class="panel-heading"><div><span class="eyebrow">EXISTENCIAS</span><h2>Productos controlados</h2></div><span class="count-pill">{{ items().length }}</span></div>
-      @if (items().length) {<div class="inventory-list">@for (item of items(); track item.id) {
-        <button class="inventory-row" type="button" [class.selected]="movementProductId === item.productId" (click)="loadMovements(item.productId)">
-          <span class="product-initial">{{ item.productName.slice(0,1).toUpperCase() }}</span><span class="product-name"><strong>{{ item.productName }}</strong><small>{{ item.sku || 'Sin SKU' }} · mínimo {{ item.reorderLevel ?? '—' }} {{ item.unitCode }}</small></span>
-          <span class="stock-value" [class.low]="item.isLowStock"><strong>{{ item.quantityOnHand | number:'1.0-4' }}</strong><small>{{ item.unitCode }} @if (item.isLowStock) { · Bajo mínimo}</small></span>
+
+  <section class="panel-card">
+    <div class="panel-heading">
+      <div>
+        <span class="eyebrow">EXISTENCIAS</span>
+        <h2>Productos controlados <span class="count-pill">{{ filteredItems().length }}@if (hasActiveFilters()) { / {{ items().length }} }</span></h2>
+      </div>
+      <button type="button" class="primary-button add-product-btn" (click)="openAddModal()">+ Agregar producto</button>
+    </div>
+
+    @if (items().length) {
+      <div class="inventory-filters" role="search" aria-label="Filtrar productos controlados">
+        <input
+          type="search"
+          [ngModel]="filterQuery()"
+          (ngModelChange)="filterQuery.set($event)"
+          placeholder="Buscar por nombre o SKU…"
+          aria-label="Buscar por nombre o SKU">
+
+        <select [ngModel]="filterCategory()" (ngModelChange)="filterCategory.set($event)" aria-label="Filtrar por categoría">
+          <option value="">Todas las categorías</option>
+          <option value="__none__">Sin categoría</option>
+          @for (cat of categories(); track cat) {
+            <option [value]="cat">{{ cat }}</option>
+          }
+        </select>
+
+        <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event)" aria-label="Filtrar por estado">
+          <option value="">Todos los estados</option>
+          <option value="Active">Activos</option>
+          <option value="Archived">Archivados</option>
+          <option value="LOW">Bajo mínimo</option>
+        </select>
+
+        @if (hasActiveFilters()) {
+          <button type="button" class="clear-filters-btn" (click)="clearFilters()">Limpiar</button>
+        }
+      </div>
+
+      @if (filteredItems().length) {
+        <div class="inventory-table-wrap">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>
+                  <button type="button" class="sort-col" [class.active]="sortColumn() === 'productName'" (click)="toggleSort('productName')">
+                    Producto <span>{{ sortIndicator('productName') }}</span>
+                  </button>
+                </th>
+                <th>
+                  <button type="button" class="sort-col" [class.active]="sortColumn() === 'sku'" (click)="toggleSort('sku')">
+                    SKU <span>{{ sortIndicator('sku') }}</span>
+                  </button>
+                </th>
+                <th>
+                  <button type="button" class="sort-col" [class.active]="sortColumn() === 'categoryName'" (click)="toggleSort('categoryName')">
+                    Categoría <span>{{ sortIndicator('categoryName') }}</span>
+                  </button>
+                </th>
+                <th>
+                  <button type="button" class="sort-col" [class.active]="sortColumn() === 'productStatus'" (click)="toggleSort('productStatus')">
+                    Estado <span>{{ sortIndicator('productStatus') }}</span>
+                  </button>
+                </th>
+                <th class="col-right">
+                  <button type="button" class="sort-col" [class.active]="sortColumn() === 'reorderLevel'" (click)="toggleSort('reorderLevel')">
+                    Mínimo <span>{{ sortIndicator('reorderLevel') }}</span>
+                  </button>
+                </th>
+                <th class="col-right">
+                  <button type="button" class="sort-col" [class.active]="sortColumn() === 'quantityOnHand'" (click)="toggleSort('quantityOnHand')">
+                    Existencia <span>{{ sortIndicator('quantityOnHand') }}</span>
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of filteredItems(); track item.id) {
+                <tr
+                  class="inventory-table-row"
+                  [class.selected]="movementProductId === item.productId"
+                  [class.archived-row]="item.productStatus === 'Archived'"
+                  (click)="loadMovements(item.productId)">
+                  <td>
+                    <div class="product-cell">
+                      <span class="product-initial">{{ item.productName.slice(0,1).toUpperCase() }}</span>
+                      <strong>{{ item.productName }}</strong>
+                    </div>
+                  </td>
+                  <td class="mono-cell">{{ item.sku || 'Sin SKU' }}</td>
+                  <td>{{ item.categoryName || 'Sin categoría' }}</td>
+                  <td>
+                    <span class="status-badge" [attr.data-status]="item.productStatus || 'Active'">
+                      {{ productStatusLabel(item.productStatus) }}
+                    </span>
+                  </td>
+                  <td class="col-right">{{ item.reorderLevel !== null && item.reorderLevel !== undefined ? (item.reorderLevel | number:'1.0-4') + ' ' + item.unitCode : '—' }}</td>
+                  <td class="col-right">
+                    <span class="stock-value" [class.low]="item.isLowStock">
+                      <strong>{{ item.quantityOnHand | number:'1.0-4' }} {{ item.unitCode }}</strong>
+                      @if (item.isLowStock) {
+                        <small>Bajo mínimo</small>
+                      }
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-inline">
+          <strong>Sin coincidencias</strong>
+          <p>Ningún producto coincide con los filtros aplicados.</p>
+        </div>
+      }
+    } @else {
+      <div class="empty-inline">
+        <span>▤</span>
+        <strong>Aún no agregas productos</strong>
+        <p>Haz clic en «+ Agregar producto» para comenzar a registrar existencias.</p>
+      </div>
+    }
+  </section>
+
+  @if (items().length) {
+    <section class="panel-card movement-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">MOVIMIENTOS</span>
+          <h2>Registrar entrada, salida o ajuste</h2>
+        </div>
+      </div>
+
+      <form class="movement-form" (ngSubmit)="createMovement()" #movementForm="ngForm">
+        <label>
+          <span class="field-label">Producto</span>
+          <select name="movementProductId" [(ngModel)]="movementProductId" (ngModelChange)="loadMovements($event)" required>
+            @for (item of items(); track item.id) {
+              <option [value]="item.productId">{{ item.productName }}</option>
+            }
+          </select>
+        </label>
+
+        <label>
+          <span class="field-label">Tipo</span>
+          <select name="movementType" [(ngModel)]="movementType">
+            <option [ngValue]="0">Entrada</option>
+            <option [ngValue]="1">Salida</option>
+            <option [ngValue]="2">Ajuste manual</option>
+          </select>
+        </label>
+
+        <label>
+          <span class="field-label">Cantidad</span>
+          <input name="movementQuantity" [(ngModel)]="movementQuantity" type="number" [min]="movementType === 2 ? -999999 : 0.0001" step="0.0001" required>
+        </label>
+
+        <label>
+          <span class="field-label">Nota <small class="opt-tag">(Opcional)</small></span>
+          <input name="movementNote" [(ngModel)]="movementNote" maxlength="500" placeholder="Motivo del movimiento">
+        </label>
+
+        <button class="primary-button movement-submit-btn" type="submit" [disabled]="movementForm.invalid || saving()">
+          {{ saving() ? 'Registrando…' : 'Registrar movimiento' }} →
         </button>
-      }</div>} @else {<div class="empty-inline"><span>▤</span><strong>Aún no agregas productos</strong><p>Configura un producto para comenzar a registrar existencias.</p></div>}
+
+        <p class="movement-hint">
+          @if (movementType === 2) {
+            Ajuste manual: usa signo negativo para disminuir y positivo para aumentar.
+          } @else {
+            Captura una cantidad positiva para registrar el movimiento.
+          }
+        </p>
+      </form>
+
+      <div class="history-list">
+        @for (movement of movements(); track movement.id) {
+          <article class="history-row">
+            <span class="movement-dot" [class.negative]="movement.quantityChange < 0"></span>
+            <div>
+              <strong>{{ movement.movementType === 'OrderDeduction' ? 'Pedido aceptado' : movement.movementType === 'OrderReturn' ? 'Devolución por cancelación' : movement.movementType }}</strong>
+              <p>{{ movement.note || 'Movimiento de inventario' }}</p>
+              <small>{{ movement.occurredAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }} @if (movement.actorUserId) { · Usuario: {{ movement.actorUserId }}}</small>
+            </div>
+            <span class="movement-quantity" [class.negative]="movement.quantityChange < 0">
+              {{ movement.quantityChange > 0 ? '+' : '' }}{{ movement.quantityChange | number:'1.0-4' }}
+              <small>Saldo {{ movement.balanceAfter | number:'1.0-4' }}</small>
+            </span>
+          </article>
+        } @empty {
+          <div class="empty">No hay movimientos registrados.</div>
+        }
+      </div>
     </section>
-    <section class="panel-card form-card"><div class="panel-heading"><div><span class="eyebrow">CONFIGURACIÓN INICIAL</span><h2>Agregar producto</h2></div></div>
-      @if (availableProducts().length) {<form (ngSubmit)="configureProduct()" #configureForm="ngForm">
-        <label>Producto<select name="productId" [(ngModel)]="productId" required><option value="">Selecciona un producto</option>@for (product of availableProducts(); track product.id) {<option [value]="product.id">{{ product.name }}</option>}</select></label>
-        <div class="form-grid"><label>Unidad<input name="unitCode" [(ngModel)]="unitCode" required maxlength="20" placeholder="pza"></label><label>Existencia inicial<input name="initialQuantity" [(ngModel)]="initialQuantity" type="number" min="0" step="0.0001" required></label></div>
-        <label>Stock mínimo <span>Opcional</span><input name="reorderLevel" [(ngModel)]="reorderLevel" type="number" min="0" step="0.0001" placeholder="Sin alerta"></label>
-        <button class="primary-button" type="submit" [disabled]="configureForm.invalid || saving()">{{ saving() ? 'Guardando…' : 'Agregar al inventario' }} →</button>
-        <small>La existencia inicial se conserva como movimiento de entrada.</small>
-      </form>} @else {<div class="empty-inline"><strong>Todos los productos están configurados</strong><p>Los nuevos productos del catálogo aparecerán aquí.</p></div>}
-    </section>
+  }
+}
+
+@if (showAddModal()) {
+  <div class="inv-modal-backdrop" (click)="closeAddModal()">
+    <div class="inv-modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="inv-modal-head">
+        <div>
+          <span class="eyebrow">CONFIGURACIÓN INICIAL</span>
+          <h3>Agregar producto al inventario</h3>
+        </div>
+        <button type="button" class="inv-modal-close" (click)="closeAddModal()" aria-label="Cerrar">×</button>
+      </div>
+
+      @if (availableProducts().length) {
+        <form class="modal-form" (ngSubmit)="configureProduct()" #configureForm="ngForm">
+          <label>
+            <span class="field-label">Producto</span>
+            <select name="productId" [(ngModel)]="productId" required>
+              <option value="">Selecciona un producto</option>
+              @for (product of availableProducts(); track product.id) {
+                <option [value]="product.id">{{ product.name }}</option>
+              }
+            </select>
+          </label>
+          <div class="form-grid">
+            <label>
+              <span class="field-label">Unidad</span>
+              <input name="unitCode" [(ngModel)]="unitCode" required maxlength="20" placeholder="pza">
+            </label>
+            <label>
+              <span class="field-label">Existencia inicial</span>
+              <input name="initialQuantity" [(ngModel)]="initialQuantity" type="number" min="0" step="0.0001" required>
+            </label>
+          </div>
+          <label>
+            <span class="field-label">Stock mínimo <small class="opt-tag">(Opcional)</small></span>
+            <input name="reorderLevel" [(ngModel)]="reorderLevel" type="number" min="0" step="0.0001" placeholder="Sin alerta">
+          </label>
+          <small class="modal-helper">La existencia inicial se conserva como movimiento de entrada.</small>
+          <div class="inv-modal-actions">
+            <button type="button" class="refresh" (click)="closeAddModal()" [disabled]="saving()">Cancelar</button>
+            <button class="primary-button" type="submit" [disabled]="configureForm.invalid || saving()">
+              {{ saving() ? 'Guardando…' : 'Agregar al inventario' }} →
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="empty-inline">
+          <strong>Todos los productos están configurados</strong>
+          <p>Los nuevos productos del catálogo aparecerán aquí para agregarlos al inventario.</p>
+        </div>
+        <div class="inv-modal-actions">
+          <button type="button" class="refresh" (click)="closeAddModal()">Cerrar</button>
+        </div>
+      }
+    </div>
   </div>
-  @if (items().length) {<section class="panel-card movement-panel">
-    <div class="panel-heading"><div><span class="eyebrow">MOVIMIENTOS</span><h2>Registrar entrada, salida o ajuste</h2></div></div>
-    <form class="movement-form" (ngSubmit)="createMovement()" #movementForm="ngForm">
-      <label>Producto<select name="movementProductId" [(ngModel)]="movementProductId" (ngModelChange)="loadMovements($event)" required>@for (item of items(); track item.id) {<option [value]="item.productId">{{ item.productName }}</option>}</select></label>
-      <label>Tipo<select name="movementType" [(ngModel)]="movementType"><option [ngValue]="0">Entrada</option><option [ngValue]="1">Salida</option><option [ngValue]="2">Ajuste manual</option></select></label>
-      <label>Cantidad<input name="movementQuantity" [(ngModel)]="movementQuantity" type="number" [min]="movementType === 2 ? -999999 : 0.0001" step="0.0001" required><small>@if (movementType === 2) {Usa signo negativo para disminuir y positivo para aumentar.} @else {Captura una cantidad positiva.}</small></label>
-      <label>Nota <span>Opcional</span><input name="movementNote" [(ngModel)]="movementNote" maxlength="500" placeholder="Motivo del movimiento"></label>
-      <button class="primary-button" type="submit" [disabled]="movementForm.invalid || saving()">{{ saving() ? 'Registrando…' : 'Registrar movimiento' }} →</button>
-    </form>
-    <div class="history-list">@for (movement of movements(); track movement.id) {<article class="history-row"><span class="movement-dot" [class.negative]="movement.quantityChange < 0"></span><div><strong>{{ movement.movementType === 'OrderDeduction' ? 'Pedido aceptado' : movement.movementType === 'OrderReturn' ? 'Devolución por cancelación' : movement.movementType }}</strong><p>{{ movement.note || 'Movimiento de inventario' }}</p><small>{{ movement.occurredAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }} @if (movement.actorUserId) { · Usuario: {{ movement.actorUserId }}}</small></div><span class="movement-quantity" [class.negative]="movement.quantityChange < 0">{{ movement.quantityChange > 0 ? '+' : '' }}{{ movement.quantityChange | number:'1.0-4' }}<small>Saldo {{ movement.balanceAfter | number:'1.0-4' }}</small></span></article>} @empty {<div class="empty">No hay movimientos registrados.</div>}</div>
-  </section>}
 }

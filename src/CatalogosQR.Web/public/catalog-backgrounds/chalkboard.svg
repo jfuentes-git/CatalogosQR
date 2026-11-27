@@ -1,1 +1,24 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#344442'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><path d='M0 18h25 M80 74h35 M160 32h20 M235 88h50 M325 20h32' stroke='#c8d0c8' stroke-opacity='.16' stroke-width='2'/><circle cx='55' cy='42' r='2' fill='#c8d0c8' fill-opacity='.18'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#1e293b'/>
+      <stop offset='100%' stop-color='#0f172a'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Bistro chalk art elements in pastel chalk colors -->
+      <path d='M30 40 L60 20 L90 40 L60 60 Z' fill='none' stroke='#38bdf8' stroke-width='2' stroke-opacity='.55'/>
+      <circle cx='60' cy='40' r='6' fill='#38bdf8' fill-opacity='.4'/>
+      <path d='M130 30 Q150 15 170 30 Q180 45 160 50 T130 30' fill='none' stroke='#f472b6' stroke-width='2' stroke-opacity='.55'/>
+      <!-- Fork and spoon silhouette -->
+      <path d='M140 130 v40 M136 130 h8 M136 135 h8' stroke='#fbbf24' stroke-width='2' stroke-linecap='round' stroke-opacity='.5'/>
+      <path d='M160 130 v40 M156 136 q4-6 8 0' stroke='#fbbf24' stroke-width='2' stroke-linecap='round' stroke-opacity='.5'/>
+      <!-- Chalk stars and doodles -->
+      <path d='M40 150 l6 6-6 6-6-6z' fill='#fef08a' fill-opacity='.5'/>
+      <path d='M50 210 Q70 190 90 210 T130 210' fill='none' stroke='#4ade80' stroke-width='2' stroke-opacity='.45'/>
+      <circle cx='175' cy='190' r='10' fill='none' stroke='#f472b6' stroke-width='2' stroke-dasharray='4 2' stroke-opacity='.45'/>
+      <polygon points='60,110 63,118 71,119 65,124 67,132 60,128 53,132 55,124 49,119 57,118' fill='#38bdf8' fill-opacity='.45'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

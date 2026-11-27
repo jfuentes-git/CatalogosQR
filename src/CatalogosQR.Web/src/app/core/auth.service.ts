@@ -4,29 +4,57 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { RegisterRequest, RegisterResult, TokenResponse } from './contracts';
+import { ApiService } from './api.service';
 
 const tokenKey = 'catalogosqr.access-token';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  readonly isAuthenticated = signal(!!sessionStorage.getItem(tokenKey));
+  readonly isAuthenticated = signal(!!(sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey)));
   readonly isPlatformAdmin = signal(false);
 
-  constructor(private http: HttpClient, private router: Router) {}
+  constructor(private http: HttpClient, private router: Router, private api: ApiService) {}
 
   async login(email: string, password: string): Promise<void> {
     const response = await firstValueFrom(this.http.post<TokenResponse>(`${environment.apiBaseUrl}/api/identity/login?useCookies=false`, { email, password }));
     sessionStorage.setItem(tokenKey, response.accessToken);
+    localStorage.setItem(tokenKey, response.accessToken);
+    sessionStorage.setItem('catalogosqr.user-email', email);
+    localStorage.setItem('catalogosqr.user-email', email);
     this.isAuthenticated.set(true);
-    await this.checkAdminAccess();
-    await this.router.navigateByUrl(this.isPlatformAdmin() ? '/admin/payments' : '/app');
+
+    try {
+      const profile = await this.api.refreshProfile();
+      if (profile.isDeactivated) {
+        this.clearTokens();
+        throw {
+          error: {
+            title: 'Cuenta desactivada',
+            detail: 'Tu cuenta ha sido desactivada. Contacta al administrador del negocio para que reactive tu acceso.'
+          }
+        };
+      }
+      this.isPlatformAdmin.set(profile.isPlatformAdmin);
+      if (profile.isPlatformAdmin) {
+        await this.router.navigateByUrl('/admin/payments');
+        return;
+      }
+      try { await this.api.refreshCurrentModules(); } catch {}
+      await this.router.navigateByUrl(profile.isOwner || this.api.hasRoleModule('CATALOGS') ? '/app' : this.api.firstAllowedRoute());
+    } catch (error) {
+      if ((error as { error?: { title?: string } })?.error?.title === 'Cuenta desactivada') {
+        throw error;
+      }
+      await this.checkAdminAccess();
+      await this.router.navigateByUrl(this.isPlatformAdmin() ? '/admin/payments' : '/app');
+    }
   }
 
   async checkAdminAccess(): Promise<boolean> {
     if (!this.isAuthenticated()) return false;
     try {
-      await firstValueFrom(this.http.get(`${environment.apiBaseUrl}/api/payments/admin/pending`));
-      this.isPlatformAdmin.set(true);
+      const profile = await this.api.refreshProfile();
+      this.isPlatformAdmin.set(profile.isPlatformAdmin);
     } catch {
       this.isPlatformAdmin.set(false);
     }
@@ -38,10 +66,18 @@ export class AuthService {
   }
 
   logout(): void {
+    this.clearTokens();
+    void this.router.navigateByUrl('/');
+  }
+
+  private clearTokens(): void {
     sessionStorage.removeItem(tokenKey);
+    localStorage.removeItem(tokenKey);
+    sessionStorage.removeItem('catalogosqr.user-email');
+    localStorage.removeItem('catalogosqr.user-email');
     this.isAuthenticated.set(false);
     this.isPlatformAdmin.set(false);
-    void this.router.navigateByUrl('/');
+    this.api.clearSessionState();
   }
 
 }

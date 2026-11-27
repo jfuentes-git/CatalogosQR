@@ -1,1 +1,38 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#efe2ca'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='24' cy='25' r='7' fill='#a45d3d' fill-opacity='.16'/><circle cx='66' cy='65' r='4' fill='#a45d3d' fill-opacity='.2'/><path d='M105 18l12 8-8 12-12-8z M150 70l13 7-7 13-13-7z' fill='#a45d3d' fill-opacity='.17'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fff7ed'/>
+      <stop offset='50%' stop-color='#ffedd5'/>
+      <stop offset='100%' stop-color='#fed7aa'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Chili peppers, turmeric bowls, cinnamon & peppercorns -->
+      <!-- Red chili pepper -->
+      <g transform='translate(50 70) rotate(-35)'>
+        <path d='M0 -25 Q15 -5 10 20 Q5 30 0 35 Q-5 25 -5 15 Q-5 -5 0 -25 Z' fill='#dc2626' fill-opacity='.75' stroke='#991b1b' stroke-width='2'/>
+        <path d='M0 -25 Q-2 -32 5 -34' fill='none' stroke='#16a34a' stroke-width='2.5' stroke-linecap='round'/>
+      </g>
+      <!-- Cinnamon sticks -->
+      <g transform='translate(150 60) rotate(40)'>
+        <rect x='-8' y='-25' width='16' height='50' rx='6' fill='#c2410c' fill-opacity='.65' stroke='#7c2d12' stroke-width='2'/>
+        <line x1='-4' y1='-20' x2='-4' y2='20' stroke='#ea580c' stroke-width='1.5'/>
+      </g>
+      <!-- Star anise -->
+      <g transform='translate(70 180)'>
+        <circle cx='0' cy='0' r='4' fill='#ca8a04'/>
+        <path d='M0 -18 L3 -5 L14 -11 L6 0 L18 5 L5 5 L10 16 L0 6 L-10 16 L-5 5 L-18 5 L-6 0 L-14 -11 L-3 -5 Z' fill='#ca8a04' fill-opacity='.7' stroke='#a16207' stroke-width='1.5'/>
+      </g>
+      <!-- Red chili pepper 2 -->
+      <g transform='translate(150 180) rotate(45)'>
+        <path d='M0 -22 Q12 -4 8 18 Q4 26 0 30 Q-4 22 -4 12 Q-4 -4 0 -22 Z' fill='#dc2626' fill-opacity='.75' stroke='#991b1b' stroke-width='2'/>
+        <path d='M0 -22 Q2 -28 -4 -30' fill='none' stroke='#16a34a' stroke-width='2.5' stroke-linecap='round'/>
+      </g>
+      <!-- Peppercorns -->
+      <circle cx='95' cy='115' r='4' fill='#ea580c' fill-opacity='.7'/>
+      <circle cx='110' cy='130' r='3.5' fill='#dc2626' fill-opacity='.7'/>
+      <circle cx='85' cy='135' r='4' fill='#ca8a04' fill-opacity='.7'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

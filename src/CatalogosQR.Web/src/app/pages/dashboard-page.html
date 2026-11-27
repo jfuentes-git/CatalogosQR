@@ -1,1 +1,156 @@
-<section class="page-head"><div><span class="eyebrow">RESUMEN DEL NEGOCIO</span><h1>Tu espacio, <em>a tu ritmo.</em></h1><p>Administra lo que compartes con tus clientes.</p></div><a class="button" routerLink="/app/catalogs">Ver catálogos <span>→</span></a></section>@if (error()) {<div class="error-box" role="alert">{{ error() }}</div>}<section class="stats"><article><div class="stat-icon mint">▤</div><span>CATÁLOGOS</span><strong>{{ catalogs().length }}</strong><small>en tu espacio</small></article><article><div class="stat-icon peach">◉</div><span>PLAN ACTUAL</span><strong>{{ subscription()?.planCode ?? '—' }}</strong><small>{{ statusLabel(subscription()?.status) }}</small></article><article><div class="stat-icon violet">⌗</div><span>PRODUCTOS</span><strong>{{ productCount() }}</strong><small>en el catálogo activo</small></article></section><div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>Tus catálogos</h2><p>Lo que tus clientes pueden consultar.</p></div><a routerLink="/app/catalogs">Administrar →</a></div>@if (loading()) {<div class="empty">Cargando tu espacio…</div>}@else if (catalogs().length === 0) {<div class="empty"><div class="empty-icon">▤</div><strong>Tu primer catálogo te espera</strong><p>Organiza tus productos y compártelos con un enlace.</p><a class="button" routerLink="/app/catalogs">Crear catálogo <span>→</span></a></div>}@else {<div class="catalog-list">@for (catalog of catalogs(); track catalog.id) {<a class="catalog-row" [routerLink]="['/app/catalogs',catalog.id]"><span class="catalog-mark">▤</span><span class="catalog-meta"><strong>{{ catalog.name }}</strong><small>/{{ catalog.slug }}</small></span><span class="status-pill" [class.published]="catalog.status === 'Published'">{{ catalog.status === 'Published' ? 'Publicado' : 'Borrador' }}</span><span class="row-arrow">→</span></a>}</div>}</section><section class="welcome-card"><span class="eyebrow">UN BUEN COMIENZO</span><h2>Una gran forma de<br>mostrar lo que haces.</h2><p>Actualiza tus productos y compártelos con un QR para que tus clientes consulten tu oferta desde su teléfono.</p><a routerLink="/app/catalogs" class="welcome-link">Empezar a editar <span>→</span></a><div class="welcome-decoration">c<span>.</span></div></section></div><section class="help-strip"><span class="help-icon">?</span><div><strong>¿Necesitas una mano?</strong><small>Explora la guía básica de CatálogosQR.</small></div><a routerLink="/docs">Abrir documentación →</a></section>
+<section class="page-head">
+  <div>
+    <span class="eyebrow">RESUMEN DEL NEGOCIO</span>
+    <h1>Tu espacio, <em>a tu ritmo.</em></h1>
+    <p>{{ canManageCatalogs() ? 'Administra lo que compartes con tus clientes.' : 'Consulta los catálogos activos del negocio y comparte su enlace o código QR.' }}</p>
+  </div>
+  @if (canManageCatalogs()) {
+    <a class="button" routerLink="/app/catalogs">Ver catálogos <span>→</span></a>
+  }
+</section>
+
+@if (error()) {
+  <div class="error-box" role="alert">{{ error() }}</div>
+}
+
+<section class="stats" [class.two-col]="!canManageCatalogs()">
+  <article>
+    <div class="stat-icon mint">▤</div>
+    <span>{{ canManageCatalogs() ? 'CATÁLOGOS' : 'CATÁLOGOS ACTIVOS' }}</span>
+    <strong>{{ catalogs().length }}</strong>
+    <small>{{ canManageCatalogs() ? 'en tu espacio' : 'disponibles para consulta' }}</small>
+  </article>
+  <article>
+    <div class="stat-icon peach">◉</div>
+    <span>PLAN ACTUAL</span>
+    <strong>{{ subscription()?.planCode ?? '—' }}</strong>
+    <small>{{ statusLabel(subscription()?.status) }}</small>
+  </article>
+  @if (canManageCatalogs()) {
+    <article>
+      <div class="stat-icon violet">⌗</div>
+      <span>PRODUCTOS</span>
+      <strong>{{ productCount() }}</strong>
+      <small>en el catálogo activo</small>
+    </article>
+  }
+</section>
+
+@if (canManageCatalogs()) {
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Tus catálogos</h2>
+          <p>Lo que tus clientes pueden consultar.</p>
+        </div>
+        <a routerLink="/app/catalogs">Administrar →</a>
+      </div>
+      @if (loading()) {
+        <div class="empty">Cargando tu espacio…</div>
+      } @else if (catalogs().length === 0) {
+        <div class="empty">
+          <div class="empty-icon">▤</div>
+          <strong>Tu primer catálogo te espera</strong>
+          <p>Organiza tus productos y compártelos con un enlace.</p>
+          <a class="button" routerLink="/app/catalogs">Crear catálogo <span>→</span></a>
+        </div>
+      } @else {
+        <div class="catalog-list">
+          @for (catalog of catalogs(); track catalog.id) {
+            <a class="catalog-row" [routerLink]="['/app/catalogs', catalog.id]">
+              <span class="catalog-mark">▤</span>
+              <span class="catalog-meta">
+                <strong>{{ catalog.name }}</strong>
+                <small>/{{ catalog.slug }}</small>
+              </span>
+              <span class="status-pill" [class.published]="catalog.status === 'Published'">
+                {{ catalog.status === 'Published' ? 'Publicado' : 'Borrador' }}
+              </span>
+              <span class="row-arrow">→</span>
+            </a>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="welcome-card">
+      <span class="eyebrow">UN BUEN COMIENZO</span>
+      <h2>Una gran forma de<br>mostrar lo que haces.</h2>
+      <p>Actualiza tus productos y compártelos con un QR para que tus clientes consulten tu oferta desde su teléfono.</p>
+      <a routerLink="/app/catalogs" class="welcome-link">Empezar a editar <span>→</span></a>
+      <div class="welcome-decoration">c<span>.</span></div>
+    </section>
+  </div>
+} @else {
+  <section class="panel readonly-panel">
+    <div class="panel-head">
+      <div>
+        <h2>Catálogos activos</h2>
+        <p>Vista de solo lectura. Puedes consultar los menús publicados y compartir su enlace o código QR.</p>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="empty">Cargando catálogos activos…</div>
+    } @else if (catalogs().length === 0) {
+      <div class="empty">
+        <div class="empty-icon">▤</div>
+        <strong>No hay catálogos activos por el momento</strong>
+        <p>Cuando el administrador publique un catálogo, aparecerá aquí para consulta y compartir su QR.</p>
+      </div>
+    } @else {
+      <div class="readonly-catalog-cards">
+        @for (catalog of catalogs(); track catalog.id) {
+          <article class="readonly-catalog-card">
+            <div class="readonly-card-top">
+              <span class="catalog-mark">▤</span>
+              <div class="catalog-meta">
+                <strong>{{ catalog.name }}</strong>
+                <small>/{{ catalog.slug }}</small>
+              </div>
+              <span class="status-pill published">Publicado</span>
+            </div>
+            @if (catalog.description) {
+              <p class="readonly-card-desc">{{ catalog.description }}</p>
+            }
+            <div class="readonly-card-actions">
+              <a class="ro-btn primary" [routerLink]="['/', catalog.slug]" [queryParams]="{ readonly: '1' }">Ver catálogo</a>
+              <button type="button" class="ro-btn" (click)="copyCatalogLink(catalog.slug)">
+                {{ copiedSlug() === catalog.slug ? '✓ Enlace copiado' : 'Compartir enlace' }}
+              </button>
+              <button type="button" class="ro-btn" (click)="openQrModal(catalog)" [disabled]="qrLoading()">Ver QR</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+}
+
+<section class="help-strip">
+  <span class="help-icon">?</span>
+  <div>
+    <strong>¿Necesitas una mano?</strong>
+    <small>Explora la guía básica de CatálogosQR.</small>
+  </div>
+  <a routerLink="/docs">Abrir documentación →</a>
+</section>
+
+@if (qrModal(); as modal) {
+  <div class="qr-modal-backdrop" (click)="closeQrModal()">
+    <div class="qr-modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h3>QR · {{ modal.catalog.name }}</h3>
+      <p>Comparte este código QR o enlace para que los clientes consulten el catálogo.</p>
+      <img class="qr-modal-img" [src]="modal.imageUrl" [alt]="'Código QR de ' + modal.catalog.name">
+      <div class="qr-modal-url">{{ modal.publicUrl }}</div>
+      <div class="qr-modal-actions">
+        <button type="button" class="ro-btn primary" (click)="copyCatalogLink(modal.catalog.slug)">
+          {{ copiedSlug() === modal.catalog.slug ? '✓ Enlace copiado' : 'Copiar enlace' }}
+        </button>
+        <a class="ro-btn" [href]="modal.imageUrl" [download]="'qr-' + modal.catalog.slug + '.svg'">Descargar QR</a>
+        <button type="button" class="ro-btn" (click)="closeQrModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}

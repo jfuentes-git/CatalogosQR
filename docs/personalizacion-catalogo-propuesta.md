@@ -1,6 +1,6 @@
 # Personalización de catálogos Premium — propuesta
 
-**Estado:** personalización digital Premium implementada y probada; PDF impreso pendiente del segundo prompt.  
+**Estado:** personalización digital implementada y habilitada en **todos los planes desde `FREE`** (actualizado en noviembre de 2026; requiere autorización de propietario `OWNER` en backend). La impresión de catálogo en PDF se incluye en todos los planes pagados (`STANDARD`, `PROFESSIONAL` y `PREMIUM`), conservando la excepción de reimpresión al regresar a Free sin ampliar contenido.
 **Alcance:** agregar personalización digital Premium y PDF impreso personalizado de pago, manteniendo intactos los flujos actuales de catálogos, productos, pagos y suscripciones.
 
 ## 1. Objetivo y límites

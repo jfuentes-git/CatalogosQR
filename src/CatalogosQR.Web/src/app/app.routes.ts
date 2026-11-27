@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, adminGuard } from './core/auth.guard';
+import { authGuard, adminGuard, ownerGuard, moduleGuard } from './core/auth.guard';
 import { HomePage } from './pages/home-page';
 import { AuthPage } from './pages/auth-page';
 import { AppShell } from './shell/app-shell';
@@ -12,33 +12,38 @@ import { PublicCatalogPage } from './pages/public-catalog-page';
 import { AdminPaymentsPage } from './pages/admin-payments-page';
 import { AdminSubscriptionsPage } from './pages/admin-subscriptions-page';
 import { NoticePage } from './shared/notice-page';
-import { HelpPage } from './shared/help-page';
 import { InventoryPage } from './pages/inventory-page';
 import { OrdersPage } from './pages/orders-page';
 import { ModulesPage } from './pages/modules-page';
 import { AdminModulesPage } from './pages/admin-modules-page';
 import { TeamPage } from './pages/team-page';
 import { AcceptInvitationPage } from './pages/accept-invitation-page';
+import { PaymentsHistoryPage } from './pages/payments-history-page';
+import { BusinessPage } from './pages/business-page';
+import { ProfilePage } from './pages/profile-page';
 
 export const routes: Routes = [
   { path: '', component: HomePage, pathMatch: 'full' },
   { path: 'login', component: AuthPage, data: { mode: 'login' } },
   { path: 'register', component: AuthPage, data: { mode: 'register' } },
-  { path: 'docs', component: HelpPage, data: { mode: 'docs' } },
-  { path: 'faq', component: HelpPage, data: { mode: 'faq' } },
-  { path: 'support', component: HelpPage, data: { mode: 'support' } },
+  { path: 'docs', loadComponent: () => import('./shared/help-page').then(m => m.HelpPage), data: { mode: 'docs' } },
+  { path: 'faq', loadComponent: () => import('./shared/help-page').then(m => m.HelpPage), data: { mode: 'faq' } },
+  { path: 'support', loadComponent: () => import('./shared/help-page').then(m => m.HelpPage), data: { mode: 'support' } },
   { path: 'accept-invitation', component: AcceptInvitationPage },
   { path: 'app', component: AppShell, canActivate: [authGuard], children: [
     { path: '', component: DashboardPage },
-    { path: 'catalogs', component: CatalogsPage },
-    { path: 'catalogs/:catalogId', component: CatalogEditorPage },
-    { path: 'subscription', component: SubscriptionPage },
-    { path: 'team', component: TeamPage },
-    { path: 'payments-history', component: NoticePage, data: { title: 'Historial de pagos', description: 'Consulta los movimientos y el resultado de tus pagos reportados.' } },
-    { path: 'business', component: NoticePage, data: { title: 'Datos del negocio', description: 'Consulta y actualiza la información de tu negocio.' } },
-    { path: 'modules', component: ModulesPage },
-    { path: 'inventory', component: InventoryPage },
-    { path: 'orders', component: OrdersPage },
+    { path: 'dashboard', loadComponent: () => import('./pages/bi-dashboard-page').then(m => m.BiDashboardPage), canActivate: [moduleGuard('DASHBOARD')] },
+    { path: 'profile', component: ProfilePage },
+    { path: 'catalogs', component: CatalogsPage, canActivate: [moduleGuard('CATALOGS')] },
+    { path: 'catalogs/:catalogId', component: CatalogEditorPage, canActivate: [moduleGuard('CATALOGS')] },
+    { path: 'subscription', component: SubscriptionPage, canActivate: [ownerGuard] },
+    { path: 'team', component: TeamPage, canActivate: [ownerGuard] },
+    { path: 'payments-history', component: PaymentsHistoryPage, canActivate: [ownerGuard] },
+    { path: 'business', component: BusinessPage, canActivate: [ownerGuard] },
+    { path: 'modules', component: ModulesPage, canActivate: [ownerGuard] },
+    { path: 'inventory', component: InventoryPage, canActivate: [moduleGuard('INVENTORY')] },
+    { path: 'orders', component: OrdersPage, canActivate: [moduleGuard('ORDERS')] },
+    { path: 'cashier', loadComponent: () => import('./pages/cashier-page').then(m => m.CashierPage), canActivate: [moduleGuard('CASHIER')] },
   ] },
   { path: 'admin', component: AdminShell, canActivate: [adminGuard], children: [
     { path: 'payments', component: AdminPaymentsPage },
@@ -48,6 +53,15 @@ export const routes: Routes = [
     { path: 'businesses', component: NoticePage, data: { title: 'Negocios', description: 'La API actual no expone una ruta administrativa de consulta de negocios.' } },
     { path: 'payments-history', component: NoticePage, data: { title: 'Pagos', description: 'La API actual permite consultar transferencias pendientes de revisión, pero no ofrece un historial de todos los pagos.' } },
   ] },
+  {
+    path: 'payment/:status',
+    redirectTo: (route) => {
+      const s = route.params['status'] ?? 'success';
+      return `/app/subscription?status=${encodeURIComponent(s)}`;
+    }
+  },
+  { path: 'payment', redirectTo: 'app/subscription' },
+  { path: 'subscription', redirectTo: 'app/subscription' },
   { path: ':slug', component: PublicCatalogPage },
   { path: '**', redirectTo: '' },
 ];

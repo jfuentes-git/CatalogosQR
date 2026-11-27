@@ -1,0 +1,115 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">MI CUENTA</span>
+    <h1>Perfil de usuario</h1>
+    <p>Administra tus datos personales, puesto operativo y contraseña de acceso.</p>
+  </div>
+</section>
+
+@if (loading()) {
+  <div class="profile-card">Cargando perfil…</div>
+} @else if (profile(); as p) {
+  <div class="profile-grid">
+    <section class="profile-card">
+      <div class="card-head">
+        <h2>Datos personales</h2>
+        <span class="role-pill" [class.owner]="p.isOwner">
+          {{ p.isOwner ? 'Owner · Administrador' : ('Member · ' + (p.roleName || 'General')) }}
+        </span>
+      </div>
+
+      <div class="readonly-summary">
+        <div class="readonly-item">
+          <span class="readonly-label">Negocio</span>
+          <strong>{{ p.businessName || 'Sin negocio asignado' }}</strong>
+        </div>
+        <div class="readonly-item">
+          <span class="readonly-label">Módulos habilitados para tu rol</span>
+          <div class="module-chips">
+            @for (mod of p.allowedModuleCodes; track mod) {
+              <span class="chip">{{ moduleLabel(mod) }}</span>
+            }
+            @if (!p.allowedModuleCodes.length) {
+              <span class="chip muted">Sin módulos operativos asignados</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <form (ngSubmit)="saveProfile()" #profileForm="ngForm" class="profile-form">
+        <label>
+          <span>Correo electrónico (solo lectura)</span>
+          <input type="email" [value]="p.email" readonly disabled class="readonly-input">
+          <small class="field-hint">El correo no se puede modificar porque es tu identificador de inicio de sesión.</small>
+        </label>
+
+        <label>
+          <span>Nombre completo *</span>
+          <input type="text" name="displayName" [(ngModel)]="displayName" required maxlength="160" placeholder="Ej. Ana López">
+        </label>
+
+        <div class="two-col">
+          <label>
+            <span>Puesto operativo</span>
+            <input type="text" name="jobTitle" [(ngModel)]="jobTitle" maxlength="80" placeholder="Ej. Cajero, Mesero, Gerente">
+          </label>
+
+          <label>
+            <span>Teléfono de contacto</span>
+            <input type="tel" name="phoneNumber" [(ngModel)]="phoneNumber" maxlength="30" placeholder="Ej. 55 1234 5678">
+          </label>
+        </div>
+
+        @if (profileMessage()) {
+          <div class="status-ok" role="status">{{ profileMessage() }}</div>
+        }
+        @if (profileError()) {
+          <div class="status-err" role="alert">{{ profileError() }}</div>
+        }
+
+        <div class="form-actions">
+          <button type="submit" class="button" [disabled]="profileForm.invalid || savingProfile()">
+            {{ savingProfile() ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="profile-card">
+      <div class="card-head">
+        <h2>Seguridad y contraseña</h2>
+      </div>
+      <p class="card-desc">Usa al menos 10 caracteres combinando mayúsculas, minúsculas y al menos un número.</p>
+
+      <form (ngSubmit)="changePassword()" #pwdForm="ngForm" class="profile-form">
+        <label>
+          <span>Contraseña actual *</span>
+          <input type="password" name="currentPassword" [(ngModel)]="currentPassword" required autocomplete="current-password">
+        </label>
+
+        <label>
+          <span>Nueva contraseña *</span>
+          <input type="password" name="newPassword" [(ngModel)]="newPassword" required minlength="10" autocomplete="new-password">
+        </label>
+
+        <label>
+          <span>Confirmar nueva contraseña *</span>
+          <input type="password" name="confirmPassword" [(ngModel)]="confirmPassword" required minlength="10" autocomplete="new-password">
+        </label>
+
+        @if (passwordMessage()) {
+          <div class="status-ok" role="status">{{ passwordMessage() }}</div>
+        }
+        @if (passwordError()) {
+          <div class="status-err" role="alert">{{ passwordError() }}</div>
+        }
+
+        <div class="form-actions">
+          <button type="submit" class="button" [disabled]="pwdForm.invalid || savingPassword()">
+            {{ savingPassword() ? 'Actualizando…' : 'Cambiar contraseña' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

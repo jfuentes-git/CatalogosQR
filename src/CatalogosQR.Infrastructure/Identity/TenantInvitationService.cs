@@ -54,10 +54,20 @@ public sealed class TenantInvitationService(
         if (userLimit >= 0 && activeUsers + openInvitations >= userLimit)
             throw new BusinessRuleException($"El plan {plan.Name} permite {userLimit} usuario(s). Cambia de plan para invitar a más personas.");
 
+        var targetRoleId = MemberRoleId;
+        if (request.RoleId.HasValue && request.RoleId.Value != MemberRoleId)
+        {
+            var customRole = await db.DomainRoles.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == request.RoleId.Value && x.TenantId == tenantId && !x.IsSystem, ct);
+            if (customRole is null)
+                throw new BusinessRuleException("El rol seleccionado no es válido para este negocio.");
+            targetRoleId = customRole.Id;
+        }
+
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         var invitation = new TenantInvitation
         {
-            TenantId = tenantId, Email = email, TokenHash = HashToken(token), RoleId = MemberRoleId,
+            TenantId = tenantId, Email = email, TokenHash = HashToken(token), RoleId = targetRoleId,
             InvitedByUserId = userId, ExpiresAtUtc = DateTime.UtcNow.AddDays(7)
         };
         db.TenantInvitations.Add(invitation);
@@ -206,6 +216,20 @@ public sealed class TenantInvitationService(
 
     private async Task<(SubscriptionPlan Plan, int UserLimit)> GetEffectivePlanAsync(Guid tenantId, CancellationToken ct)
     {
+        if (await entitlements.IsPlatformAdminTenantAsync(tenantId, ct))
+        {
+            var now = DateTime.UtcNow;
+            var premium = await db.SubscriptionPlans.AsNoTracking()
+                .Where(x => x.Code == "PREMIUM" && x.IsPublished && x.EffectiveFromUtc <= now && (!x.EffectiveToUtc.HasValue || x.EffectiveToUtc > now))
+                .OrderByDescending(x => x.Version)
+                .FirstOrDefaultAsync(ct)
+                ?? await db.SubscriptionPlans.AsNoTracking()
+                    .Where(x => x.Code == "PREMIUM")
+                    .OrderByDescending(x => x.Version)
+                    .FirstAsync(ct);
+            return (premium, premium.UserLimit);
+        }
+
         var access = await entitlements.GetPremiumAccessStateAsync(tenantId, ct);
         var plan = 
         access.HasAccess

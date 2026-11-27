@@ -1,1 +1,46 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#f3efd9'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='44' cy='48' r='23' fill='none' stroke='#beaa54' stroke-opacity='.2' stroke-width='3'/><path d='M44 25v46M21 48h46M28 32l32 32m0-32L28 64' stroke='#beaa54' stroke-opacity='.13'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fefce8'/>
+      <stop offset='50%' stop-color='#fef08a'/>
+      <stop offset='100%' stop-color='#fde047'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Orange slice -->
+      <g transform='translate(60 70)'>
+        <circle cx='0' cy='0' r='28' fill='#ea580c' stroke='#c2410c' stroke-width='2.5'/>
+        <circle cx='0' cy='0' r='24' fill='#ffedd5'/>
+        <circle cx='0' cy='0' r='21' fill='#f97316'/>
+        <!-- Wedges -->
+        <circle cx='0' cy='0' r='4' fill='#ffedd5'/>
+        <line x1='0' y1='-21' x2='0' y2='21' stroke='#ffedd5' stroke-width='2'/>
+        <line x1='-21' y1='0' x2='21' y2='0' stroke='#ffedd5' stroke-width='2'/>
+        <line x1='-15' y1='-15' x2='15' y2='15' stroke='#ffedd5' stroke-width='2'/>
+        <line x1='-15' y1='15' x2='15' y2='-15' stroke='#ffedd5' stroke-width='2'/>
+      </g>
+      <!-- Lime slice -->
+      <g transform='translate(150 140)'>
+        <circle cx='0' cy='0' r='24' fill='#65a30d' stroke='#4d7c0f' stroke-width='2.5'/>
+        <circle cx='0' cy='0' r='20' fill='#f7fee7'/>
+        <circle cx='0' cy='0' r='18' fill='#84cc16'/>
+        <circle cx='0' cy='0' r='3.5' fill='#f7fee7'/>
+        <line x1='0' y1='-18' x2='0' y2='18' stroke='#f7fee7' stroke-width='1.8'/>
+        <line x1='-18' y1='0' x2='18' y2='0' stroke='#f7fee7' stroke-width='1.8'/>
+        <line x1='-13' y1='-13' x2='13' y2='13' stroke='#f7fee7' stroke-width='1.8'/>
+        <line x1='-13' y1='13' x2='13' y2='-13' stroke='#f7fee7' stroke-width='1.8'/>
+      </g>
+      <!-- Lemon wedge -->
+      <g transform='translate(60 190) rotate(25)'>
+        <path d='M-24 0 A24 24 0 0 1 24 0 Z' fill='#eab308' stroke='#ca8a04' stroke-width='2.2'/>
+        <path d='M-20 0 A20 20 0 0 1 20 0 Z' fill='#fef08a'/>
+        <path d='M-17 0 A17 17 0 0 1 17 0 Z' fill='#facc15'/>
+        <line x1='0' y1='0' x2='0' y2='17' stroke='#fef08a' stroke-width='1.8'/>
+      </g>
+      <!-- Juice splashes -->
+      <circle cx='130' cy='50' r='4' fill='#ea580c' fill-opacity='.6'/>
+      <circle cx='110' cy='180' r='3.5' fill='#84cc16' fill-opacity='.6'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

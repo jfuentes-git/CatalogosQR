@@ -1,22 +1,81 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { CatalogSummary, InventoryItemSummary, InventoryMovementSummary, InventorySettingsSummary, ProductSummary } from '../core/contracts';
 
+type InventorySortColumn = 'productName' | 'sku' | 'categoryName' | 'productStatus' | 'reorderLevel' | 'quantityOnHand';
+
 @Component({
-  selector: 'app-inventory-page', standalone: true, imports: [FormsModule, DatePipe, DecimalPipe],
-  templateUrl: './inventory-page.html', styleUrl: './inventory-page.css',
+  selector: 'app-inventory-page',
+  standalone: true,
+  imports: [FormsModule, DatePipe, DecimalPipe],
+  templateUrl: './inventory-page.html',
+  styleUrl: './inventory-page.css',
 })
 export class InventoryPage implements OnInit {
   readonly items = signal<InventoryItemSummary[]>([]);
   readonly products = signal<ProductSummary[]>([]);
   readonly movements = signal<InventoryMovementSummary[]>([]);
   readonly settings = signal<InventorySettingsSummary>({ controlStockEnabled: false });
+
+  readonly filterQuery = signal('');
+  readonly filterCategory = signal('');
+  readonly filterStatus = signal('');
+  readonly sortColumn = signal<InventorySortColumn>('productName');
+  readonly sortDir = signal<'asc' | 'desc'>('asc');
+
+  readonly showAddModal = signal(false);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
   readonly success = signal('');
+
+  readonly categories = computed(() => {
+    const names = new Set<string>();
+    for (const item of this.items()) {
+      if (item.categoryName) names.add(item.categoryName);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'es'));
+  });
+
+  readonly hasActiveFilters = computed(() =>
+    !!(this.filterQuery().trim() || this.filterCategory() || this.filterStatus())
+  );
+
+  readonly filteredItems = computed(() => {
+    const q = this.filterQuery().trim().toLowerCase();
+    const categoryTerm = this.filterCategory();
+    const statusTerm = this.filterStatus();
+    const col = this.sortColumn();
+    const dir = this.sortDir() === 'asc' ? 1 : -1;
+
+    const list = this.items().filter(item => {
+      if (q) {
+        const hay = `${item.productName} ${item.sku ?? ''} ${item.categoryName ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (categoryTerm === '__none__' && item.categoryName) return false;
+      if (categoryTerm && categoryTerm !== '__none__' && item.categoryName !== categoryTerm) return false;
+      if (statusTerm === 'LOW' && !item.isLowStock) return false;
+      if (statusTerm && statusTerm !== 'LOW' && (item.productStatus || 'Active') !== statusTerm) return false;
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      switch (col) {
+        case 'productName': cmp = a.productName.localeCompare(b.productName, 'es'); break;
+        case 'sku': cmp = (a.sku ?? '').localeCompare(b.sku ?? '', 'es'); break;
+        case 'categoryName': cmp = (a.categoryName ?? '').localeCompare(b.categoryName ?? '', 'es'); break;
+        case 'productStatus': cmp = this.productStatusLabel(a.productStatus).localeCompare(this.productStatusLabel(b.productStatus), 'es'); break;
+        case 'reorderLevel': cmp = (a.reorderLevel ?? -1) - (b.reorderLevel ?? -1); break;
+        case 'quantityOnHand': cmp = a.quantityOnHand - b.quantityOnHand; break;
+      }
+      return cmp * dir;
+    });
+  });
+
   productId = '';
   unitCode = 'pza';
   initialQuantity = 0;
@@ -30,6 +89,46 @@ export class InventoryPage implements OnInit {
 
   async ngOnInit(): Promise<void> { await this.load(); }
 
+  @HostListener('window:keydown.escape')
+  onEscape(): void {
+    if (this.showAddModal()) this.closeAddModal();
+  }
+
+  toggleSort(col: InventorySortColumn): void {
+    if (this.sortColumn() === col) {
+      this.sortDir.update(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortColumn.set(col);
+      this.sortDir.set(col === 'quantityOnHand' || col === 'reorderLevel' ? 'desc' : 'asc');
+    }
+  }
+
+  sortIndicator(col: InventorySortColumn): string {
+    if (this.sortColumn() !== col) return '⇅';
+    return this.sortDir() === 'asc' ? '▲' : '▼';
+  }
+
+  clearFilters(): void {
+    this.filterQuery.set('');
+    this.filterCategory.set('');
+    this.filterStatus.set('');
+  }
+
+  productStatusLabel(status?: string): string {
+    if (status === 'Archived') return 'Archivado';
+    if (status === 'Inactive') return 'Inactivo';
+    return 'Activo';
+  }
+
+  openAddModal(): void {
+    this.error.set('');
+    this.showAddModal.set(true);
+  }
+
+  closeAddModal(): void {
+    this.showAddModal.set(false);
+  }
+
   availableProducts(): ProductSummary[] {
     const configured = new Set(this.items().map(item => item.productId));
     return this.products().filter(product => product.status !== 'Archived' && !configured.has(product.id));
@@ -39,11 +138,20 @@ export class InventoryPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [settings, items, catalogs] = await Promise.all([this.api.inventorySettings(), this.api.inventoryItems(), this.api.catalogs()]);
+      const [settings, items] = await Promise.all([this.api.inventorySettings(), this.api.inventoryItems()]);
       this.settings.set(settings);
       this.items.set(items);
-      const lists = await Promise.all(catalogs.map((catalog: CatalogSummary) => this.api.products(catalog.id)));
-      this.products.set(lists.flat());
+
+      if (this.api.hasRoleModule('CATALOGS')) {
+        try {
+          const catalogs = await this.api.catalogs();
+          const lists = await Promise.all(catalogs.map((catalog: CatalogSummary) => this.api.products(catalog.id)));
+          this.products.set(lists.flat());
+        } catch {
+          this.products.set([]);
+        }
+      }
+
       if (!this.movementProductId && items.length) this.movementProductId = items[0].productId;
       if (this.movementProductId) await this.loadMovements(this.movementProductId);
     } catch {
@@ -66,6 +174,7 @@ export class InventoryPage implements OnInit {
       await this.api.configureInventoryItem(this.productId, this.unitCode, this.initialQuantity, this.reorderLevel);
       this.success.set('Producto agregado al inventario. La existencia inicial quedó registrada como movimiento.');
       this.productId = ''; this.initialQuantity = 0; this.reorderLevel = null;
+      this.showAddModal.set(false);
       await this.load();
     } catch { this.error.set('No se pudo configurar el producto. Revisa sus datos e inténtalo de nuevo.'); }
     finally { this.saving.set(false); }

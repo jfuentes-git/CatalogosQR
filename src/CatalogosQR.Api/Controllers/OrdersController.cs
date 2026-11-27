@@ -1,3 +1,4 @@
+using CatalogosQR.Api.Security;
 using CatalogosQR.Application.Orders;
 using CatalogosQR.Domain.Commerce;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +8,7 @@ namespace CatalogosQR.Api.Controllers;
 
 [ApiController]
 [Authorize(Policy = "TenantMember")]
+[RequireModuleAccess("ORDERS")]
 [Route("api/orders")]
 public sealed class OrdersController(IOrderService orders) : ControllerBase
 {

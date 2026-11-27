@@ -7,9 +7,26 @@ export interface ProductSummary { id: string; name: string; description?: string
 export interface PublicProductSummary { id: string; name: string; description?: string | null; ingredients?: string | null; price: number; currency: string; categoryId?: string | null; imageIds: string[]; }
 export interface CatalogDesignDetails { catalogId: string; isCustomizationEnabled: boolean; canManage: boolean; themeCode: string; fontCode: string; primaryColor: string; accentColor: string; brandName?: string | null; logoId?: string | null; backgroundCode: string; }
 export interface PublicCatalogDesign { brandName: string; themeCode: string; fontCode: string; primaryColor: string; accentColor: string; logoId?: string | null; backgroundCode: string; }
-export interface PublicCatalog { businessName: string; catalogName: string; slug: string; categories: CategorySummary[]; products: PublicProductSummary[]; design?: PublicCatalogDesign | null; ordersEnabled: boolean; whatsAppNumber?: string | null; canPrintPdf?: boolean; }
+export interface PublicActiveCatalogLink { name: string; slug: string; description?: string | null; }
+export interface PublicCatalog {
+  businessName: string;
+  catalogName: string;
+  slug: string;
+  categories: CategorySummary[];
+  products: PublicProductSummary[];
+  design?: PublicCatalogDesign | null;
+  ordersEnabled: boolean;
+  whatsAppNumber?: string | null;
+  canPrintPdf?: boolean;
+  businessDescription?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
+  twitterUrl?: string | null;
+  isActive?: boolean;
+  alternativeCatalogs?: PublicActiveCatalogLink[];
+}
 export interface SubscriptionSummary { id: string; planCode: string; planVersion: number; status: string; startedAtUtc?: string | null; currentPeriodStartUtc?: string | null; currentPeriodEndUtc?: string | null; catalogLimit: number; categoryLimit: number; productLimit: number; effectivePlanCode?: string | null; hasPremiumAccess?: boolean; isInGracePeriod?: boolean; gracePeriodEndsAtUtc?: string | null; price?: number; currency?: string; userLimit?: number; graceDaysRemaining?: number; }
-export interface PublicPlanSummary { code: string; name: string; price: number; currency: string; catalogLimit: number; categoryLimit: number; productLimit: number; userLimit: number; availableModules: string[]; }
+export interface PublicPlanSummary { code: string; name: string; price: number; currency: string; catalogLimit: number; categoryLimit: number; productLimit: number; userLimit: number; availableModules: string[]; cashRegisterLimit?: number; }
 export interface ExchangeRateSummary { baseCurrency: string; quoteCurrency: string; rate: number; rateDate: string; fetchedAtUtc: string; provider: string; isStale: boolean; }
 export interface TenantInvitationResult { invitationId: string; email: string; token: string; expiresAtUtc: string; userLimit: number; activeUsers: number; }
 export interface TenantInvitationAccepted { userId: string; tenantId: string; joinedAtUtc: string; }
@@ -17,19 +34,297 @@ export interface PendingTenantInvitation { invitationId: string; businessName: s
 export interface SubscriptionHistoryItem { id: string; subscriptionId: string; fromStatus?: string | null; toStatus?: string | null; effectiveAtUtc: string; actorUserId?: string | null; reason?: string | null; }
 export interface PaymentReceipt { paymentId: string; status: string; subscriptionId: string; submittedAtUtc: string; amountUsd: number; amountMxn: number; exchangeRate: number; extendedGraceEndsAtUtc?: string | null; }
 export interface CheckoutPaymentResult { paymentId: string; status: string; checkoutUrl?: string | null; externalReference?: string | null; expiresAtUtc?: string | null; }
+export interface TenantPaymentItem {
+  id: string;
+  amount: number;
+  currency: string;
+  amountUsd?: number | null;
+  exchangeRate?: number | null;
+  exchangeRateDate?: string | null;
+  targetPlanCode?: string | null;
+  selectedModules?: string | null;
+  method: string;
+  provider: string;
+  status: string;
+  submittedAtUtc: string;
+  paidAtUtc?: string | null;
+  reference?: string | null;
+  externalPaymentId?: string | null;
+  failureReason?: string | null;
+  validationNote?: string | null;
+}
+export interface CreateMercadoPagoPayload { planCode: string; modules?: string[]; amount?: number; method: 1 | 2; payerEmail: string; concept?: string; }
 export interface PaymentReviewItem { paymentId: string; tenantId: string; businessName: string; amount: number; currency: string; reference: string; transferDateUtc?: string | null; status: string; submittedAtUtc: string; targetPlanCode?: string; amountUsd?: number; exchangeRate?: number; exchangeRateDate?: string; selectedModules?: string; }
 export interface PaymentReviewResult { paymentId: string; paymentStatus: string; subscriptionId: string; subscriptionStatus: string; subscriptionExpiresAtUtc?: string | null; }
 export interface AdminSubscriptionItem { id: string; tenantId: string; businessName: string; planCode: string; status: string; startedAtUtc?: string | null; currentPeriodEndUtc?: string | null; }
 export interface InventorySettingsSummary { controlStockEnabled: boolean; }
-export interface InventoryItemSummary { id: string; productId: string; productName: string; sku?: string | null; quantityOnHand: number; unitCode: string; reorderLevel?: number | null; isLowStock: boolean; }
+export interface InventoryItemSummary { id: string; productId: string; productName: string; sku?: string | null; quantityOnHand: number; unitCode: string; reorderLevel?: number | null; isLowStock: boolean; categoryId?: string | null; categoryName?: string | null; productStatus?: string; }
 export interface InventoryMovementSummary { id: string; inventoryItemId: string; movementType: string; quantityChange: number; balanceAfter: number; occurredAtUtc: string; actorUserId?: string | null; orderId?: string | null; note?: string | null; }
-export interface CreatePublicOrderPayload { customerName: string; customerPhone: string; fulfillmentType: number; deliveryAddress?: string | null; tableNumber?: string | null; notes?: string | null; items: { productId: string; quantity: number; customerNote?: string | null }[]; }
+export interface CreatePublicOrderPayload { customerName: string; customerPhone: string; fulfillmentType: number; deliveryAddress?: string | null; deliveryFee?: number; tableNumber?: string | null; notes?: string | null; items: { productId: string; quantity: number; customerNote?: string | null }[]; }
 export type OrderFulfillmentType = 0 | 1 | 2;
-export interface OrderItemSummary { productId: string; productName: string; sku?: string | null; quantity: number; unitPrice: number; lineTotal: number; customerNote?: string | null; }
-export interface OrderSummary { id: string; orderNumber: string; status: string; customerName: string; customerPhone: string; fulfillmentType: string; deliveryAddress?: string | null; tableNumber?: string | null; notes?: string | null; currency: string; subtotal: number; placedAtUtc: string; confirmedAtUtc?: string | null; deliveredAtUtc?: string | null; statusNote?: string | null; items: OrderItemSummary[]; }
-export interface PublicOrderReceipt { id: string; orderNumber: string; status: string; subtotal: number; currency: string; whatsAppNumber?: string | null; placedAtUtc: string; }
+export interface OrderItemSummary { productId: string; productName: string; sku?: string | null; quantity: number; unitPrice: number; lineTotal: number; customerNote?: string | null; primaryImageId?: string | null; imageIds?: string[]; }
+export interface OrderSummary { id: string; orderNumber: string; status: string; customerName: string; customerPhone: string; fulfillmentType: string; deliveryAddress?: string | null; tableNumber?: string | null; notes?: string | null; currency: string; subtotal: number; placedAtUtc: string; confirmedAtUtc?: string | null; deliveredAtUtc?: string | null; statusNote?: string | null; items: OrderItemSummary[]; paymentStatus?: string; paidAtUtc?: string | null; deliveryFee?: number; }
+export interface PublicOrderReceipt { id: string; orderNumber: string; status: string; subtotal: number; currency: string; whatsAppNumber?: string | null; placedAtUtc: string; deliveryFee?: number; }
 export interface BusinessNotificationSummary { id: string; orderId: string; orderNumber: string; customerName: string; status: string; createdAtUtc: string; readAtUtc?: string | null; }
-export interface BusinessContactSummary { businessName: string; whatsAppNumber?: string | null; }
-export interface TenantModuleSummary { moduleCode: string; moduleName: string; status: string; isAvailable: boolean; endsAtUtc?: string | null; }
+export interface BusinessContactSummary {
+  businessName: string;
+  whatsAppNumber?: string | null;
+  slug?: string | null;
+  description?: string | null;
+  timeZoneId?: string | null;
+  defaultCurrency?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
+  twitterUrl?: string | null;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
+  streetAddress?: string | null;
+  neighborhood?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  addressReference?: string | null;
+}
+export interface UpdateBusinessContactPayload {
+  businessName?: string;
+  whatsAppNumber?: string | null;
+  description?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
+  twitterUrl?: string | null;
+  streetAddress?: string | null;
+  neighborhood?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  addressReference?: string | null;
+}
+export interface TenantModuleSummary { moduleCode: string; moduleName: string; status: string; isAvailable: boolean; endsAtUtc?: string | null; isIncludedInPlan?: boolean; }
+export type CashPaymentMethod = 0 | 1 | 2 | 3;
+export interface CashPaymentSummary { id: string; orderId: string; method: string; amountDue: number; amountReceived: number; changeGiven: number; currency: string; reference?: string | null; paidAtUtc: string; cashierUserId?: string | null; note?: string | null; }
+export interface CashierOrderSummary { id: string; orderNumber: string; status: string; paymentStatus: string; customerName: string; customerPhone: string; fulfillmentType: string; deliveryAddress?: string | null; tableNumber?: string | null; notes?: string | null; currency: string; subtotal: number; placedAtUtc: string; paidAtUtc?: string | null; payment?: CashPaymentSummary | null; items: OrderItemSummary[]; deliveryFee?: number; }
+export interface CashMethodBreakdown { method: string; count: number; totalAmount: number; }
+export interface CashRegisterSummary {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+  hasOpenSession: boolean;
+  activeCashierName?: string | null;
+}
+export interface CashRegistersOverview {
+  planName: string;
+  registerLimit: number;
+  activeRegisters: number;
+  availableRegisters: number;
+  registers: CashRegisterSummary[];
+}
+export interface CashRegisterCutSummary {
+  id: string;
+  registerCode: string;
+  cutNumber: string;
+  cutDateLocal: string;
+  status: 'Open' | 'Closed' | string;
+  previousCutId?: string | null;
+  openedAtUtc: string;
+  openedByName?: string | null;
+  activeCashierUserId?: string | null;
+  activeCashierName?: string | null;
+  isOwnedByCurrentUser: boolean;
+  handoverAtUtc?: string | null;
+  handoverFromName?: string | null;
+  handoverNote?: string | null;
+  paidOrdersCount: number;
+  totalPaidAmount: number;
+  subtotalWithoutTax: number;
+  tax16Included: number;
+  cashTotal: number;
+  cardTotal: number;
+  transferTotal: number;
+  otherTotal: number;
+  initialFloat: number;
+  expectedCash: number;
+  countedCash: number;
+  cashDifference: number;
+  currency: string;
+  closedAtUtc?: string | null;
+  closedByName?: string | null;
+  note?: string | null;
+  handoverExpectedCash?: number | null;
+  handoverCountedCash?: number | null;
+  handoverCashDifference?: number | null;
+}
+export interface DailyCashCutSummary {
+  dateUtc: string;
+  paidOrdersCount: number;
+  unpaidOrdersCount: number;
+  totalPaidAmount: number;
+  subtotalWithoutTax: number;
+  tax16Included: number;
+  totalCashReceived: number;
+  totalCashChangeGiven: number;
+  netCashInDrawer: number;
+  byMethod: CashMethodBreakdown[];
+  registerCode?: string;
+  isRegisterClosed?: boolean;
+  activeOpenSession?: CashRegisterCutSummary | null;
+  latestClosedCut?: CashRegisterCutSummary | null;
+  cutsHistory?: CashRegisterCutSummary[];
+  currentSessionPaidOrdersCount?: number;
+  currentSessionTotalPaidAmount?: number;
+  currentSessionNetCash?: number;
+}
 export interface AdminModuleSubscriptionSummary { tenantId: string; businessName: string; moduleCode: string; moduleName: string; status: string; endsAtUtc?: string | null; reason?: string | null; hasActivePremium: boolean; currentPlanCode?: string | null; currentPlanStatus?: string | null; currentPlanEndsAtUtc?: string | null; }
+export interface CatalogUsageSummary {
+  planName: string;
+  catalogsUsed: number;
+  catalogLimit: number;
+  catalogsRemaining?: number | null;
+  categoriesUsed: number;
+  categoryLimit: number;
+  categoriesRemaining?: number | null;
+  productsTotal: number;
+  productsActive: number;
+  productsArchived: number;
+  productLimit: number;
+  productsRemaining?: number | null;
+}
+
 export interface ProblemDetails { title?: string; detail?: string; errors?: Record<string, string[]>; }
+
+export interface UserProfileSummary {
+  userId: string;
+  email: string;
+  displayName: string;
+  phoneNumber?: string | null;
+  jobTitle?: string | null;
+  tenantId?: string | null;
+  businessName?: string | null;
+  roleId?: string | null;
+  roleCode?: string | null;
+  roleName?: string | null;
+  isOwner: boolean;
+  isPlatformAdmin: boolean;
+  isDeactivated: boolean;
+  deactivatedBusinessName?: string | null;
+  allowedModuleCodes: string[];
+}
+
+export interface UpdateUserProfilePayload {
+  displayName: string;
+  phoneNumber?: string | null;
+  jobTitle?: string | null;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface TeamMemberSummary {
+  userId: string;
+  displayName: string;
+  email: string;
+  phoneNumber?: string | null;
+  jobTitle?: string | null;
+  roleId: string;
+  roleCode: string;
+  roleName: string;
+  isOwner: boolean;
+  isActive: boolean;
+  joinedAtUtc: string;
+}
+
+export interface TeamPendingInvitationSummary {
+  invitationId: string;
+  email: string;
+  roleId: string;
+  roleName: string;
+  createdAtUtc: string;
+  expiresAtUtc: string;
+}
+
+export interface TeamSeatsSummary {
+  planName: string;
+  userLimit: number;
+  activeUsers: number;
+  pendingInvitations: number;
+  occupiedSeats: number;
+  availableSeats?: number | null;
+}
+
+export interface TeamOverviewResponse {
+  seats: TeamSeatsSummary;
+  members: TeamMemberSummary[];
+  pendingInvitations: TeamPendingInvitationSummary[];
+}
+
+export interface TenantRoleSummary {
+  roleId: string;
+  code: string;
+  name: string;
+  isSystem: boolean;
+  isOwner: boolean;
+  isGeneral: boolean;
+  moduleCodes: string[];
+  assignedUsersCount: number;
+}
+
+export interface SaveTenantRolePayload {
+  name: string;
+  moduleCodes: string[];
+}
+
+export interface DailySalesPoint { date: string; label: string; revenue: number; ordersCount: number; }
+export interface TopProductMetric { productId: string; productName: string; quantitySold: number; revenue: number; sharePercent: number; }
+export interface BreakdownMetric { code: string; label: string; count: number; revenue: number; sharePercent: number; }
+export interface PeakHourMetric { hour: number; label: string; ordersCount: number; revenue: number; }
+export interface LowStockAlertItem { productId: string; productName: string; quantityOnHand: number; reorderLevel: number; unitCode: string; }
+export interface DashboardInsight { severity: 'good' | 'warn' | 'info' | string; title: string; description: string; }
+export interface DashboardOverviewResponse {
+  range: string;
+  currency: string;
+  businessName: string;
+  periodStartUtc: string;
+  periodEndUtc: string;
+  totalRevenue: number;
+  revenueDeltaPercent?: number | null;
+  paidRevenue: number;
+  pendingPaymentRevenue: number;
+  unpaidDeliveredCount: number;
+  validOrdersCount: number;
+  ordersDeltaPercent?: number | null;
+  completedOrdersCount: number;
+  canceledOrRejectedCount: number;
+  completionRatePercent: number;
+  averageTicket: number;
+  averageTicketDeltaPercent?: number | null;
+  avgItemsPerOrder: number;
+  activeOrdersNowCount: number;
+  uniqueCustomersCount: number;
+  returningCustomersCount: number;
+  returningCustomersPercent: number;
+  lowStockCount: number;
+  dailySales: DailySalesPoint[];
+  topProducts: TopProductMetric[];
+  fulfillmentBreakdown: BreakdownMetric[];
+  paymentMethodBreakdown: BreakdownMetric[];
+  peakHours: PeakHourMetric[];
+  lowStockAlerts: LowStockAlertItem[];
+  insights: DashboardInsight[];
+}
+
+export interface SupportCitation {
+  articleId: string;
+  moduleLabel: string;
+  title: string;
+  route?: string | null;
+}
+
+export interface SupportAssistantResponse {
+  answer: string;
+  resolvedFromDocs: boolean;
+  suggestHumanEscalation: boolean;
+  citations: SupportCitation[];
+}

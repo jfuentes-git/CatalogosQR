@@ -1,1 +1,26 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#e8ddd1'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><circle cx='12' cy='15' r='2' fill='#855a45' fill-opacity='.18'/><circle cx='38' cy='51' r='1.5' fill='#855a45' fill-opacity='.16'/><circle cx='70' cy='28' r='2.3' fill='#855a45' fill-opacity='.2'/><circle cx='91' cy='87' r='1.6' fill='#855a45' fill-opacity='.17'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#2b1712'/>
+      <stop offset='50%' stop-color='#1e0f0b'/>
+      <stop offset='100%' stop-color='#130806'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Cocoa pod & chocolate drizzle -->
+      <g transform='translate(60 80) rotate(-25)'>
+        <path d='M0 -30 C20 -15 25 15 0 35 C-25 15 -20 -15 0 -30 Z' fill='#854d0e' stroke='#f59e0b' stroke-width='2.5' stroke-opacity='.7'/>
+        <path d='M0 -28 V32 M-10 -15 Q-14 5 -5 20 M10 -15 Q14 5 5 20' fill='none' stroke='#fbbf24' stroke-width='2' stroke-opacity='.65'/>
+      </g>
+      <g transform='translate(150 160) rotate(35)'>
+        <path d='M0 -26 C18 -12 22 12 0 30 C-22 12 -18 -12 0 -26 Z' fill='#854d0e' stroke='#f59e0b' stroke-width='2.5' stroke-opacity='.7'/>
+        <path d='M0 -24 V28 M-8 -12 Q-12 5 -4 16 M8 -12 Q12 5 4 16' fill='none' stroke='#fbbf24' stroke-width='2' stroke-opacity='.65'/>
+      </g>
+      <!-- Chocolate swirls -->
+      <path d='M10 180 Q50 150 70 200 T110 210' fill='none' stroke='#f59e0b' stroke-width='3' stroke-linecap='round' stroke-opacity='.5'/>
+      <circle cx='140' cy='60' r='8' fill='#b45309' stroke='#fbbf24' stroke-width='2' stroke-opacity='.6'/>
+      <circle cx='170' cy='75' r='5' fill='#b45309' stroke='#fbbf24' stroke-width='1.5' stroke-opacity='.6'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

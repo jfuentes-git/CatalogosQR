@@ -1,0 +1,54 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#fafaf9'/>
+      <stop offset='50%' stop-color='#f5f5f4'/>
+      <stop offset='100%' stop-color='#e7e5e4'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Tijeras de estilista profesional / Hair salon scissors -->
+      <g transform='translate(55 75) rotate(-30)'>
+        <!-- Anillas de agarre -->
+        <circle cx='-7' cy='18' r='6' fill='none' stroke='#334155' stroke-width='2'/>
+        <circle cx='7' cy='18' r='6' fill='none' stroke='#334155' stroke-width='2'/>
+        <!-- Hojas cruzadas -->
+        <line x1='-5' y1='12' x2='6' y2='-20' stroke='#475569' stroke-width='2.2' stroke-linecap='round'/>
+        <line x1='5' y1='12' x2='-6' y2='-20' stroke='#475569' stroke-width='2.2' stroke-linecap='round'/>
+        <!-- Tornillo central dorado -->
+        <circle cx='0' cy='2' r='2.2' fill='#f59e0b'/>
+      </g>
+      <!-- Peine de peluquería / Salon comb -->
+      <g transform='translate(145 75) rotate(40)'>
+        <rect x='-20' y='-5' width='40' height='10' rx='2' fill='#1e293b' stroke='#0f172a' stroke-width='1.2'/>
+        <!-- Dientes del peine -->
+        <line x1='-16' y1='5' x2='-16' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='-12' y1='5' x2='-12' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='-8' y1='5' x2='-8' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='-4' y1='5' x2='-4' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='0' y1='5' x2='0' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='4' y1='5' x2='4' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='8' y1='5' x2='8' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='12' y1='5' x2='12' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+        <line x1='16' y1='5' x2='16' y2='14' stroke='#1e293b' stroke-width='1.3'/>
+      </g>
+      <!-- Ondas de cabello estilizado / Wavy hair locks -->
+      <g transform='translate(140 180)'>
+        <path d='M-18 -20 C-8 -10, -22 0, -12 10 C-4 18, -14 26, -6 32' fill='none' stroke='#b45309' stroke-width='2' stroke-linecap='round'/>
+        <path d='M-6 -22 C4 -12, -10 -2, 0 8 C8 16, -2 24, 6 30' fill='none' stroke='#d97706' stroke-width='2.2' stroke-linecap='round'/>
+        <path d='M6 -24 C16 -14, 2 -4, 12 6 C20 14, 10 22, 18 28' fill='none' stroke='#f59e0b' stroke-width='1.8' stroke-linecap='round'/>
+      </g>
+      <!-- Silueta de secador elegante -->
+      <g transform='translate(55 175) rotate(15)'>
+        <rect x='-16' y='-8' width='22' height='14' rx='3' fill='#475569' stroke='#334155' stroke-width='1.4'/>
+        <rect x='6' y='-5' width='8' height='8' fill='#94a3b8'/>
+        <rect x='-8' y='6' width='6' height='16' rx='2' fill='#1e293b' stroke='#0f172a' stroke-width='1.2'/>
+      </g>
+      <!-- Estrellas y destellos de brillo -->
+      <polygon points='95,50 97,55 102,57 97,59 95,64 93,59 88,57 93,55' fill='#d97706' fill-opacity='.85'/>
+      <circle cx='105' cy='125' r='2' fill='#b45309' fill-opacity='.75'/>
+      <circle cx='95' cy='205' r='2.2' fill='#f59e0b'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

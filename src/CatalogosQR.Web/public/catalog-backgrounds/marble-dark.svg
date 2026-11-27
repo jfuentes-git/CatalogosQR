@@ -1,1 +1,21 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'><rect width='400' height='500' fill='#555452'/><defs><pattern id='p' width='200' height='120' patternUnits='userSpaceOnUse'><path d='M-20 35 C50 15 45 70 118 43 S190 15 250 48 S320 75 420 28 M-20 88 C70 68 105 107 170 78 S260 62 330 90' fill='none' stroke='#d1c7b7' stroke-opacity='.28' stroke-width='3'/></pattern></defs><rect width='400' height='500' fill='url(#p)'/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#061a14'/>
+      <stop offset='60%' stop-color='#03120d'/>
+      <stop offset='100%' stop-color='#010805'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <!-- Emerald and Gold veins -->
+      <path d='M0 40 Q70 20 110 80 T170 90 T200 50' fill='none' stroke='#10b981' stroke-width='2.2' stroke-opacity='.5'/>
+      <path d='M110 80 Q140 140 120 190 T150 250' fill='none' stroke='#fbbf24' stroke-width='2' stroke-opacity='.55'/>
+      <path d='M120 190 Q60 180 30 220 T0 250' fill='none' stroke='#34d399' stroke-width='1.8' stroke-opacity='.45'/>
+      <path d='M40 0 Q80 40 70 80 T20 130' fill='none' stroke='#f59e0b' stroke-width='1.5' stroke-opacity='.45'/>
+      <path d='M130 30 Q170 50 190 20' fill='none' stroke='#6ee7b7' stroke-width='1.2' stroke-opacity='.4'/>
+      <circle cx='112' cy='82' r='2.5' fill='#fbbf24' fill-opacity='.6'/>
+      <circle cx='122' cy='192' r='3' fill='#34d399' fill-opacity='.5'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

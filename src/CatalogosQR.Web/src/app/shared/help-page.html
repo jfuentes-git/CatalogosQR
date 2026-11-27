@@ -1,5 +1,315 @@
-<main class="help-page wrap"><header class="help-header"><a class="brand" routerLink="/"><span class="brand-mark">c.</span><span>catálogos<span class="brand-light">qr</span></span></a><a routerLink="/" class="back-link">← Inicio</a></header>
-@if (mode === 'docs') {<section class="intro"><span class="eyebrow">CENTRO DE AYUDA</span><h1>Tu catálogo,<br><em>paso a paso.</em></h1><p>Una guía breve para poner en marcha y compartir tu catálogo digital.</p></section><section class="guide-list"><article><span>01</span><div><h2>Crea tu cuenta</h2><p>Registra tu correo, nombre y negocio. CatálogosQR crea tu espacio de trabajo y asigna el plan gratuito.</p><a routerLink="/register">Crear una cuenta →</a></div></article><article><span>02</span><div><h2>Organiza tu catálogo</h2><p>Desde el panel, crea un catálogo, añade una categoría y registra tus productos con precio, descripción e imágenes opcionales.</p><a routerLink="/login">Ir al panel →</a></div></article><article><span>03</span><div><h2>Publica y comparte el QR</h2><p>Publica el catálogo para habilitar el enlace público y descargar su QR en formato SVG.</p></div></article><article><span>04</span><div><h2>Solicita Premium</h2><p>Confirma las instrucciones y la tarifa con administración antes de registrar tu referencia de transferencia. El cambio de plan ocurre cuando la transferencia se aprueba.</p><a routerLink="/faq">Ver preguntas frecuentes →</a></div></article></section>}
-@else if (mode === 'faq') {<section class="intro"><span class="eyebrow">RESPUESTAS CLARAS</span><h1>Preguntas<br><em>frecuentes.</em></h1><p>Lo esencial para comenzar a usar tu catálogo.</p></section><section class="faq-list"><details open><summary>¿Qué incluye el plan gratuito?</summary><p>La configuración vigente permite un catálogo, una categoría y {{ productLimitText() }}. El backend valida los límites vigentes de tu plan al guardar.</p></details><details><summary>¿El código QR funciona de inmediato?</summary><p>Primero publica el catálogo. El QR abrirá la dirección pública configurada para tu instalación y mostrará la identificación de CatálogosQR.</p></details><details><summary>¿La referencia de transferencia activa Premium?</summary><p>No. La referencia queda pendiente. El equipo administrativo revisa la transferencia y solo al aprobarla se activa o renueva la suscripción.</p></details><details><summary>¿Dónde consulto mis pagos anteriores?</summary><p>El backend actual no expone un endpoint de historial de pagos para el negocio. Puedes consultar el estado vigente de tu suscripción y su historial.</p></details><details><summary>¿Puedo cambiar la fecha de vencimiento de un cliente?</summary><p>La API actual permite consultar y cambiar el estado de la suscripción, pero aún no ofrece la edición manual de fechas.</p></details></section>}
-@else {<section class="intro"><span class="eyebrow">ESTAMOS PARA ORIENTARTE</span><h1>Soporte para<br><em>tu negocio.</em></h1><p>Consulta primero la guía y las respuestas más comunes.</p></section><div class="support-card"><span class="support-mark">?</span><div><h2>Canal de atención</h2><p>La plataforma todavía no publica un formulario ni una dirección de contacto para solicitudes de soporte. No enviaremos tu información a un servicio externo. Mientras se define el canal, revisa la documentación y preguntas frecuentes.</p><div><a class="button" routerLink="/docs">Abrir documentación →</a><a class="text-link" routerLink="/faq">Ver preguntas frecuentes</a></div></div></div>}
+<main class="help-page wrap">
+  <header class="help-header">
+    <a class="brand" [routerLink]="backDestination()">
+      <span class="brand-mark">c.</span>
+      <span>catálogos<span class="brand-light">qr</span></span>
+    </a>
+    <nav class="help-nav" aria-label="Secciones de ayuda">
+      <a routerLink="/docs" [class.active]="mode === 'docs'">Guías por módulo</a>
+      <a routerLink="/faq" [class.active]="mode === 'faq'">Preguntas frecuentes</a>
+      <a routerLink="/support" [class.active]="mode === 'support'">Soporte técnico</a>
+    </nav>
+    <a [routerLink]="backDestination()" class="back-link">{{ backLabel() }}</a>
+  </header>
+
+  <section class="intro">
+    <div class="intro-top">
+      <span class="eyebrow">
+        {{ mode === 'faq' ? 'RESPUESTAS CLARAS' : mode === 'support' ? 'SOPORTE TÉCNICO' : 'CENTRO DE AYUDA' }}
+      </span>
+      <span class="audience-pill">{{ audienceLabel() }}</span>
+    </div>
+
+    @if (mode === 'faq') {
+      <h1>Preguntas <em>frecuentes.</em></h1>
+      <p>Respuestas rápidas filtradas según los módulos disponibles para tu perfil.</p>
+    } @else if (mode === 'support') {
+      <h1>Soporte para <em>tu negocio.</em></h1>
+      <p>Busca tu duda primero en nuestras guías o abre un chat directo con soporte técnico por WhatsApp.</p>
+    } @else {
+      <h1>Documentación <em>por módulos.</em></h1>
+      <p>Busca cualquier duda por pregunta o palabra clave. Solo mostramos las guías relevantes para tu rol y permisos.</p>
+    }
+
+    <div class="search-panel" role="search">
+      <div class="search-input-wrap">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          name="helpQuery"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+          placeholder="Escribe tu duda o palabra clave (ej. cómo insertar un producto, mapa, corte, contraseña…)"
+          aria-label="Buscar en el Centro de Ayuda"
+        />
+        @if (query().trim()) {
+          <button type="button" class="clear-search-btn" (click)="clearSearch()" aria-label="Limpiar búsqueda">×</button>
+        }
+      </div>
+
+      <div class="quick-chips" aria-label="Consultas sugeridas">
+        <span>Ejemplos:</span>
+        @for (suggestion of quickSuggestions(); track suggestion) {
+          <button type="button" class="chip-btn" (click)="applySuggestion(suggestion)">{{ suggestion }}</button>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (loadingContext()) {
+    <div class="loading-box">Cargando guías según tu perfil…</div>
+  } @else {
+    @if (searchOutcome(); as search) {
+      @if (search.kind === 'exact' || search.kind === 'closest') {
+        <section class="search-results-section" aria-live="polite">
+          @if (search.kind === 'exact') {
+            <div class="results-banner exact">
+              <strong>{{ search.results.length }} {{ search.results.length === 1 ? 'guía encontrada' : 'guías encontradas' }}</strong>
+              <span>para «{{ query().trim() }}»</span>
+            </div>
+          } @else {
+            <div class="results-banner closest">
+              <strong>No encontramos una coincidencia exacta</strong>
+              <span>Esto es lo más cercano a «{{ query().trim() }}» dentro de tus módulos habilitados:</span>
+            </div>
+          }
+
+          <div class="articles-stack">
+            @for (hit of search.results; track hit.article.id) {
+              <article class="article-card" [class.expanded]="isExpanded(hit.article.id)">
+                <div class="article-head">
+                  <span class="article-order">{{ hit.article.order }}</span>
+                  <div class="article-head-copy">
+                    <div class="article-meta">
+                      <span class="module-tag">{{ hit.article.moduleLabel }}</span>
+                      <span class="plan-tag">{{ hit.article.planBadge }}</span>
+                    </div>
+                    <h2>{{ hit.article.title }}</h2>
+                    <p>{{ hit.article.summary }}</p>
+                  </div>
+                  <button type="button" class="toggle-btn" (click)="toggleArticle(hit.article.id)">
+                    {{ isExpanded(hit.article.id) ? 'Ocultar detalle' : 'Ver paso a paso' }}
+                  </button>
+                </div>
+
+                @if (hit.matchedFaqs.length && !isExpanded(hit.article.id)) {
+                  <div class="matched-faqs">
+                    @for (faq of hit.matchedFaqs; track faq.question) {
+                      <div class="matched-faq-item">
+                        <strong>{{ faq.question }}</strong>
+                        <p>{{ faq.answer }}</p>
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (isExpanded(hit.article.id)) {
+                  <div class="article-body">
+                    <div class="article-block">
+                      <h3>Reglas de negocio clave</h3>
+                      <ul>
+                        @for (rule of hit.article.rules; track rule) {
+                          <li>{{ rule }}</li>
+                        }
+                      </ul>
+                    </div>
+
+                    @for (stepGroup of hit.article.steps; track stepGroup.heading) {
+                      <div class="article-block">
+                        <h3>{{ stepGroup.heading }}</h3>
+                        <ol>
+                          @for (step of stepGroup.items; track step) {
+                            <li>{{ step }}</li>
+                          }
+                        </ol>
+                      </div>
+                    }
+
+                    @if (hit.article.faqs.length) {
+                      <div class="article-block">
+                        <h3>Preguntas frecuentes</h3>
+                        <div class="inline-faqs">
+                          @for (faq of hit.article.faqs; track faq.question) {
+                            <details>
+                              <summary>{{ faq.question }}</summary>
+                              <p>{{ faq.answer }}</p>
+                            </details>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    @if (hit.article.route && isAuthenticated()) {
+                      <div class="article-actions">
+                        <a [routerLink]="hit.article.route" class="button">{{ hit.article.routeLabel }} →</a>
+                      </div>
+                    }
+                  </div>
+                }
+              </article>
+            }
+          </div>
+
+          <div class="support-fallback-card compact">
+            <div class="support-icon">💬</div>
+            <div>
+              <h3>¿Aún no resuelves tu duda?</h3>
+              <p>Si ninguna de estas guías responde exactamente lo que necesitas, inicia un chat directo con soporte técnico.</p>
+            </div>
+            @if (hasSupportWhatsApp()) {
+              <a [href]="supportWhatsAppUrl()" target="_blank" rel="noopener noreferrer" class="whatsapp-support-btn">
+                Chatear con soporte técnico →
+              </a>
+            } @else {
+              <a routerLink="/support" class="button">Ir a soporte técnico →</a>
+            }
+          </div>
+        </section>
+      } @else if (search.kind === 'none') {
+        <section class="no-results-section" aria-live="polite">
+          <div class="support-fallback-card">
+            <div class="support-icon">💬</div>
+            <div>
+              <span class="eyebrow">SIN COINCIDENCIAS EN LA DOCUMENTACIÓN</span>
+              <h2>No encontramos una guía para «{{ query().trim() }}»</h2>
+              <p>
+                Puedes intentar con otras palabras clave o abrir directamente un <strong>chat con soporte técnico por WhatsApp</strong> con tu consulta prellenada.
+              </p>
+              <div class="support-actions">
+                @if (hasSupportWhatsApp()) {
+                  <a [href]="supportWhatsAppUrl()" target="_blank" rel="noopener noreferrer" class="whatsapp-support-btn">
+                    Abrir chat con soporte técnico en WhatsApp →
+                  </a>
+                } @else {
+                  <span class="config-note">
+                    Configura <code>supportWhatsAppNumber</code> en <code>environment.ts</code> para activar el botón directo de WhatsApp.
+                  </span>
+                }
+                <button type="button" class="outline-btn" (click)="clearSearch()">Ver todas mis guías</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      } @else {
+        @if (mode === 'docs') {
+          <section class="browse-section">
+            <div class="module-pills" role="tablist" aria-label="Filtrar por módulo">
+              <button type="button" role="tab" [class.active]="selectedModuleId() === 'all'" (click)="selectModule('all')">
+                Todos ({{ visibleArticles().length }})
+              </button>
+              @for (article of visibleArticles(); track article.id) {
+                <button type="button" role="tab" [class.active]="selectedModuleId() === article.id" (click)="selectModule(article.id)">
+                  {{ article.moduleLabel }}
+                </button>
+              }
+            </div>
+
+            <div class="articles-stack">
+              @for (article of filteredBrowseArticles(); track article.id) {
+                <article class="article-card" [class.expanded]="isExpanded(article.id)">
+                  <div class="article-head">
+                    <span class="article-order">{{ article.order }}</span>
+                    <div class="article-head-copy">
+                      <div class="article-meta">
+                        <span class="module-tag">{{ article.moduleLabel }}</span>
+                        <span class="plan-tag">{{ article.planBadge }}</span>
+                      </div>
+                      <h2>{{ article.title }}</h2>
+                      <p>{{ article.summary }}</p>
+                    </div>
+                    <button type="button" class="toggle-btn" (click)="toggleArticle(article.id)">
+                      {{ isExpanded(article.id) ? 'Ocultar detalle' : 'Ver guía' }}
+                    </button>
+                  </div>
+
+                  @if (isExpanded(article.id)) {
+                    <div class="article-body">
+                      <div class="article-block">
+                        <h3>Reglas de negocio clave</h3>
+                        <ul>
+                          @for (rule of article.rules; track rule) {
+                            <li>{{ rule }}</li>
+                          }
+                        </ul>
+                      </div>
+
+                      @for (stepGroup of article.steps; track stepGroup.heading) {
+                        <div class="article-block">
+                          <h3>{{ stepGroup.heading }}</h3>
+                          <ol>
+                            @for (step of stepGroup.items; track step) {
+                              <li>{{ step }}</li>
+                            }
+                          </ol>
+                        </div>
+                      }
+
+                      @if (article.faqs.length) {
+                        <div class="article-block">
+                          <h3>Preguntas frecuentes</h3>
+                          <div class="inline-faqs">
+                            @for (faq of article.faqs; track faq.question) {
+                              <details>
+                                <summary>{{ faq.question }}</summary>
+                                <p>{{ faq.answer }}</p>
+                              </details>
+                            }
+                          </div>
+                        </div>
+                      }
+
+                      @if (article.route && isAuthenticated()) {
+                        <div class="article-actions">
+                          <a [routerLink]="article.route" class="button">{{ article.routeLabel }} →</a>
+                        </div>
+                      }
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          </section>
+        } @else if (mode === 'faq') {
+          <section class="faq-list">
+            @for (entry of visibleFaqs(); track entry.faq.question) {
+              <details>
+                <summary>
+                  <span class="faq-module-chip">{{ entry.article.moduleLabel }}</span>
+                  {{ entry.faq.question }}
+                </summary>
+                <p>{{ entry.faq.answer }}</p>
+                @if (entry.article.route && isAuthenticated()) {
+                  <a [routerLink]="entry.article.route" class="faq-route-link">{{ entry.article.routeLabel }} →</a>
+                }
+              </details>
+            }
+          </section>
+        } @else {
+          <section class="support-fallback-card">
+            <div class="support-icon">💬</div>
+            <div>
+              <span class="eyebrow">ATENCIÓN DIRECTA</span>
+              <h2>Chat con soporte técnico</h2>
+              <p>
+                Si tienes un problema técnico o una duda que no encontraste en las guías por módulo, escríbenos directamente por WhatsApp para recibir atención personalizada.
+              </p>
+              <div class="support-actions">
+                @if (hasSupportWhatsApp()) {
+                  <a [href]="supportWhatsAppUrl()" target="_blank" rel="noopener noreferrer" class="whatsapp-support-btn">
+                    Iniciar chat por WhatsApp →
+                  </a>
+                } @else {
+                  <span class="config-note">
+                    Configura <code>supportWhatsAppNumber</code> en <code>environment.ts</code> para habilitar el enlace directo a tu número de soporte técnico.
+                  </span>
+                }
+                <a class="outline-btn" routerLink="/docs">Explorar guías por módulo</a>
+                <a class="outline-btn" routerLink="/faq">Ver preguntas frecuentes</a>
+              </div>
+            </div>
+          </section>
+        }
+      }
+    }
+  }
 </main>

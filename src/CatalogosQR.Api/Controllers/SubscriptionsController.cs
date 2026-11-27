@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CatalogosQR.Api.Security;
 using CatalogosQR.Application.Subscriptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,7 @@ public sealed class SubscriptionsController(ISubscriptionService subscriptions) 
 
     [HttpGet("history")]
     [Authorize(Policy = "TenantMember")]
+    [RequireTenantOwner]
     public async Task<ActionResult<IReadOnlyList<SubscriptionHistoryItem>>> History(CancellationToken ct) => Ok(await subscriptions.GetHistoryAsync(ct));
 
     [HttpGet("/api/admin/subscriptions")]
