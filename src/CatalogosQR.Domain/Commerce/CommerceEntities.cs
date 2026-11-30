@@ -17,6 +17,7 @@ public sealed class SubscriptionPlan
     public int ProductLimit { get; set; }
     public int UserLimit { get; set; } = 1;
     public int CashRegisterLimit { get; set; } = 0;
+    public int CustomerLimit { get; set; } = 10;
     public bool IsFree { get; set; }
     public DateTime EffectiveFromUtc { get; set; } = DateTime.UtcNow;
     public DateTime? EffectiveToUtc { get; set; }

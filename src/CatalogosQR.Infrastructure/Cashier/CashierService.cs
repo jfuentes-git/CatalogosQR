@@ -1,6 +1,7 @@
 using System.Data;
 using CatalogosQR.Application.Cashier;
 using CatalogosQR.Application.Common;
+using CatalogosQR.Application.Customers;
 using CatalogosQR.Application.Entitlements;
 using CatalogosQR.Application.Orders;
 using CatalogosQR.Domain.Commerce;
@@ -13,7 +14,8 @@ namespace CatalogosQR.Infrastructure.Cashier;
 public sealed class CashierService(
     CatalogosQrDbContext db,
     ITenantContext tenant,
-    IEntitlementService entitlements) : ICashierService
+    IEntitlementService entitlements,
+    ICustomerService customers) : ICashierService
 {
     private const string DefaultRegisterCode = "CAJA-1";
     private Guid TenantId => tenant.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
@@ -142,6 +144,11 @@ public sealed class CashierService(
         order.PaymentStatus = OrderPaymentStatus.Paid;
         order.PaidAtUtc = now;
         order.UpdatedAtUtc = now;
+
+        var customerId = await customers.EnsureCustomerForPaidOrderAsync(
+            TenantId, order.CustomerName, order.CustomerPhone, order.DeliveryAddress, now, ct);
+        if (customerId.HasValue)
+            order.CustomerId = customerId;
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

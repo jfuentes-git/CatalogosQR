@@ -56,31 +56,106 @@ public sealed class DashboardAnalyticsService(
         var previousOrders = ordersWindow.Where(x => x.PlacedAtUtc < periodStartUtc).ToList();
 
         static bool IsValidOrder(Order o) => o.Status is not (OrderStatus.Rejected or OrderStatus.Canceled);
+        static bool IsPaidCustomerOrder(Order o) => IsValidOrder(o) && o.PaymentStatus == OrderPaymentStatus.Paid && o.CustomerId.HasValue;
 
-        var currentValid = currentOrders.Where(IsValidOrder).ToList();
-        var previousValid = previousOrders.Where(IsValidOrder).ToList();
+        // Todo el cálculo de ventas e ingresos se basa estrictamente en pedidos cobrados de clientes en la tabla Customers (sin históricos no registrados)
+        var currentPaid = currentOrders.Where(IsPaidCustomerOrder).ToList();
+        var previousPaid = previousOrders.Where(IsPaidCustomerOrder).ToList();
 
-        var totalRevenue = currentValid.Sum(x => x.Subtotal);
-        var prevRevenue = previousValid.Sum(x => x.Subtotal);
-        var validOrdersCount = currentValid.Count;
-        var prevOrdersCount = previousValid.Count;
+        var totalRevenue = currentPaid.Sum(x => x.Subtotal);
+        var prevRevenue = previousPaid.Sum(x => x.Subtotal);
+        var validOrdersCount = currentPaid.Count;
+        var prevOrdersCount = previousPaid.Count;
         var completedCount = currentOrders.Count(x => x.Status == OrderStatus.Delivered);
+        var undeliveredCount = currentOrders.Count(x => x.Status is OrderStatus.PendingConfirmation or OrderStatus.Accepted or OrderStatus.Preparing or OrderStatus.Ready);
         var canceledOrRejectedCount = currentOrders.Count(x => !IsValidOrder(x));
         var completionRate = currentOrders.Count > 0 ? Math.Round((decimal)completedCount / currentOrders.Count * 100m, 1) : 0m;
 
         var avgTicket = validOrdersCount > 0 ? Math.Round(totalRevenue / validOrdersCount, 2) : 0m;
         var prevAvgTicket = prevOrdersCount > 0 ? Math.Round(prevRevenue / prevOrdersCount, 2) : 0m;
 
-        var paidRevenue = currentValid.Where(x => x.PaymentStatus == OrderPaymentStatus.Paid).Sum(x => x.Subtotal);
-        var pendingPaymentRevenue = Math.Max(0m, totalRevenue - paidRevenue);
+        var paidRevenue = totalRevenue;
+        var currentUnpaidOrders = currentOrders.Where(x => IsValidOrder(x) && x.PaymentStatus == OrderPaymentStatus.Unpaid).ToList();
+        var pendingPaymentRevenue = currentUnpaidOrders.Sum(x => x.Subtotal);
+        var unpaidOrdersCount = currentUnpaidOrders.Count;
         var unpaidDeliveredCount = await db.Orders.AsNoTracking()
             .CountAsync(x => x.TenantId == tenantId && x.Status == OrderStatus.Delivered && x.PaymentStatus == OrderPaymentStatus.Unpaid, ct);
 
         var activeOrdersNow = await db.Orders.AsNoTracking()
             .CountAsync(x => x.TenantId == tenantId && (x.Status == OrderStatus.PendingConfirmation || x.Status == OrderStatus.Accepted || x.Status == OrderStatus.Preparing || x.Status == OrderStatus.Ready), ct);
 
-        // Order items for current valid orders
-        var currentValidIds = currentValid.Select(x => x.Id).ToArray();
+        // 1. Pedidos NO cobrados (Saldos por cobrar) por estatus — sin mezclar con pedidos cobrados
+        var unpaidOrderStatusBreakdown = new[]
+        {
+            (Status: OrderStatus.PendingConfirmation, Code: "PendingConfirmation", Label: "Pendiente de confirmación"),
+            (Status: OrderStatus.Accepted, Code: "Accepted", Label: "Aceptado"),
+            (Status: OrderStatus.Preparing, Code: "Preparing", Label: "En preparación"),
+            (Status: OrderStatus.Ready, Code: "Ready", Label: "Listo"),
+            (Status: OrderStatus.Delivered, Code: "Delivered", Label: "Entregado (sin cobrar)")
+        }.Select(st =>
+        {
+            var matched = currentUnpaidOrders.Where(x => x.Status == st.Status).ToList();
+            var rev = matched.Sum(x => x.Subtotal);
+            var share = unpaidOrdersCount > 0 ? Math.Round((decimal)matched.Count / unpaidOrdersCount * 100m, 1) : 0m;
+            return new BreakdownMetric(st.Code, st.Label, matched.Count, rev, share);
+        }).ToArray();
+
+        // 2. Pedidos COBRADOS por estatus — estrictamente PaymentStatus == Paid && CustomerId != null
+        var paidStatusDefs = new[]
+        {
+            (Status: OrderStatus.Delivered, Code: "Delivered", Label: "Entregado y cobrado"),
+            (Status: OrderStatus.Ready, Code: "Ready", Label: "Listo (cobro anticipado)"),
+            (Status: OrderStatus.Preparing, Code: "Preparing", Label: "En preparación (cobrado)"),
+            (Status: OrderStatus.Accepted, Code: "Accepted", Label: "Aceptado (cobrado)"),
+            (Status: OrderStatus.PendingConfirmation, Code: "PendingConfirmation", Label: "Pendiente (cobrado)")
+        };
+        var paidOrderStatusBreakdown = paidStatusDefs
+            .Select(st =>
+            {
+                var matched = currentPaid.Where(x => x.Status == st.Status).ToList();
+                var rev = matched.Sum(x => x.Subtotal);
+                var share = validOrdersCount > 0 ? Math.Round((decimal)matched.Count / validOrdersCount * 100m, 1) : 0m;
+                return new BreakdownMetric(st.Code, st.Label, matched.Count, rev, share);
+            })
+            .Where(x => x.Code is "Delivered" or "Ready" || x.Count > 0)
+            .ToArray();
+
+        // 3. Pedidos Cancelados y Rechazados (monto y cantidad independientes)
+        var currentLostOrders = currentOrders.Where(x => !IsValidOrder(x)).ToList();
+        var canceledOrRejectedAmount = currentLostOrders.Sum(x => x.Subtotal);
+        var canceledOrRejectedBreakdown = new[]
+        {
+            (Status: OrderStatus.Canceled, Code: "Canceled", Label: "Cancelado"),
+            (Status: OrderStatus.Rejected, Code: "Rejected", Label: "Rechazado")
+        }.Select(st =>
+        {
+            var matched = currentLostOrders.Where(x => x.Status == st.Status).ToList();
+            var rev = matched.Sum(x => x.Subtotal);
+            var share = canceledOrRejectedCount > 0 ? Math.Round((decimal)matched.Count / canceledOrRejectedCount * 100m, 1) : 0m;
+            return new BreakdownMetric(st.Code, st.Label, matched.Count, rev, share);
+        }).ToArray();
+
+        // Compatibilidad: desglose general por estatus
+        var totalPeriodOrders = currentOrders.Count;
+        var orderStatusBreakdown = new[]
+        {
+            (Status: OrderStatus.PendingConfirmation, Code: "PendingConfirmation", Label: "Pendiente de confirmación"),
+            (Status: OrderStatus.Accepted, Code: "Accepted", Label: "Aceptado"),
+            (Status: OrderStatus.Preparing, Code: "Preparing", Label: "En preparación"),
+            (Status: OrderStatus.Ready, Code: "Ready", Label: "Listo"),
+            (Status: OrderStatus.Delivered, Code: "Delivered", Label: "Entregado"),
+            (Status: OrderStatus.Canceled, Code: "Canceled", Label: "Cancelado"),
+            (Status: OrderStatus.Rejected, Code: "Rejected", Label: "Rechazado")
+        }.Select(st =>
+        {
+            var matched = currentOrders.Where(x => x.Status == st.Status).ToList();
+            var rev = matched.Sum(x => x.Subtotal);
+            var share = totalPeriodOrders > 0 ? Math.Round((decimal)matched.Count / totalPeriodOrders * 100m, 1) : 0m;
+            return new BreakdownMetric(st.Code, st.Label, matched.Count, rev, share);
+        }).ToArray();
+
+        // Order items for current paid customer orders
+        var currentValidIds = currentPaid.Select(x => x.Id).ToArray();
         var currentItems = currentValidIds.Length == 0
             ? new List<OrderItem>()
             : await db.OrderItems.AsNoTracking()
@@ -90,7 +165,7 @@ public sealed class DashboardAnalyticsService(
         var totalItemsQty = currentItems.Sum(x => x.Quantity);
         var avgItemsPerOrder = validOrdersCount > 0 ? Math.Round(totalItemsQty / validOrdersCount, 1) : 0m;
 
-        // Top 5 products
+        // Top 5 products (solo pedidos cobrados)
         var itemsRevenueTotal = currentItems.Sum(x => x.LineTotal);
         var topProducts = currentItems
             .GroupBy(x => new { ProductId = x.ProductId ?? Guid.Empty, Name = x.ProductNameSnapshot })
@@ -105,9 +180,9 @@ public sealed class DashboardAnalyticsService(
             .Take(5)
             .ToArray();
 
-        // Daily sales series
+        // Daily sales series (solo pedidos cobrados)
         var esMx = CultureInfo.GetCultureInfo("es-MX");
-        var byLocalDay = currentValid
+        var byLocalDay = currentPaid
             .GroupBy(x => TimeZoneInfo.ConvertTimeFromUtc(x.PlacedAtUtc, tz).Date)
             .ToDictionary(g => g.Key, g => (Revenue: g.Sum(x => x.Subtotal), Count: g.Count()));
 
@@ -123,7 +198,7 @@ public sealed class DashboardAnalyticsService(
                 stat.Count));
         }
 
-        // Fulfillment breakdown
+        // Fulfillment breakdown (solo pedidos cobrados)
         var fulfillmentBreakdown = new[]
         {
             (Type: OrderFulfillmentType.Delivery, Code: "Delivery", Label: "Entrega a domicilio"),
@@ -131,16 +206,19 @@ public sealed class DashboardAnalyticsService(
             (Type: OrderFulfillmentType.Pickup, Code: "Pickup", Label: "Recolección")
         }.Select(ch =>
         {
-            var matched = currentValid.Where(x => x.FulfillmentType == ch.Type).ToList();
+            var matched = currentPaid.Where(x => x.FulfillmentType == ch.Type).ToList();
             var rev = matched.Sum(x => x.Subtotal);
             var share = validOrdersCount > 0 ? Math.Round((decimal)matched.Count / validOrdersCount * 100m, 1) : 0m;
             return new BreakdownMetric(ch.Code, ch.Label, matched.Count, rev, share);
         }).OrderByDescending(x => x.Count).ToArray();
 
-        // Payment method breakdown from Cashier in period
-        var cashPayments = await db.OrderCashPayments.AsNoTracking()
-            .Where(x => x.TenantId == tenantId && x.PaidAtUtc >= periodStartUtc && x.PaidAtUtc < periodEndUtc)
-            .ToListAsync(ct);
+        // Payment method breakdown from Cashier in period (solo pedidos vinculados a tabla Customers)
+        var cashPayments = await (from p in db.OrderCashPayments.AsNoTracking()
+                                  join o in db.Orders.AsNoTracking() on new { p.TenantId, Id = p.OrderId } equals new { o.TenantId, o.Id }
+                                  where p.TenantId == tenantId
+                                        && p.PaidAtUtc >= periodStartUtc && p.PaidAtUtc < periodEndUtc
+                                        && o.CustomerId.HasValue
+                                  select p).ToListAsync(ct);
 
         var totalPaidCashier = cashPayments.Sum(x => x.AmountDue);
         var paymentMethodBreakdown = cashPayments
@@ -154,40 +232,117 @@ public sealed class DashboardAnalyticsService(
             .OrderByDescending(x => x.Revenue)
             .ToArray();
 
-        // Peak hours (local)
-        var peakHours = currentValid
+        // Peak hours (local, solo pedidos cobrados)
+        var peakHours = currentPaid
             .GroupBy(x => TimeZoneInfo.ConvertTimeFromUtc(x.PlacedAtUtc, tz).Hour)
             .Select(g => new PeakHourMetric(g.Key, $"{g.Key:00}:00", g.Count(), g.Sum(x => x.Subtotal)))
             .OrderBy(x => x.Hour)
             .ToArray();
 
-        // Customer retention (by normalized phone in current period vs lifetime)
-        var currentPhones = currentValid
-            .Select(x => NormalizePhone(x.CustomerPhone))
-            .Where(x => !string.IsNullOrWhiteSpace(x))
+        // Retención y consumo por cliente basados exclusivamente en cobros efectuados de clientes registrados en Customers
+        var nonGeneralCustomerIds = await db.Customers.AsNoTracking()
+            .Where(c => c.TenantId == tenantId && !c.IsGeneralPublic)
+            .Select(c => c.Id)
+            .ToHashSetAsync(ct);
+
+        var currentPaidCustomerOrders = currentPaid
+            .Where(x => x.CustomerId.HasValue && nonGeneralCustomerIds.Contains(x.CustomerId.Value))
+            .ToList();
+
+        var currentCustomerIds = currentPaidCustomerOrders
+            .Select(x => x.CustomerId!.Value)
             .Distinct()
             .ToArray();
 
         var returningCount = 0;
-        if (currentPhones.Length > 0)
+        if (currentCustomerIds.Length > 0)
         {
-            var allOrdersPhones = await db.Orders.AsNoTracking()
-                .Where(x => x.TenantId == tenantId && x.Status != OrderStatus.Rejected && x.Status != OrderStatus.Canceled)
-                .Select(x => x.CustomerPhone)
-                .ToListAsync(ct);
+            var lifetimeCounts = await db.Orders.AsNoTracking()
+                .Where(x => x.TenantId == tenantId
+                            && x.PaymentStatus == OrderPaymentStatus.Paid
+                            && x.CustomerId.HasValue
+                            && currentCustomerIds.Contains(x.CustomerId.Value)
+                            && x.Status != OrderStatus.Rejected && x.Status != OrderStatus.Canceled)
+                .GroupBy(x => x.CustomerId!.Value)
+                .Select(g => new { CustomerId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.CustomerId, x => x.Count, ct);
 
-            var lifetimeCounts = allOrdersPhones
-                .Select(NormalizePhone)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .GroupBy(x => x)
-                .ToDictionary(g => g.Key, g => g.Count());
-
-            returningCount = currentPhones.Count(p => lifetimeCounts.GetValueOrDefault(p, 0) >= 2);
+            returningCount = currentCustomerIds.Count(id => lifetimeCounts.GetValueOrDefault(id, 0) >= 2);
         }
 
-        var returningPercent = currentPhones.Length > 0
-            ? Math.Round((decimal)returningCount / currentPhones.Length * 100m, 1)
+        var returningPercent = currentCustomerIds.Length > 0
+            ? Math.Round((decimal)returningCount / currentCustomerIds.Length * 100m, 1)
             : 0m;
+        var newCustomersCount = Math.Max(0, currentCustomerIds.Length - returningCount);
+        var paidCustomerRevenue = currentPaidCustomerOrders.Sum(x => x.Subtotal);
+        var avgTicketPerCustomer = currentCustomerIds.Length > 0
+            ? Math.Round(paidCustomerRevenue / currentCustomerIds.Length, 2)
+            : 0m;
+
+        // Top clientes con mayor consumo en el mes actual (solo cobros efectuados de clientes registrados en Customers)
+        var monthStartLocal = new DateTime(todayLocal.Year, todayLocal.Month, 1);
+        var monthStartUtc = TimeZoneInfo.ConvertTimeToUtc(monthStartLocal, tz);
+        var monthOrders = await db.Orders.AsNoTracking()
+            .Where(x => x.TenantId == tenantId
+                        && x.PaymentStatus == OrderPaymentStatus.Paid
+                        && x.CustomerId.HasValue
+                        && x.PlacedAtUtc >= monthStartUtc && x.PlacedAtUtc < periodEndUtc
+                        && x.Status != OrderStatus.Rejected && x.Status != OrderStatus.Canceled)
+            .ToListAsync(ct);
+
+        var customerLookup = await db.Customers.AsNoTracking()
+            .Where(c => c.TenantId == tenantId && !c.IsGeneralPublic)
+            .ToDictionaryAsync(c => c.Id, ct);
+
+        var topCustomersMonth = monthOrders
+            .Where(o => o.CustomerId.HasValue && customerLookup.ContainsKey(o.CustomerId.Value))
+            .GroupBy(o => o.CustomerId!.Value)
+            .Select(g =>
+            {
+                var cust = customerLookup[g.Key];
+                var spent = g.Sum(x => x.Subtotal);
+                var count = g.Count();
+                return new TopCustomerMetric(
+                    cust.Id,
+                    cust.Name,
+                    cust.Phone,
+                    cust.Email,
+                    count,
+                    spent,
+                    count > 0 ? Math.Round(spent / count, 2) : 0m,
+                    g.Max(x => x.PlacedAtUtc));
+            })
+            .OrderByDescending(x => x.TotalSpent)
+            .ThenByDescending(x => x.OrdersCount)
+            .Take(8)
+            .ToArray();
+
+        // Clientes en riesgo de inactividad (>30 días sin pedir)
+        var cutoffAtRiskUtc = DateTime.UtcNow.AddDays(-30);
+        var atRiskRaw = await db.Customers.AsNoTracking()
+            .Where(c => c.TenantId == tenantId && c.IsActive && !c.IsGeneralPublic && c.LastOrderAtUtc.HasValue && c.LastOrderAtUtc.Value < cutoffAtRiskUtc)
+            .OrderBy(c => c.LastOrderAtUtc)
+            .Take(6)
+            .ToListAsync(ct);
+
+        var atRiskIds = atRiskRaw.Select(c => c.Id).ToArray();
+        var atRiskStats = atRiskIds.Length == 0
+            ? new Dictionary<Guid, (int Count, decimal Total)>()
+            : await db.Orders.AsNoTracking()
+                .Where(o => o.TenantId == tenantId
+                            && o.PaymentStatus == OrderPaymentStatus.Paid
+                            && o.CustomerId.HasValue && atRiskIds.Contains(o.CustomerId.Value)
+                            && o.Status != OrderStatus.Rejected && o.Status != OrderStatus.Canceled)
+                .GroupBy(o => o.CustomerId!.Value)
+                .Select(g => new { CustomerId = g.Key, Count = g.Count(), Total = g.Sum(x => x.Subtotal) })
+                .ToDictionaryAsync(x => x.CustomerId, x => (x.Count, x.Total), ct);
+
+        var atRiskCustomers = atRiskRaw.Select(c =>
+        {
+            atRiskStats.TryGetValue(c.Id, out var st);
+            var daysSince = Math.Max(30, (int)(DateTime.UtcNow - c.LastOrderAtUtc!.Value).TotalDays);
+            return new AtRiskCustomerItem(c.Id, c.Name, c.Phone, c.Email, daysSince, st.Count, st.Total);
+        }).ToArray();
 
         // Low stock alerts
         var lowStockAlerts = await (from item in db.InventoryItems.AsNoTracking()
@@ -206,7 +361,7 @@ public sealed class DashboardAnalyticsService(
         // Automated Data Science Insights
         var insights = BuildInsights(
             totalRevenue, revDelta, validOrdersCount, avgTicket, avgTicketDelta,
-            unpaidDeliveredCount, lowStockAlerts.Count, peakHours, topProducts, returningPercent, currentPhones.Length);
+            unpaidDeliveredCount, lowStockAlerts.Count, peakHours, topProducts, returningPercent, currentCustomerIds.Length);
 
         return new DashboardOverviewResponse(
             normalizedRange,
@@ -228,7 +383,7 @@ public sealed class DashboardAnalyticsService(
             avgTicketDelta,
             avgItemsPerOrder,
             activeOrdersNow,
-            currentPhones.Length,
+            currentCustomerIds.Length,
             returningCount,
             returningPercent,
             lowStockAlerts.Count,
@@ -238,7 +393,18 @@ public sealed class DashboardAnalyticsService(
             paymentMethodBreakdown,
             peakHours,
             lowStockAlerts,
-            insights);
+            insights,
+            newCustomersCount,
+            avgTicketPerCustomer,
+            topCustomersMonth,
+            atRiskCustomers,
+            undeliveredCount,
+            orderStatusBreakdown,
+            unpaidOrdersCount,
+            unpaidOrderStatusBreakdown,
+            paidOrderStatusBreakdown,
+            canceledOrRejectedAmount,
+            canceledOrRejectedBreakdown);
     }
 
     private static List<DashboardInsight> BuildInsights(

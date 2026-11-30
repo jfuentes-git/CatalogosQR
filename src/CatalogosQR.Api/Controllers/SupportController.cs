@@ -15,7 +15,7 @@ public sealed class SupportController(
     ITenantContext tenant,
     IEntitlementService entitlements) : ControllerBase
 {
-    private static readonly string[] ExpansionModules = ["ORDERS", "INVENTORY", "CASHIER", "DASHBOARD"];
+    private static readonly string[] ExpansionModules = ["ORDERS", "INVENTORY", "CASHIER", "DASHBOARD", "CUSTOMERS"];
 
     [HttpPost("ask")]
     public async Task<ActionResult<SupportAssistantResponse>> Ask([FromBody] AskSupportRequest request, CancellationToken ct)
@@ -25,7 +25,7 @@ public sealed class SupportController(
 
         if (isOwner)
         {
-            allowedModules.AddRange(["CATALOGS", "ORDERS", "INVENTORY", "CASHIER", "DASHBOARD"]);
+            allowedModules.AddRange(["CATALOGS", "ORDERS", "INVENTORY", "CASHIER", "DASHBOARD", "CUSTOMERS"]);
         }
         else if (tenant.TenantId.HasValue)
         {
@@ -39,7 +39,7 @@ public sealed class SupportController(
             }
         }
 
-        var response = await assistant.AskAsync(request.Question, allowedModules, isOwner, ct);
+        var response = await assistant.AskAsync(request.Question, allowedModules, isOwner, ct, tenant.IsPlatformAdmin);
         return Ok(response);
     }
 }

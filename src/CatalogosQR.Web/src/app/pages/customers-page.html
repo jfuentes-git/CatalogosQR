@@ -1,0 +1,156 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">DIRECTORIO DE CLIENTES</span>
+    <h1>Clientes del negocio</h1>
+    <p>Administra tus clientes frecuentes, correo para promociones, historial de consumo y estado. Los clientes nuevos se registran automáticamente al cobrar pedidos en Caja.</p>
+  </div>
+  <button type="button" class="primary-btn" (click)="openCreateModal()">+ Nuevo cliente</button>
+</section>
+
+@if (overview(); as ov) {
+  <section class="quota-banner">
+    <div>
+      <small>CUPO DE CLIENTES DE TU PLAN</small>
+      @if (ov.isUnlimited) {
+        <strong>{{ ov.activeCustomersCount }} cliente(s) activo(s) · Ilimitados</strong>
+      } @else {
+        <strong>{{ ov.activeCustomersCount }} / {{ ov.customerLimit }} cliente(s) activo(s)</strong>
+        <span class="quota-sub">({{ ov.remainingQuota }} disponible(s) · «Público en General» no consume cupo)</span>
+      }
+    </div>
+  </section>
+}
+
+@if (error()) { <div class="error-box" role="alert">{{ error() }}</div> }
+@if (success()) { <div class="success-box" role="status">{{ success() }}</div> }
+
+<section class="toolbar-card">
+  <input
+    type="search"
+    class="search-input"
+    [ngModel]="search()"
+    (ngModelChange)="search.set($event)"
+    placeholder="Buscar por nombre, teléfono, correo o dirección…"
+    aria-label="Buscar clientes"
+  />
+  <select class="filter-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar por estado">
+    <option value="all">Todos los estados</option>
+    <option value="active">Activos</option>
+    <option value="inactive">Inactivos</option>
+  </select>
+</section>
+
+@if (loading()) {
+  <div class="empty">Cargando clientes…</div>
+} @else if (!filteredItems().length) {
+  <section class="empty-card">
+    <h2>Sin clientes para mostrar</h2>
+    <p>Cuando cobres pedidos en Caja o registres un cliente manualmente aparecerán aquí.</p>
+  </section>
+} @else {
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>Contacto y promociones</th>
+          <th>Dirección de entrega</th>
+          <th>Consumo</th>
+          <th>Antigüedad</th>
+          <th>Estado</th>
+          <th class="col-right">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of filteredItems(); track item.id) {
+          <tr [class.inactive-row]="!item.isActive">
+            <td>
+              <strong>
+                {{ item.name }}
+                @if (item.isGeneralPublic) {
+                  <span class="system-badge">Sistema</span>
+                }
+              </strong>
+              <small>Alta: {{ item.createdAtUtc | date:'d MMM y':'':'es-MX' }}</small>
+            </td>
+            <td>
+              <strong>{{ item.phone || 'Sin teléfono' }}</strong>
+              <small>{{ item.email || 'Sin correo para promociones' }}</small>
+            </td>
+            <td>
+              <span class="address-cell">{{ item.deliveryAddress || '—' }}</span>
+            </td>
+            <td>
+              <strong>{{ item.totalSpent | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+              <small>{{ item.ordersCount }} pedido(s)</small>
+            </td>
+            <td>
+              <strong>{{ tenureLabel(item.tenureDays) }}</strong>
+              @if (item.lastOrderAtUtc) {
+                <small>Últ. pedido {{ item.lastOrderAtUtc | date:'d MMM y':'':'es-MX' }}</small>
+              }
+            </td>
+            <td>
+              <span class="status-pill" [class.active]="item.isActive" [class.inactive]="!item.isActive">
+                {{ item.isActive ? 'Activo' : 'Inactivo' }}
+              </span>
+            </td>
+            <td class="col-right">
+              @if (item.isGeneralPublic) {
+                <span class="muted-label">Predeterminado</span>
+              } @else {
+                <div class="row-actions">
+                  <button type="button" class="outline-btn" (click)="openEditModal(item)">Editar</button>
+                  <button
+                    type="button"
+                    class="outline-btn"
+                    [class.danger]="item.isActive"
+                    [disabled]="togglingId() === item.id"
+                    (click)="toggleStatus(item)"
+                  >
+                    {{ item.isActive ? 'Inactivar' : 'Activar' }}
+                  </button>
+                </div>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (showModal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h2>{{ editingId() ? 'Editar cliente' : 'Nuevo cliente' }}</h2>
+        <button type="button" class="close-btn" (click)="closeModal()" aria-label="Cerrar">×</button>
+      </div>
+      <form (ngSubmit)="saveCustomer()" #customerForm="ngForm" class="modal-form">
+        <label>
+          <span>Nombre completo *</span>
+          <input name="name" [(ngModel)]="formName" required maxlength="160" placeholder="Ej. Laura Martínez" />
+        </label>
+        <label>
+          <span>Teléfono *</span>
+          <input name="phone" type="tel" [(ngModel)]="formPhone" required minlength="7" maxlength="40" placeholder="Ej. 5512345678" />
+        </label>
+        <label>
+          <span>Correo electrónico (para promociones)</span>
+          <input name="email" type="email" [(ngModel)]="formEmail" maxlength="254" placeholder="cliente@correo.com" />
+        </label>
+        <label>
+          <span>Dirección de entrega</span>
+          <textarea name="address" [(ngModel)]="formAddress" rows="2" maxlength="500" placeholder="Calle, número, colonia y referencias"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="outline-btn" (click)="closeModal()">Cancelar</button>
+          <button type="submit" class="primary-btn" [disabled]="customerForm.invalid || busy()">
+            {{ busy() ? 'Guardando…' : 'Guardar cliente' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

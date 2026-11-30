@@ -1,0 +1,250 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">SUPERADMINISTRADOR</span>
+    @if (section === 'customers') {
+      <h1>Clientes administradores</h1>
+      <p>Propietarios de cada local registrado. Haz clic en una fila para desplegar o contraer los usuarios adjuntos a ese negocio.</p>
+    } @else if (section === 'businesses') {
+      <h1>Negocios registrados</h1>
+      <p>Directorio global de negocios, propietario, plan vigente y uso de catálogos, productos y equipo.</p>
+    } @else {
+      <h1>Historial global de pagos</h1>
+      <p>Todos los pagos registrados por transferencia bancaria y Mercado Pago en la plataforma.</p>
+    }
+  </div>
+  <span class="count-pill">
+    @if (section === 'customers') { {{ filteredCustomers().length }} cuentas }
+    @else if (section === 'businesses') { {{ filteredBusinesses().length }} negocios }
+    @else { {{ filteredPayments().length }} pagos }
+  </span>
+</section>
+
+@if (error()) {
+  <div class="error-box" role="alert">{{ error() }}</div>
+}
+
+<section class="toolbar-card">
+  <input
+    type="search"
+    class="search-input"
+    [ngModel]="search()"
+    (ngModelChange)="search.set($event)"
+    [placeholder]="section === 'customers' ? 'Buscar por nombre, correo, negocio o rol…' : section === 'businesses' ? 'Buscar por negocio, slug, propietario o ciudad…' : 'Buscar por negocio, plan, referencia o método…'"
+    aria-label="Buscar registros"
+  />
+
+  @if (section === 'customers') {
+    <select class="filter-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar estado">
+      <option value="all">Todos los estados</option>
+      <option value="active">Activos</option>
+      <option value="inactive">Inactivos</option>
+    </select>
+  } @else if (section === 'businesses') {
+    <select class="filter-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar plan">
+      <option value="all">Todos los planes</option>
+      <option value="FREE">Gratis</option>
+      <option value="STANDARD">Estándar</option>
+      <option value="PROFESSIONAL">Profesional</option>
+      <option value="PREMIUM">Premium</option>
+    </select>
+  } @else {
+    <select class="filter-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar estado de pago">
+      <option value="all">Todos los estados</option>
+      <option value="approved">Aprobados</option>
+      <option value="pendingreview">Pendientes revisión</option>
+      <option value="rejected">Rechazados</option>
+    </select>
+    <div class="summary-pill">
+      Aprobados: <strong>{{ approvedPaymentsTotal() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+    </div>
+  }
+</section>
+
+@if (loading()) {
+  <div class="empty">Cargando información…</div>
+} @else if (section === 'customers') {
+  @if (!filteredCustomers().length) {
+    <section class="empty-card"><h2>Sin usuarios para mostrar</h2><p>Ajusta los filtros de búsqueda.</p></section>
+  } @else {
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Administrador</th>
+            <th>Negocio / Local</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Registro</th>
+            <th class="col-right">Equipo adjunto</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of filteredCustomers(); track item.userId) {
+            <tr class="owner-row" [class.is-expanded]="isExpanded(item.userId)" (click)="toggleExpand(item.userId)">
+              <td>
+                <strong>{{ item.displayName || item.email }}</strong>
+                <small>{{ item.email }} @if (item.phoneNumber) { · {{ item.phoneNumber }} }</small>
+              </td>
+              <td><strong>{{ item.businessName || 'Sin negocio' }}</strong></td>
+              <td>
+                <span class="role-chip" [class.admin]="item.isPlatformAdmin">
+                  {{ item.isPlatformAdmin ? 'Superadmin' : (item.roleName || 'Administrador') }}
+                </span>
+              </td>
+              <td>
+                <span class="status" [class.active]="item.isActive" [class.suspended]="!item.isActive">
+                  {{ item.isActive ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td>{{ item.joinedAtUtc ? (item.joinedAtUtc | date:'d MMM y':'':'es-MX') : '—' }}</td>
+              <td class="col-right">
+                <button
+                  type="button"
+                  class="expand-btn"
+                  (click)="toggleExpand(item.userId); $event.stopPropagation()"
+                  [attr.aria-expanded]="isExpanded(item.userId)"
+                >
+                  {{ isExpanded(item.userId) ? 'Contraer ▴' : ('Usuarios (' + item.attachedUsersCount + ') ▾') }}
+                </button>
+              </td>
+            </tr>
+
+            @if (isExpanded(item.userId)) {
+              <tr class="nested-row">
+                <td colspan="6">
+                  <div class="nested-box">
+                    <div class="nested-head">
+                      <strong>Usuarios adjuntos a «{{ item.businessName || 'este negocio' }}» ({{ item.attachedUsersCount }})</strong>
+                      <button type="button" class="collapse-link" (click)="toggleExpand(item.userId)">Contraer ▴</button>
+                    </div>
+
+                    @if (!item.attachedUsers.length) {
+                      <p class="nested-empty">Este negocio solo tiene al propietario administrador; todavía no tiene colaboradores adjuntos.</p>
+                    } @else {
+                      <table class="nested-table">
+                        <thead>
+                          <tr>
+                            <th>Colaborador</th>
+                            <th>Puesto</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th>Ingreso</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (u of item.attachedUsers; track u.userId) {
+                            <tr>
+                              <td>
+                                <strong>{{ u.displayName || u.email }}</strong>
+                                <small>{{ u.email }} @if (u.phoneNumber) { · {{ u.phoneNumber }} }</small>
+                              </td>
+                              <td>{{ u.jobTitle || '—' }}</td>
+                              <td><span class="role-chip">{{ u.roleName || 'Miembro' }}</span></td>
+                              <td>
+                                <span class="status" [class.active]="u.isActive" [class.suspended]="!u.isActive">
+                                  {{ u.isActive ? 'Activo' : 'Inactivo' }}
+                                </span>
+                              </td>
+                              <td>{{ u.joinedAtUtc ? (u.joinedAtUtc | date:'d MMM y':'':'es-MX') : '—' }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else if (section === 'businesses') {
+  @if (!filteredBusinesses().length) {
+    <section class="empty-card"><h2>Sin negocios para mostrar</h2><p>Ajusta los filtros de búsqueda.</p></section>
+  } @else {
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Negocio</th>
+            <th>Propietario</th>
+            <th>Plan y vigencia</th>
+            <th>Uso</th>
+            <th>Alta</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (b of filteredBusinesses(); track b.tenantId) {
+            <tr>
+              <td>
+                <strong>{{ b.name }}</strong>
+                <small>/{{ b.slug }} @if (b.location) { · {{ b.location }} }</small>
+              </td>
+              <td>
+                <strong>{{ b.ownerName || '—' }}</strong>
+                <small>{{ b.ownerEmail || '' }}</small>
+              </td>
+              <td>
+                <span class="plan-chip">{{ b.planCode }}</span>
+                <span class="status" [class.active]="b.subscriptionStatus === 'Active'" [class.suspended]="b.subscriptionStatus !== 'Active'">
+                  {{ subStatusLabel(b.subscriptionStatus) }}
+                </span>
+                <small>{{ b.currentPeriodEndUtc ? ('Vence ' + (b.currentPeriodEndUtc | date:'d MMM y':'':'es-MX')) : (b.planCode === 'PREMIUM' ? 'Indefinida' : 'Sin vencimiento') }}</small>
+              </td>
+              <td>
+                <small>{{ b.activeCatalogs }} cat. · {{ b.activeProducts }} prod. · {{ b.activeUsers }} usr.</small>
+              </td>
+              <td>{{ b.createdAtUtc | date:'d MMM y':'':'es-MX' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else {
+  @if (!filteredPayments().length) {
+    <section class="empty-card"><h2>Sin pagos registrados</h2><p>Los pagos de los negocios aparecerán aquí.</p></section>
+  } @else {
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Negocio / Plan</th>
+            <th>Método y referencia</th>
+            <th>Importe</th>
+            <th>Estado</th>
+            <th>Fecha</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of filteredPayments(); track p.id) {
+            <tr>
+              <td>
+                <strong>{{ p.businessName }}</strong>
+                <small>{{ p.planName }} ({{ p.planCode }})</small>
+              </td>
+              <td>
+                <strong>{{ paymentMethodLabel(p.method) }}</strong>
+                <small>{{ p.reference || 'Sin referencia' }}</small>
+              </td>
+              <td>
+                <strong>{{ p.amount | currency:p.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+                @if (p.originalAmount && p.originalCurrency) {
+                  <small>{{ p.originalAmount }} {{ p.originalCurrency }} @if (p.exchangeRate) { (TC {{ p.exchangeRate }}) }</small>
+                }
+              </td>
+              <td>
+                <span class="status" [class.active]="p.status === 'Approved'" [class.pending]="p.status === 'PendingReview' || p.status === 'Pending'" [class.suspended]="p.status === 'Rejected' || p.status === 'Canceled'">
+                  {{ paymentStatusLabel(p.status) }}
+                </span>
+              </td>
+              <td>{{ p.createdAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

@@ -178,6 +178,55 @@
   color: #364f52;
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ctx-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cde2db;
+  background: #f4faf8;
+  color: #0d6f64;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ctx-help-trigger:hover {
+  background: #e5f4ef;
+  border-color: #0b8375;
+}
+
+.ctx-help-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #0b8375;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 850;
+}
+
+@media (max-width: 640px) {
+  .ctx-help-text {
+    display: none;
+  }
+
+  .ctx-help-trigger {
+    padding: 5px;
+  }
+}
+
 .hamburger-btn {
   display: none;
 }
@@ -604,6 +653,19 @@
 
 .support-fab.open {
   background: #153d40;
+}
+
+.support-fab.has-chat {
+  background: #0d6d62;
+}
+
+.fab-active-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.28);
+  flex: none;
 }
 
 @media (max-width: 520px) {

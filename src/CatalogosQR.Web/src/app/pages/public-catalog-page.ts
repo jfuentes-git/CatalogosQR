@@ -28,6 +28,8 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
   readonly submitting = signal(false);
   readonly orderError = signal('');
   readonly receipt = signal<PublicOrderReceipt | null>(null);
+  readonly orderSentModalOpen = signal(false);
+  readonly whatsappLaunched = signal(false);
   readonly whatsappFallbackUrl = signal('');
   readonly reloadingCatalog = signal(false);
   readonly editorCatalogId = signal<string | null>(null);
@@ -193,6 +195,10 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     this.downloadPdf();
   }
   catalogBackgroundImage(code: string): string | null { return catalogBackgroundImage(code); }
+  isOutsideOperatingHours(): boolean {
+    const status = this.catalog()?.operatingStatus;
+    return Boolean(status?.isEnforced && !status.isOpenNow);
+  }
   cartCount(): number { return Object.values(this.cart()).reduce((sum, quantity) => sum + quantity, 0); }
   cartItems() {
     const catalog = this.catalog();
@@ -246,14 +252,14 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
   }
 
   addProductAndOpenCart(productId: string): void {
-    if (this.receipt()) return;
+    if (this.receipt() || this.isOutsideOperatingHours()) return;
     this.addProduct(productId);
     this.cartOpen.set(true);
     globalThis.setTimeout(() => this.orderDialog?.nativeElement.showModal(), 0);
   }
 
   openCart(): void {
-    if (this.receipt() || this.cartCount() === 0) return;
+    if (this.receipt() || this.cartCount() === 0 || this.isOutsideOperatingHours()) return;
     this.cartOpen.set(true);
     globalThis.setTimeout(() => this.orderDialog?.nativeElement.showModal(), 0);
   }
@@ -279,7 +285,8 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     if (!catalog?.ordersEnabled || this.receipt() || this.cartCount() === 0 || this.submitting() || !this.validateOrderDetails()) return;
 
     const whatsappNumber = catalog.whatsAppNumber?.replace(/\D/g, '') ?? '';
-    const chatWindow = whatsappNumber ? window.open('about:blank', '_blank') : null;
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+    const chatWindow = whatsappNumber && !isMobile ? window.open('about:blank', '_blank') : null;
     this.orderConfirmDialog?.nativeElement.close();
     this.orderDialog?.nativeElement.close();
     this.submitting.set(true);
@@ -353,9 +360,17 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
         ].filter(Boolean).join('\n');
         const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
         this.whatsappFallbackUrl.set(url);
-        if (chatWindow) {
+        this.whatsappLaunched.set(false);
+        if (isMobile) {
+          // En móvil nunca redirigimos la pestaña actual del catálogo (evita el bucle al regresar desde WhatsApp).
+          // Mostramos el modal de pedido registrado con el botón directo de WhatsApp (gesto de usuario real con target="_blank").
+          this.orderSentModalOpen.set(true);
+        } else if (chatWindow && !chatWindow.closed) {
           chatWindow.opener = null;
           chatWindow.location.href = url;
+          this.whatsappLaunched.set(true);
+        } else {
+          this.orderSentModalOpen.set(true);
         }
       } else if (chatWindow) {
         chatWindow.close();
@@ -366,6 +381,14 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  markWhatsAppLaunched(): void {
+    this.whatsappLaunched.set(true);
+  }
+
+  closeOrderSentModal(): void {
+    this.orderSentModalOpen.set(false);
   }
 
   async startNewOrder(): Promise<void> {
@@ -382,6 +405,8 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       this.productNotes.set({});
       this.cartOpen.set(false);
       this.receipt.set(null);
+      this.orderSentModalOpen.set(false);
+      this.whatsappLaunched.set(false);
       this.lastSubmittedTicket.set(null);
       this.whatsappFallbackUrl.set('');
       this.customerName = '';

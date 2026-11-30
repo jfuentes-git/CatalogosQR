@@ -33,6 +33,12 @@
 2. Puedes actualizar tu **nombre**, **teléfono** y **puesto**.
 3. En la sección de seguridad, captura tu **contraseña actual** y tu **nueva contraseña** para actualizarla.
 
+### Cómo recuperar tu contraseña si la olvidaste
+1. En la pantalla de **Iniciar sesión**, haz clic en **¿Olvidaste tu contraseña?**.
+2. Ingresa tu correo registrado y pulsa **Enviar enlace de recuperación**.
+3. Abre el enlace recibido en tu correo electrónico, captura y confirma tu nueva contraseña (mínimo 10 caracteres, mayúscula y número) y vuelve a iniciar sesión.
+
 ## Preguntas frecuentes
+- **¿Qué hago si olvidé mi contraseña?** Desde **Iniciar sesión** pulsa **¿Olvidaste tu contraseña?**, escribe tu correo y utiliza el enlace seguro enviado por correo electrónico para establecer una nueva clave.
 - **¿Por qué dice que mi cuenta fue desactivada?** El propietario del negocio desactivó tu acceso. Debes contactarlo para reactivarte o aceptar una invitación de otro negocio.
 - **¿Por qué no veo todos los módulos en el menú izquierdo?** Tu menú muestra únicamente los módulos incluidos en el plan vigente, encendidos por el negocio y habilitados para tu rol.

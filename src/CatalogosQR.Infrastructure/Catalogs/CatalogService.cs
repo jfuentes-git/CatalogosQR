@@ -1,4 +1,5 @@
 using System.Data;
+using CatalogosQR.Application.Business;
 using CatalogosQR.Application.Catalogs;
 using CatalogosQR.Application.Common;
 using CatalogosQR.Application.Entitlements;
@@ -11,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CatalogosQR.Infrastructure.Catalogs;
 
-public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenantContext, IEntitlementService entitlements, ICatalogDesignService designs) : ICatalogService
+public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenantContext, IEntitlementService entitlements, ICatalogDesignService designs, IBusinessScheduleService businessSchedule) : ICatalogService
 {
     private Guid TenantId => tenantContext.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
 
@@ -236,9 +237,10 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
                    join plan in db.SubscriptionPlans.AsNoTracking() on subscription.SubscriptionPlanId equals plan.Id
                    where subscription.TenantId == catalog.Catalog.TenantId && subscription.Status == SubscriptionStatus.Expired && !plan.IsFree
                    select subscription.Id).AnyAsync(ct);
+        var operatingStatus = await businessSchedule.GetPublicOperatingStatusAsync(catalog.Catalog.TenantId, ct);
         return new PublicCatalog(catalog.Business.Name, catalog.Catalog.Name, catalog.Catalog.Slug, categories, publicProducts, design,
             ordersEnabled, catalog.Business.WhatsAppNumber, canPrintPdf, catalog.Business.Description, catalog.Business.FacebookUrl, catalog.Business.InstagramUrl, catalog.Business.TwitterUrl,
-            IsActive: true, AlternativeCatalogs: []);
+            IsActive: true, AlternativeCatalogs: [], OperatingStatus: operatingStatus);
     }
 
     private async Task<IReadOnlyList<ProductSummary>> MapProductsAsync(IReadOnlyList<Product> products, CancellationToken ct, bool ignoreFilters = false, bool markReadOnlyProducts = false)

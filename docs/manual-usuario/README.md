@@ -17,5 +17,6 @@ El Centro de Ayuda muestra únicamente los módulos correspondientes al rol y pe
 | 07 | [Equipo, invitaciones y roles](07-equipo-y-roles.md) | Exclusivo Administrador (Propietario) | Profesional (5), Premium (10) | Menú → Equipo y roles |
 | 08 | [Planes, pagos y periodo de gracia](08-planes-pagos-y-gracia.md) | Exclusivo Administrador (Propietario) / Visitantes | Todos | Menú → Suscripción y pagos / Historial de pagos |
 | 09 | [Datos del negocio y expansiones](09-datos-del-negocio-y-expansiones.md) | Exclusivo Administrador (Propietario) | Todos | Menú → Datos del negocio / Expansiones |
+| 10 | [Clientes del negocio](10-clientes.md) | Permiso Clientes (`Administrador`, `General`, `Ventas`) | Todos (10 / 200 / 400 / ilim.) | Menú → Clientes |
 
 > **Regla de visibilidad:** Un usuario operativo (por ejemplo, personal de cocina con permiso solo de `ORDERS` o un cajero con permiso solo de `CASHIER`) no verá documentación administrativa de invitaciones, pagos ni módulos que no tenga habilitados.

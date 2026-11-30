@@ -29,17 +29,18 @@ export class ModulesPage implements OnInit {
   }
 
   icon(code: string): string {
-    return code === 'INVENTORY' ? '▦' : code === 'CASHIER' ? '💵' : code === 'DASHBOARD' ? '📊' : '✉';
+    return code === 'INVENTORY' ? '▦' : code === 'CASHIER' ? '💵' : code === 'DASHBOARD' ? '📊' : code === 'CUSTOMERS' ? '👥' : '✉';
   }
 
   routeFor(code: string): string {
-    return code === 'INVENTORY' ? '/app/inventory' : code === 'CASHIER' ? '/app/cashier' : code === 'DASHBOARD' ? '/app/dashboard' : '/app/orders';
+    return code === 'INVENTORY' ? '/app/inventory' : code === 'CASHIER' ? '/app/cashier' : code === 'DASHBOARD' ? '/app/dashboard' : code === 'CUSTOMERS' ? '/app/customers' : '/app/orders';
   }
 
   description(code: string): string {
     if (code === 'INVENTORY') return 'Control de existencias, entradas, salidas, ajustes e historial de movimientos.';
     if (code === 'CASHIER') return 'Cobro de pedidos en caja (efectivo, terminal o transferencia), emisión de tickets y corte del día.';
     if (code === 'DASHBOARD') return 'Tablero ejecutivo con KPIs de ingresos, ticket promedio, productos estrella, horas pico e insights.';
+    if (code === 'CUSTOMERS') return 'Directorio de clientes del negocio, correo para promociones, historial de consumo, estado y antigüedad.';
     return 'Recibe solicitudes desde tu catálogo, confirma y administra su preparación.';
   }
 

@@ -38,6 +38,8 @@ public sealed class SubscriptionExpiryHostedService(
         var now = DateTime.UtcNow;
 
         await using var scope = scopeFactory.CreateAsyncScope();
+        var tenantCtx = scope.ServiceProvider.GetRequiredService<CatalogosQR.Infrastructure.Tenancy.TenantContext>();
+        tenantCtx.BypassRls = true;
         var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var candidates = await (from subscription in db.Subscriptions.IgnoreQueryFilters()

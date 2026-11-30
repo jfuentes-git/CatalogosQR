@@ -19,8 +19,9 @@
       </div>
     </div>
     <div class="assistant-header-actions">
-      <button type="button" class="header-icon-btn" (click)="resetConversation()" title="Reiniciar conversación">↺</button>
-      <button type="button" class="header-icon-btn" (click)="closed.emit()" aria-label="Cerrar asistente">×</button>
+      <button type="button" class="header-icon-btn" (click)="resetConversation()" title="Reiniciar conversación" aria-label="Reiniciar conversación">↺</button>
+      <button type="button" class="header-icon-btn" (click)="minimize()" title="Minimizar chat (conserva la conversación)" aria-label="Minimizar chat">−</button>
+      <button type="button" class="header-icon-btn" (click)="closeDrawer()" title="Ocultar asistente" aria-label="Cerrar asistente">×</button>
     </div>
   </header>
 

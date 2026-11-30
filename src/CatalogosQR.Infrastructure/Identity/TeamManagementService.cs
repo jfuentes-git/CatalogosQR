@@ -20,14 +20,15 @@ public sealed class TeamManagementService(
 {
     private static readonly Guid OwnerRoleId = Guid.Parse("20000000-0000-0000-0000-000000000001");
     private static readonly Guid MemberRoleId = Guid.Parse("20000000-0000-0000-0000-000000000002");
-    private static readonly string[] ValidModuleCodes = ["CATALOGS", "ORDERS", "INVENTORY", "CASHIER", "DASHBOARD"];
+    private static readonly string[] ValidModuleCodes = ["CATALOGS", "ORDERS", "INVENTORY", "CASHIER", "DASHBOARD", "CUSTOMERS"];
 
     private static readonly (string Name, string[] Modules)[] SuggestedRoles =
     [
+        ("Ventas", ["CATALOGS", "ORDERS", "CUSTOMERS"]),
         ("Cajero", ["ORDERS", "CASHIER"]),
         ("Cocinero", ["ORDERS"]),
         ("Mesero", ["CATALOGS", "ORDERS"]),
-        ("Control", ["CATALOGS", "ORDERS", "INVENTORY", "CASHIER"]),
+        ("Control", ["CATALOGS", "ORDERS", "INVENTORY", "CASHIER", "CUSTOMERS"]),
         ("Almacén", ["INVENTORY"])
     ];
 

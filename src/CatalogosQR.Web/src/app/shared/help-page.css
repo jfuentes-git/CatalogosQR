@@ -82,6 +82,257 @@
   color: #0b8375;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-login-link {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2f555b;
+  text-decoration: none;
+  padding: 6px 10px;
+}
+
+.header-login-link:hover {
+  color: #0b8375;
+}
+
+.header-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 13px;
+  border-radius: 9px;
+  background: #0b8375;
+  color: #fff;
+  font-size: 0.77rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.header-cta-btn:hover {
+  background: #086b5f;
+}
+
+.audience-pill.admin-pill {
+  background: #173a40;
+  color: #e6f7f3;
+  border-color: #173a40;
+}
+
+.visibility-tag {
+  font-size: 0.67rem;
+  font-weight: 750;
+  color: #1b5263;
+  background: #eaf4f8;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.visibility-tag.admin {
+  background: #fef1e6;
+  color: #9e4710;
+}
+
+.restricted-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 26px;
+  border: 1px solid #f0d7b4;
+  background: #fffdf9;
+  border-radius: 16px;
+  margin-top: 12px;
+}
+
+.restricted-card h2 {
+  margin: 4px 0 8px;
+  font-size: 1.15rem;
+  color: #183b43;
+}
+
+.restricted-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: #5b7074;
+}
+
+.related-block {
+  padding-top: 6px;
+}
+
+.related-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.related-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid #dce8e4;
+  background: #f7fbf9;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.related-pill:hover {
+  border-color: #0b8375;
+  background: #edf7f3;
+}
+
+.related-pill span {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #0b8375;
+}
+
+.related-pill small {
+  font-size: 0.74rem;
+  color: #4f676b;
+  line-height: 1.35;
+}
+
+.article-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #edf3f1;
+}
+
+.article-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pager-link,
+.direct-link,
+.faq-guide-link {
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #0b8375;
+  text-decoration: none;
+}
+
+.pager-link:hover,
+.direct-link:hover,
+.faq-guide-link:hover {
+  text-decoration: underline;
+}
+
+.prospect-cta-card {
+  margin-top: 24px;
+  padding: 24px 26px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #103b42 0%, #0d665c 100%);
+  color: #f4fbf9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.prospect-cta-card .eyebrow {
+  color: #9be8d8;
+}
+
+.prospect-cta-card h2 {
+  margin: 6px 0 6px;
+  font-size: 1.25rem;
+  color: #fff;
+}
+
+.prospect-cta-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #d6ede8;
+  max-width: 520px;
+}
+
+.prospect-cta-card .outline-btn {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.prospect-cta-card .outline-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.faq-groups {
+  display: grid;
+  gap: 20px;
+}
+
+.faq-category-block {
+  background: #fff;
+  border: 1px solid #e2ebe8;
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+
+.faq-category-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.faq-category-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  color: #183b43;
+}
+
+.faq-category-head p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #667b7f;
+}
+
+.support-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.client-context-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5faf8;
+  border: 1px solid #dcebe5;
+}
+
+.client-context-grid small {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #6f8488;
+}
+
+.client-context-grid strong {
+  font-size: 0.83rem;
+  color: #183b43;
+}
+
 .intro {
   padding: 40px 0 24px;
 }

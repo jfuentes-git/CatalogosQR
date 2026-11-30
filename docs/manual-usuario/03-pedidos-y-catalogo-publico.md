@@ -39,3 +39,8 @@
 ## Preguntas frecuentes
 - **¿Por qué al dar clic en "Cobrar / Ticket en Caja" en un pedido Listo me aparece un aviso?** Porque los pedidos de domicilio o recolección pueden cobrarse desde **Listo**, pero permanecen abiertos en Pedidos hasta que los marques como **Entregado**.
 - **¿Puedo cancelar un pedido ya aceptado?** Sí. Si aún no se ha entregado y tenías control de stock activo, las existencias se devuelven automáticamente.
+
+
+## Validaciones adicionales en pedidos públicos
+- **Dirección obligatoria en Entrega a domicilio:** tanto en pantalla como en backend es obligatorio capturar la dirección de entrega cuando el cliente elige **Entrega a domicilio**.
+- **Horarios de atención:** si el negocio activó la validación de horarios en **Menú → Datos del negocio → Horarios de atención**, fuera de horario los botones de agregar productos y carrito se deshabilitan en el catálogo público y se muestra el horario del día para esperar al siguiente horario disponible.

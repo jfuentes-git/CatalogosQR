@@ -34,7 +34,7 @@ export class HomePage implements OnInit {
     this.meta.updateTag({
       name: 'description',
       content:
-        'Crea tu catálogo QR digital personalizable desde gratis y opera pedidos en mesa o a domicilio con mapa, inventario, múltiples cajas con cortes Z, Dashboard BI y soporte con IA.',
+        'Crea tu catálogo QR digital personalizable desde gratis y opera pedidos en mesa o a domicilio con mapa, horarios de atención con calendario, administración de clientes, inventario, múltiples cajas con cortes Z, Dashboard BI y Centro de Ayuda con IA.',
     });
 
     void this.api.exchangeRateUsdMxn().catch(() => undefined);
@@ -65,9 +65,16 @@ export class HomePage implements OnInit {
     return `Empieza con hasta ${limit} productos en el plan gratis y personaliza colores, logo y fondo.`;
   }
 
+  customerLimitText(): string {
+    const limit = this.freePlan()?.customerLimit;
+    if (limit === undefined) return 'Módulo de clientes (hasta 10 + Público en General)';
+    if (limit < 0) return 'Clientes ilimitados + Público en General';
+    return `Hasta ${limit} clientes + Público en General`;
+  }
+
   orderedModules(modules: string[] | null | undefined): string[] {
     if (!modules?.length) return [];
-    const order = ['ORDERS', 'INVENTORY', 'CASHIER', 'DASHBOARD'];
+    const order = ['ORDERS', 'CUSTOMERS', 'INVENTORY', 'CASHIER', 'DASHBOARD'];
     const unique = Array.from(new Set(modules.map(m => m.toUpperCase())));
     return unique.sort((a, b) => {
       const ia = order.indexOf(a);
@@ -80,6 +87,12 @@ export class HomePage implements OnInit {
     switch (code.toUpperCase()) {
       case 'ORDERS':
         return 'Pedidos en mesa, recolección y domicilio con mapa';
+      case 'CUSTOMERS': {
+        const lim = plan.customerLimit;
+        if (lim !== undefined && lim < 0) return 'Directorio de clientes ilimitados + Público en General';
+        const count = lim ?? (plan.code === 'STANDARD' ? 200 : plan.code === 'PROFESSIONAL' ? 400 : 10);
+        return `Directorio de hasta ${count} clientes + Público en General`;
+      }
       case 'INVENTORY':
         return 'Control de inventario y descuento automático';
       case 'CASHIER': {
@@ -89,7 +102,7 @@ export class HomePage implements OnInit {
           : 'Caja POS con cortes Z';
       }
       case 'DASHBOARD':
-        return 'Dashboard BI con ingresos, top productos y horas pico';
+        return 'Dashboard BI con ingresos, top productos, top clientes y horas pico';
       default:
         return `Módulo de ${code}`;
     }

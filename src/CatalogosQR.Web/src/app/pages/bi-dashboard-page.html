@@ -40,28 +40,28 @@
   <section class="kpi-grid" aria-label="Indicadores principales">
     <article class="kpi-card">
       <div class="kpi-top">
-        <span class="kpi-label">INGRESOS BRUTOS</span>
+        <span class="kpi-label">INGRESOS COBRADOS</span>
         <span class="delta-pill" [class.up]="(d.revenueDeltaPercent ?? 0) > 0" [class.down]="(d.revenueDeltaPercent ?? 0) < 0">
           {{ deltaText(d.revenueDeltaPercent) }}
         </span>
       </div>
-      <strong class="kpi-value">{{ d.totalRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+      <strong class="kpi-value">{{ d.paidRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
       <div class="kpi-sub">
-        <span>Cobrado: <b>{{ d.paidRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
+        <span>Pedidos cobrados: <b>{{ d.validOrdersCount }}</b></span>
         <span>Por cobrar: <b>{{ d.pendingPaymentRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
       </div>
     </article>
 
     <article class="kpi-card">
       <div class="kpi-top">
-        <span class="kpi-label">PEDIDOS VÁLIDOS</span>
+        <span class="kpi-label">PEDIDOS COBRADOS</span>
         <span class="delta-pill" [class.up]="(d.ordersDeltaPercent ?? 0) > 0" [class.down]="(d.ordersDeltaPercent ?? 0) < 0">
           {{ deltaText(d.ordersDeltaPercent) }}
         </span>
       </div>
       <strong class="kpi-value">{{ d.validOrdersCount }}</strong>
       <div class="kpi-sub">
-        <span>Entregados: <b>{{ d.completedOrdersCount }} ({{ d.completionRatePercent }}%)</b></span>
+        <span>No entregados: <b>{{ d.undeliveredOrdersCount ?? 0 }}</b></span>
         <span>Cancel/Rech: <b>{{ d.canceledOrRejectedCount }}</b></span>
       </div>
     </article>
@@ -255,6 +255,176 @@
           }
         </div>
       }
+    </section>
+  </div>
+
+  <div class="bi-grid-2">
+    <section class="bi-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">CONSUMO DEL MES</span>
+          <h2>Top clientes con mayor consumo</h2>
+        </div>
+        @if (api.hasModule('CUSTOMERS')) {
+          <a routerLink="/app/customers" class="panel-link">Ver directorio →</a>
+        }
+      </div>
+
+      @if (d.topCustomersMonth?.length) {
+        <div class="top-products-list">
+          @for (c of d.topCustomersMonth!; track (c.customerId || c.customerName); let i = $index) {
+            <div class="top-product-row">
+              <span class="rank-badge">#{{ i + 1 }}</span>
+              <div class="top-product-info">
+                <div class="top-product-head">
+                  <strong>{{ c.customerName }}</strong>
+                  <strong>{{ c.totalSpent | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+                </div>
+                <div class="top-product-sub">
+                  <span>{{ c.ordersCount }} pedido(s) · Ticket prom. {{ c.averageTicket | currency:d.currency:'symbol-narrow':'1.0-0':'es-MX' }}</span>
+                  @if (c.phone) { <span>{{ c.phone }}</span> }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-note">Aún no hay consumo registrado por cliente en el mes actual.</p>
+      }
+    </section>
+
+    <section class="bi-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">RETENCIÓN Y OPORTUNIDAD</span>
+          <h2>Salud de clientes</h2>
+        </div>
+      </div>
+
+      <div class="customer-health-kpis">
+        <div class="health-kpi">
+          <small>CLIENTES NUEVOS</small>
+          <strong>{{ d.newCustomersCount ?? 0 }}</strong>
+        </div>
+        <div class="health-kpi">
+          <small>RECURRENTES</small>
+          <strong>{{ d.returningCustomersCount }} ({{ d.returningCustomersPercent }}%)</strong>
+        </div>
+        <div class="health-kpi">
+          <small>CONSUMO PROM. / CLIENTE</small>
+          <strong>{{ (d.averageTicketPerCustomer ?? 0) | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+      </div>
+
+      <div class="at-risk-section">
+        <h3>Clientes en riesgo (+30 días sin pedir)</h3>
+        @if (d.atRiskCustomers?.length) {
+          @for (risk of d.atRiskCustomers!; track risk.customerId) {
+            <div class="low-stock-row">
+              <span><strong>{{ risk.customerName }}</strong> @if (risk.email) { · {{ risk.email }} } @else if (risk.phone) { · {{ risk.phone }} }</span>
+              <strong>Hace {{ risk.daysSinceLastOrder }} días</strong>
+            </div>
+          }
+        } @else {
+          <p class="empty-note">Sin clientes en riesgo de inactividad por ahora.</p>
+        }
+      </div>
+    </section>
+  </div>
+
+  <!-- Row 5: Independent Financial & Operational Status Breakdowns (Never mixing paid vs unpaid) -->
+  <section class="bi-panel status-panel" aria-label="Saldos por cobrar — pedidos no cobrados por estatus">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">SALDOS POR COBRAR · SIN MEZCLAR CON INGRESOS COBRADOS</span>
+        <h2>Pedidos NO cobrados por estatus</h2>
+      </div>
+      <div class="status-summary-pills">
+        <span class="status-pill warn">Por cobrar: <b>{{ d.unpaidOrdersCount ?? 0 }} ped.</b></span>
+        <span class="status-pill warn">Saldo pendiente: <b>{{ d.pendingPaymentRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
+      </div>
+    </div>
+
+    <div class="status-breakdown-grid">
+      @for (st of (d.unpaidOrderStatusBreakdown ?? []); track st.code) {
+        <div class="status-metric-card unpaid-card" [attr.data-status]="st.code">
+          <div class="status-metric-head">
+            <strong>{{ st.label }}</strong>
+            <span class="status-metric-count">{{ st.count }}</span>
+          </div>
+          <div class="status-metric-sub">
+            <span>{{ st.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</span>
+            <span>{{ st.sharePercent }}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill status-bar unpaid-bar" [attr.data-status]="st.code" [style.width.%]="st.sharePercent"></div>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <div class="bi-grid-2">
+    <section class="bi-panel" aria-label="Pedidos cobrados por estatus">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">INGRESO CONFIRMADO EN CAJA</span>
+          <h2>Pedidos cobrados por estatus</h2>
+        </div>
+        <div class="status-summary-pills">
+          <span class="status-pill good">Cobrados: <b>{{ d.validOrdersCount }} ped.</b></span>
+          <span class="status-pill good">Total: <b>{{ d.paidRevenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
+        </div>
+      </div>
+
+      <div class="status-breakdown-grid compact-grid">
+        @for (st of (d.paidOrderStatusBreakdown ?? []); track st.code) {
+          <div class="status-metric-card paid-card" [attr.data-status]="st.code">
+            <div class="status-metric-head">
+              <strong>{{ st.label }}</strong>
+              <span class="status-metric-count">{{ st.count }}</span>
+            </div>
+            <div class="status-metric-sub">
+              <span>{{ st.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</span>
+              <span>{{ st.sharePercent }}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill status-bar paid-bar" [attr.data-status]="st.code" [style.width.%]="st.sharePercent"></div>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="bi-panel" aria-label="Pedidos cancelados y rechazados">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">ÓRDENES NO CONCRETADAS</span>
+          <h2>Cancelados y rechazados</h2>
+        </div>
+        <div class="status-summary-pills">
+          <span class="status-pill danger">Total: <b>{{ d.canceledOrRejectedCount }} ped.</b></span>
+          <span class="status-pill danger">Monto: <b>{{ (d.canceledOrRejectedAmount ?? 0) | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</b></span>
+        </div>
+      </div>
+
+      <div class="status-breakdown-grid compact-grid">
+        @for (st of (d.canceledOrRejectedBreakdown ?? []); track st.code) {
+          <div class="status-metric-card lost-card" [attr.data-status]="st.code">
+            <div class="status-metric-head">
+              <strong>{{ st.label }}</strong>
+              <span class="status-metric-count">{{ st.count }}</span>
+            </div>
+            <div class="status-metric-sub">
+              <span>{{ st.revenue | currency:d.currency:'symbol-narrow':'1.2-2':'es-MX' }}</span>
+              <span>{{ st.sharePercent }}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill status-bar" [attr.data-status]="st.code" [style.width.%]="st.sharePercent"></div>
+            </div>
+          </div>
+        }
+      </div>
     </section>
   </div>
 }

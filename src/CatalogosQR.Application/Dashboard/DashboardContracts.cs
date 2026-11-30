@@ -12,6 +12,25 @@ public sealed record LowStockAlertItem(Guid ProductId, string ProductName, decim
 
 public sealed record DashboardInsight(string Severity, string Title, string Description);
 
+public sealed record TopCustomerMetric(
+    Guid? CustomerId,
+    string CustomerName,
+    string? Phone,
+    string? Email,
+    int OrdersCount,
+    decimal TotalSpent,
+    decimal AverageTicket,
+    DateTime? LastOrderAtUtc);
+
+public sealed record AtRiskCustomerItem(
+    Guid CustomerId,
+    string CustomerName,
+    string? Phone,
+    string? Email,
+    int DaysSinceLastOrder,
+    int TotalOrders,
+    decimal LifetimeSpent);
+
 public sealed record DashboardOverviewResponse(
     string Range,
     string Currency,
@@ -42,7 +61,18 @@ public sealed record DashboardOverviewResponse(
     IReadOnlyList<BreakdownMetric> PaymentMethodBreakdown,
     IReadOnlyList<PeakHourMetric> PeakHours,
     IReadOnlyList<LowStockAlertItem> LowStockAlerts,
-    IReadOnlyList<DashboardInsight> Insights);
+    IReadOnlyList<DashboardInsight> Insights,
+    int NewCustomersCount = 0,
+    decimal AverageTicketPerCustomer = 0m,
+    IReadOnlyList<TopCustomerMetric>? TopCustomersMonth = null,
+    IReadOnlyList<AtRiskCustomerItem>? AtRiskCustomers = null,
+    int UndeliveredOrdersCount = 0,
+    IReadOnlyList<BreakdownMetric>? OrderStatusBreakdown = null,
+    int UnpaidOrdersCount = 0,
+    IReadOnlyList<BreakdownMetric>? UnpaidOrderStatusBreakdown = null,
+    IReadOnlyList<BreakdownMetric>? PaidOrderStatusBreakdown = null,
+    decimal CanceledOrRejectedAmount = 0m,
+    IReadOnlyList<BreakdownMetric>? CanceledOrRejectedBreakdown = null);
 
 public interface IDashboardAnalyticsService
 {

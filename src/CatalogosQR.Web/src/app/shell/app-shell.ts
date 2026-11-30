@@ -4,12 +4,13 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { AuthService } from '../core/auth.service';
 import { ApiService } from '../core/api.service';
 import { PendingTenantInvitation, ProblemDetails, SubscriptionSummary } from '../core/contracts';
+import { ContextualHelpPanel } from '../shared/contextual-help-panel';
 import { SupportAssistantWidget } from '../shared/support-assistant-widget';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, DatePipe, SupportAssistantWidget],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, DatePipe, SupportAssistantWidget, ContextualHelpPanel],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.css'
 })
@@ -21,14 +22,19 @@ export class AppShell implements OnInit {
   readonly invitationActionId = signal<string | null>(null);
   readonly mobileMenuOpen = signal(false);
   readonly supportOpen = signal(false);
+  readonly supportMinimized = signal(false);
+  readonly contextualHelpOpen = signal(false);
+  readonly currentUrl = signal('/app');
 
   constructor(
     readonly auth: AuthService,
     readonly api: ApiService,
     private router: Router
   ) {
+    this.currentUrl.set(this.router.url || '/app');
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
+        this.currentUrl.set(event.urlAfterRedirects || event.url || '/app');
         this.closeMobileMenu();
       }
     });
@@ -36,6 +42,10 @@ export class AppShell implements OnInit {
 
   @HostListener('window:keydown.escape')
   onEscape(): void {
+    if (this.contextualHelpOpen()) {
+      this.contextualHelpOpen.set(false);
+      return;
+    }
     if (this.mobileMenuOpen()) {
       this.closeMobileMenu();
     }
@@ -50,7 +60,40 @@ export class AppShell implements OnInit {
   }
 
   toggleSupportAssistant(): void {
-    this.supportOpen.update(open => !open);
+    this.contextualHelpOpen.set(false);
+    this.supportOpen.update(open => {
+      const next = !open;
+      if (next) this.supportMinimized.set(false);
+      return next;
+    });
+  }
+
+  minimizeSupportAssistant(): void {
+    this.supportOpen.set(false);
+    this.supportMinimized.set(true);
+  }
+
+  hasMinimizedSupportChat(): boolean {
+    if (this.supportMinimized()) return true;
+    try {
+      const raw = sessionStorage.getItem('catalogosqr.support-chat');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as { messages?: unknown[] };
+      return Array.isArray(parsed.messages) && parsed.messages.length > 1;
+    } catch {
+      return false;
+    }
+  }
+
+  toggleContextualHelp(): void {
+    this.supportOpen.set(false);
+    this.contextualHelpOpen.update(open => !open);
+  }
+
+  openSupportFromContextual(): void {
+    this.contextualHelpOpen.set(false);
+    this.supportMinimized.set(false);
+    this.supportOpen.set(true);
   }
 
   async ngOnInit(): Promise<void> {

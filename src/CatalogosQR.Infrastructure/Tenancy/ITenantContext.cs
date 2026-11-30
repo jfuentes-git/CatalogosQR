@@ -3,6 +3,7 @@ namespace CatalogosQR.Infrastructure.Tenancy;
 public interface ITenantContext
 {
     Guid? TenantId { get; }
+    bool BypassRls { get; }
     bool IsPlatformAdmin { get; }
     bool IsTenantOwner { get; }
     bool CanManageCatalogDesign { get; }
@@ -19,6 +20,7 @@ public sealed class TenantContext : ITenantContext
     private static readonly IReadOnlySet<string> EmptyModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public Guid? TenantId { get; internal set; }
+    public bool BypassRls { get; internal set; }
     public bool IsPlatformAdmin { get; internal set; }
     public bool IsTenantOwner { get; internal set; }
     public bool CanManageCatalogDesign { get; internal set; }

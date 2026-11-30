@@ -28,3 +28,6 @@
 
 ### Cómo consultar tu historial de pagos
 1. Ve a **Menú → Historial de pagos** para revisar todos tus pagos, método, moneda, tipo de cambio aplicado, referencia y estado (`Pendiente`, `Aprobado`, `Rechazado`).
+
+## Preguntas frecuentes
+- **¿Qué hago si mi plan vigente aparece como «Suspendida»?** Si tu plan aún no ha vencido y fue suspendido administrativamente, contacta a **Soporte técnico** para que administración revise tu caso y vuelva a **Habilitar** tu suscripción en el plan vigente sin necesidad de realizar un nuevo pago. Si tu plan ya venció, realiza tu pago de renovación en **Menú → Suscripción y pagos**.

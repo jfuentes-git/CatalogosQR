@@ -1,0 +1,85 @@
+<div class="ctx-backdrop" (click)="closed.emit()" aria-hidden="true"></div>
+
+<aside class="ctx-drawer" role="dialog" aria-modal="true" aria-label="Ayuda contextual del módulo">
+  <header class="ctx-header">
+    <div>
+      <span class="ctx-eyebrow">AYUDA CONTEXTUAL · {{ contextTarget().label }}</span>
+      <h2>Guía rápida del módulo</h2>
+    </div>
+    <button type="button" class="ctx-close-btn" (click)="closed.emit()" aria-label="Cerrar panel de ayuda">×</button>
+  </header>
+
+  <div class="ctx-body">
+    @if (primaryArticle(); as article) {
+      <section class="ctx-article-head">
+        <div class="ctx-badges">
+          <span class="ctx-module-tag">{{ article.moduleLabel }}</span>
+          <span class="ctx-plan-tag">{{ article.planBadge }}</span>
+        </div>
+        <h3>{{ article.title }}</h3>
+        <p>{{ article.summary }}</p>
+      </section>
+
+      @for (group of article.steps; track group.heading) {
+        <section class="ctx-block">
+          <h4>{{ group.heading }}</h4>
+          <ol>
+            @for (step of group.items; track step) {
+              <li>{{ step }}</li>
+            }
+          </ol>
+        </section>
+      }
+
+      @if (article.faqs.length) {
+        <section class="ctx-block">
+          <h4>Preguntas frecuentes</h4>
+          <div class="ctx-faqs">
+            @for (faq of article.faqs; track faq.question) {
+              <details>
+                <summary>{{ faq.question }}</summary>
+                <p>{{ faq.answer }}</p>
+              </details>
+            }
+          </div>
+        </section>
+      }
+
+      @if (article.rules.length) {
+        <section class="ctx-block">
+          <h4>Reglas importantes</h4>
+          <ul>
+            @for (rule of article.rules; track rule) {
+              <li>{{ rule }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (relatedArticles().length) {
+        <section class="ctx-block">
+          <h4>Guías relacionadas</h4>
+          <div class="ctx-related-list">
+            @for (rel of relatedArticles(); track rel.id) {
+              <button type="button" class="ctx-related-btn" (click)="selectArticle(rel.id)">
+                <strong>{{ rel.moduleLabel }}</strong>
+                <span>{{ rel.title }}</span>
+              </button>
+            }
+          </div>
+        </section>
+      }
+
+      <footer class="ctx-footer">
+        <a [routerLink]="['/docs', article.id]" class="ctx-outline-btn" (click)="closed.emit()">
+          Ver artículo completo ↗
+        </a>
+        <button type="button" class="ctx-primary-btn" (click)="switchToAssistant()">
+          💬 Preguntar al asistente IA
+        </button>
+      </footer>
+    } @else {
+      <p class="ctx-empty">No hay guías disponibles para este módulo en tu perfil actual.</p>
+    }
+  </div>
+</aside>

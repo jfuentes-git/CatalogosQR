@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CatalogosQR.Application.Business;
 
 namespace CatalogosQR.Application.Catalogs;
 
@@ -55,7 +56,7 @@ public sealed record ProductSummary(Guid Id, string Name, string? Description, s
 public sealed record PublicProductSummary(Guid Id, string Name, string? Description, string? Ingredients, decimal Price, string Currency, Guid? CategoryId, IReadOnlyList<Guid> ImageIds);
 public sealed record PublicCatalogDesign(string BrandName, string ThemeCode, string FontCode, string PrimaryColor, string AccentColor, Guid? LogoId, string BackgroundCode);
 public sealed record PublicActiveCatalogLink(string Name, string Slug, string? Description);
-public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null, bool CanPrintPdf = false, string? BusinessDescription = null, string? FacebookUrl = null, string? InstagramUrl = null, string? TwitterUrl = null, bool IsActive = true, IReadOnlyList<PublicActiveCatalogLink>? AlternativeCatalogs = null);
+public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null, bool CanPrintPdf = false, string? BusinessDescription = null, string? FacebookUrl = null, string? InstagramUrl = null, string? TwitterUrl = null, bool IsActive = true, IReadOnlyList<PublicActiveCatalogLink>? AlternativeCatalogs = null, PublicOperatingStatus? OperatingStatus = null);
 
 public interface ICatalogService
 {

@@ -1,8 +1,24 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import { ProblemDetails } from '../core/contracts';
+import {
+  BusinessOperatingHour,
+  BusinessScheduleOverride,
+  CatalogSummary,
+  ProblemDetails
+} from '../core/contracts';
+
+interface CalendarDayCell {
+  dateStr: string;
+  dayNumber: number;
+  inCurrentMonth: boolean;
+  isOpen: boolean;
+  openTime: string;
+  closeTime: string;
+  hasOverride: boolean;
+  note?: string | null;
+}
 
 @Component({
   selector: 'app-business-page',
@@ -12,6 +28,8 @@ import { ProblemDetails } from '../core/contracts';
   styleUrl: './business-page.css',
 })
 export class BusinessPage implements OnInit {
+  readonly activeTab = signal<'general' | 'schedule'>('general');
+
   businessName = '';
   whatsAppNumber = '';
   description = '';
@@ -35,10 +53,224 @@ export class BusinessPage implements OnInit {
   readonly success = signal('');
   readonly copied = signal(false);
 
+  // Catalog preview modal state
+  readonly showCatalogModal = signal(false);
+  readonly catalogsLoading = signal(false);
+  readonly allCatalogs = signal<CatalogSummary[]>([]);
+  selectedCatalogSlug = '';
+
+  readonly publishedCatalogs = computed(() =>
+    this.allCatalogs().filter(c => c.status === 'Published')
+  );
+
+  readonly draftCatalogsCount = computed(() =>
+    this.allCatalogs().filter(c => c.status === 'Draft').length
+  );
+
+  // Schedule tab state
+  readonly scheduleLoading = signal(false);
+  readonly scheduleBusy = signal(false);
+  enforceOperatingHours = false;
+  weeklyHours: BusinessOperatingHour[] = [];
+  readonly overrides = signal<BusinessScheduleOverride[]>([]);
+  readonly calendarYear = signal(new Date().getFullYear());
+  readonly calendarMonth = signal(new Date().getMonth() + 1); // 1-12
+
+  readonly editingDate = signal<string | null>(null);
+  overrideIsOpen = true;
+  overrideOpenTime = '09:00';
+  overrideCloseTime = '21:00';
+  overrideNote = '';
+  overrideExists = false;
+
+  readonly dayLabels: Record<number, string> = {
+    1: 'Lunes',
+    2: 'Martes',
+    3: 'Miércoles',
+    4: 'Jueves',
+    5: 'Viernes',
+    6: 'Sábado',
+    0: 'Domingo'
+  };
+
+  readonly calendarTitle = computed(() => {
+    const d = new Date(this.calendarYear(), this.calendarMonth() - 1, 1);
+    return d.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+  });
+
+  readonly calendarDays = computed<CalendarDayCell[]>(() => {
+    const year = this.calendarYear();
+    const month = this.calendarMonth();
+    const first = new Date(year, month - 1, 1);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const startOffset = (first.getDay() + 6) % 7; // Monday = 0
+
+    const weeklyMap = new Map<number, BusinessOperatingHour>(this.weeklyHours.map(w => [w.dayOfWeek, w]));
+    const overrideMap = new Map<string, BusinessScheduleOverride>(this.overrides().map(o => [o.date, o]));
+
+    const cells: CalendarDayCell[] = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push({
+        dateStr: `pad-${i}`,
+        dayNumber: 0,
+        inCurrentMonth: false,
+        isOpen: false,
+        openTime: '',
+        closeTime: '',
+        hasOverride: false
+      });
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month - 1, day);
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const ov = overrideMap.get(dateStr);
+      const wk = weeklyMap.get(d.getDay());
+
+      cells.push({
+        dateStr,
+        dayNumber: day,
+        inCurrentMonth: true,
+        isOpen: ov ? ov.isOpen : (wk?.isOpen ?? false),
+        openTime: ov ? (ov.openTime ?? '') : (wk?.openTime ?? '09:00'),
+        closeTime: ov ? (ov.closeTime ?? '') : (wk?.closeTime ?? '21:00'),
+        hasOverride: Boolean(ov),
+        note: ov?.note ?? null
+      });
+    }
+
+    return cells;
+  });
+
   constructor(private api: ApiService) {}
 
   async ngOnInit(): Promise<void> {
     await this.load();
+  }
+
+  async openCatalogPreviewModal(): Promise<void> {
+    this.showCatalogModal.set(true);
+    this.catalogsLoading.set(true);
+    this.error.set('');
+    try {
+      const list = await this.api.catalogs();
+      this.allCatalogs.set(list);
+      const published = list.filter(c => c.status === 'Published');
+      this.selectedCatalogSlug = published[0]?.slug ?? '';
+    } catch {
+      this.allCatalogs.set([]);
+      this.selectedCatalogSlug = '';
+    } finally {
+      this.catalogsLoading.set(false);
+    }
+  }
+
+  closeCatalogPreviewModal(): void {
+    this.showCatalogModal.set(false);
+  }
+
+  openSelectedCatalog(): void {
+    if (!this.selectedCatalogSlug) return;
+    const base = this.api.getPublicCatalogBaseUrl();
+    const url = `${base}/${encodeURIComponent(this.selectedCatalogSlug)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    this.showCatalogModal.set(false);
+  }
+
+  async switchTab(tab: 'general' | 'schedule'): Promise<void> {
+    this.activeTab.set(tab);
+    this.error.set('');
+    this.success.set('');
+    if (tab === 'schedule' && this.weeklyHours.length === 0) {
+      await this.loadSchedule();
+    }
+  }
+
+  async changeMonth(delta: number): Promise<void> {
+    let m = this.calendarMonth() + delta;
+    let y = this.calendarYear();
+    if (m < 1) { m = 12; y--; }
+    if (m > 12) { m = 1; y++; }
+    this.calendarYear.set(y);
+    this.calendarMonth.set(m);
+    await this.loadSchedule();
+  }
+
+  async saveWeeklySchedule(): Promise<void> {
+    this.scheduleBusy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      const updated = await this.api.saveWeeklySchedule(this.enforceOperatingHours, this.weeklyHours);
+      this.enforceOperatingHours = updated.enforceOperatingHours;
+      this.weeklyHours = updated.weeklyHours.map(x => ({ ...x }));
+      this.overrides.set(updated.overrides);
+      this.success.set('Horarios de atención guardados y aplicados al calendario.');
+    } catch (err: unknown) {
+      const problem = (err as { error?: ProblemDetails }).error;
+      this.error.set(problem?.detail || problem?.title || 'No se pudieron guardar los horarios.');
+    } finally {
+      this.scheduleBusy.set(false);
+    }
+  }
+
+  openDayOverride(cell: CalendarDayCell): void {
+    if (!cell.inCurrentMonth) return;
+    this.editingDate.set(cell.dateStr);
+    this.overrideIsOpen = cell.isOpen;
+    this.overrideOpenTime = cell.openTime || '09:00';
+    this.overrideCloseTime = cell.closeTime || '21:00';
+    this.overrideNote = cell.note ?? '';
+    this.overrideExists = cell.hasOverride;
+    this.error.set('');
+  }
+
+  closeDayOverride(): void {
+    this.editingDate.set(null);
+  }
+
+  async saveDayOverride(): Promise<void> {
+    const date = this.editingDate();
+    if (!date) return;
+    this.scheduleBusy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      await this.api.saveScheduleOverride({
+        date,
+        isOpen: this.overrideIsOpen,
+        openTime: this.overrideIsOpen ? this.overrideOpenTime : null,
+        closeTime: this.overrideIsOpen ? this.overrideCloseTime : null,
+        note: this.overrideNote.trim() || null
+      });
+      this.editingDate.set(null);
+      await this.loadSchedule();
+      this.success.set(`Horario especial guardado para el ${date}.`);
+    } catch (err: unknown) {
+      const problem = (err as { error?: ProblemDetails }).error;
+      this.error.set(problem?.detail || problem?.title || 'No se pudo guardar el horario especial.');
+    } finally {
+      this.scheduleBusy.set(false);
+    }
+  }
+
+  async removeDayOverride(): Promise<void> {
+    const date = this.editingDate();
+    if (!date) return;
+    this.scheduleBusy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      await this.api.deleteScheduleOverride(date);
+      this.editingDate.set(null);
+      await this.loadSchedule();
+      this.success.set(`Se restauró el horario semanal habitual para el ${date}.`);
+    } catch (err: unknown) {
+      const problem = (err as { error?: ProblemDetails }).error;
+      this.error.set(problem?.detail || problem?.title || 'No se pudo restaurar el horario.');
+    } finally {
+      this.scheduleBusy.set(false);
+    }
   }
 
   async save(): Promise<void> {
@@ -101,9 +333,7 @@ export class BusinessPage implements OnInit {
       await navigator.clipboard.writeText(url);
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 2500);
-    } catch {
-      // Si el portapapeles del navegador no está disponible, no bloqueamos la experiencia
-    }
+    } catch {}
   }
 
   getPublicCatalogUrl(): string {
@@ -137,6 +367,20 @@ export class BusinessPage implements OnInit {
       this.error.set('No se pudo cargar la información del negocio.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private async loadSchedule(): Promise<void> {
+    this.scheduleLoading.set(true);
+    try {
+      const data = await this.api.businessSchedule(this.calendarYear(), this.calendarMonth());
+      this.enforceOperatingHours = data.enforceOperatingHours;
+      this.weeklyHours = data.weeklyHours.map(x => ({ ...x }));
+      this.overrides.set(data.overrides);
+    } catch {
+      this.error.set('No se pudieron cargar los horarios de atención.');
+    } finally {
+      this.scheduleLoading.set(false);
     }
   }
 }

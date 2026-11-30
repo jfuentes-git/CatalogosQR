@@ -100,3 +100,38 @@
 @media (max-width: 560px) {
   .kpi-grid { grid-template-columns: 1fr; }
 }
+
+.panel-link { font-size: 0.78rem; font-weight: 750; color: #0b8375; text-decoration: none; }
+.panel-link:hover { text-decoration: underline; }
+.customer-health-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.health-kpi { padding: 12px; border-radius: 11px; background: #f5faf8; border: 1px solid #dcebe5; }
+.health-kpi small { display: block; font-size: 0.63rem; font-weight: 800; letter-spacing: 0.08em; color: #6d8387; }
+.health-kpi strong { display: block; margin-top: 4px; font-size: 0.96rem; color: #183b43; }
+.at-risk-section h3 { margin: 0 0 8px; font-size: 0.84rem; color: #1d434a; }
+
+.status-panel { margin-bottom: 16px; }
+.status-summary-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.status-pill { padding: 5px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; background: #eef4f2; color: #2b4a50; }
+.status-pill.warn { background: #fff7e6; color: #9a5b13; }
+.status-pill.good { background: #e6f6ee; color: #137a58; }
+.status-pill.danger { background: #fdeee9; color: #b23b2c; }
+.status-breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; }
+.status-breakdown-grid.compact-grid { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+.status-metric-card { padding: 12px 14px; border-radius: 12px; background: #f8fbfa; border: 1px solid #e1ece8; display: grid; gap: 6px; }
+.status-metric-card.unpaid-card { background: #fffdf7; border-color: #f2e1b8; }
+.status-metric-card.paid-card { background: #f3faf6; border-color: #cde8da; }
+.status-metric-card.lost-card { background: #fff8f7; border-color: #f3d2ce; }
+.status-metric-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.status-metric-head strong { font-size: .8rem; color: #183b43; }
+.status-metric-count { font-size: 1.05rem; font-weight: 850; color: #16373f; }
+.status-metric-sub { display: flex; justify-content: space-between; gap: 8px; font-size: .74rem; color: #61797e; }
+.progress-fill.status-bar.unpaid-bar { background: #d98218; }
+.progress-fill.status-bar.paid-bar { background: #16a34a; }
+.progress-fill.status-bar[data-status="Delivered"] { background: #16a34a; }
+.progress-fill.status-bar.unpaid-bar[data-status="Delivered"] { background: #c96a12; }
+.progress-fill.status-bar[data-status="Canceled"],
+.progress-fill.status-bar[data-status="Rejected"] { background: #d6453a; }
+.progress-fill.status-bar[data-status="PendingConfirmation"] { background: #d98218; }
+.progress-fill.status-bar[data-status="Accepted"],
+.progress-fill.status-bar[data-status="Preparing"],
+.progress-fill.status-bar[data-status="Ready"] { background: #0b8375; }

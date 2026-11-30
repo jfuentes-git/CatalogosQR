@@ -377,6 +377,12 @@ public sealed class RegistrationFlowTests
         Assert.Equal(System.Net.HttpStatusCode.OK, suspend.StatusCode);
         await finalDb.Entry(activeSubscription).ReloadAsync();
         Assert.Equal(CatalogosQR.Domain.Shared.SubscriptionStatus.Suspended, activeSubscription.Status);
+
+        var reenable = await adminClient.PutAsJsonAsync($"/api/admin/subscriptions/{receipt.SubscriptionId}/status", new { status = "Active", reason = "Quitar suspensión" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, reenable.StatusCode);
+        await finalDb.Entry(activeSubscription).ReloadAsync();
+        Assert.Equal(CatalogosQR.Domain.Shared.SubscriptionStatus.Active, activeSubscription.Status);
+        Assert.Equal(firstExpiry, activeSubscription.CurrentPeriodEndUtc);
     }
 
     [Fact]
@@ -1943,6 +1949,287 @@ public sealed class RegistrationFlowTests
 
         var createReg3Blocked = await ownerClient.PostAsJsonAsync("/api/cashier/registers", new { name = "Terraza" });
         Assert.Equal(System.Net.HttpStatusCode.Conflict, createReg3Blocked.StatusCode);
+    }
+
+    [Fact]
+    public async Task Help_center_public_visitor_sees_only_public_docs_and_cannot_access_private_or_admin_docs()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+
+        var accessResponse = await client.GetAsync("/api/help/access");
+        Assert.Equal(System.Net.HttpStatusCode.OK, accessResponse.StatusCode);
+
+        var profile = await accessResponse.Content.ReadFromJsonAsync<CatalogosQR.Api.Controllers.HelpAccessProfileDto>();
+        Assert.NotNull(profile);
+        Assert.False(profile!.IsAuthenticated);
+        Assert.False(profile.IsOwner);
+        Assert.False(profile.IsPlatformAdmin);
+        Assert.Empty(profile.AdminArticles);
+        Assert.Contains("cuenta-y-acceso", profile.AllowedArticleIds);
+        Assert.Contains("catalogos-y-productos", profile.AllowedArticleIds);
+        Assert.Contains("productos-y-categorias", profile.AllowedArticleIds);
+        Assert.Contains("pedidos-y-catalogo-publico", profile.AllowedArticleIds);
+        Assert.Contains("planes-pagos-y-gracia", profile.AllowedArticleIds);
+        Assert.DoesNotContain("equipo-y-roles", profile.AllowedArticleIds);
+        Assert.DoesNotContain("administracion-plataforma", profile.AllowedArticleIds);
+
+        var publicCheck = await client.GetAsync("/api/help/articles/productos-y-categorias/access");
+        Assert.Equal(System.Net.HttpStatusCode.OK, publicCheck.StatusCode);
+
+        var privateCheck = await client.GetAsync("/api/help/articles/equipo-y-roles/access");
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, privateCheck.StatusCode);
+
+        var adminEndpoint = await client.GetAsync("/api/help/admin-articles");
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, adminEndpoint.StatusCode);
+    }
+
+    [Fact]
+    public async Task Help_center_protects_admin_docs_from_regular_owner_and_allows_superadmin()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+
+        var email = $"{Guid.NewGuid():N}@example.test";
+        const string password = "ValidPassword1!";
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email,
+            password,
+            displayName = "Propietario Ayuda",
+            businessName = "Restaurante Ayuda"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.Created, reg.StatusCode);
+
+        var login = await client.PostAsJsonAsync("/api/identity/login", new { email, password });
+        Assert.Equal(System.Net.HttpStatusCode.OK, login.StatusCode);
+        using var loginDoc = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        var token = loginDoc.RootElement.GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var ownerAccess = await client.GetFromJsonAsync<CatalogosQR.Api.Controllers.HelpAccessProfileDto>("/api/help/access");
+        Assert.NotNull(ownerAccess);
+        Assert.True(ownerAccess!.IsAuthenticated);
+        Assert.True(ownerAccess.IsOwner);
+        Assert.False(ownerAccess.IsPlatformAdmin);
+        Assert.Empty(ownerAccess.AdminArticles);
+        Assert.Contains("equipo-y-roles", ownerAccess.AllowedArticleIds);
+        Assert.DoesNotContain("administracion-plataforma", ownerAccess.AllowedArticleIds);
+
+        var ownerAdminEndpoint = await client.GetAsync("/api/help/admin-articles");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, ownerAdminEndpoint.StatusCode);
+
+        var ownerAdminArticle = await client.GetAsync("/api/help/articles/administracion-plataforma/access");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, ownerAdminArticle.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == email);
+            user.IsPlatformAdmin = true;
+            await db.SaveChangesAsync();
+        }
+
+        client.DefaultRequestHeaders.Authorization = null;
+        var adminLogin = await client.PostAsJsonAsync("/api/identity/login", new { email, password });
+        Assert.Equal(System.Net.HttpStatusCode.OK, adminLogin.StatusCode);
+        using var adminLoginDoc = JsonDocument.Parse(await adminLogin.Content.ReadAsStringAsync());
+        var adminToken = adminLoginDoc.RootElement.GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+
+        var adminAccess = await client.GetFromJsonAsync<CatalogosQR.Api.Controllers.HelpAccessProfileDto>("/api/help/access");
+        Assert.NotNull(adminAccess);
+        Assert.True(adminAccess!.IsPlatformAdmin);
+        Assert.NotEmpty(adminAccess.AdminArticles);
+        Assert.Contains("administracion-plataforma", adminAccess.AllowedArticleIds);
+
+        var adminEndpoint = await client.GetAsync("/api/help/admin-articles");
+        Assert.Equal(System.Net.HttpStatusCode.OK, adminEndpoint.StatusCode);
+    }
+
+    [Fact]
+    public async Task Password_recovery_generates_reset_link_updates_password_and_allows_login_with_new_password()
+    {
+        var capturedEmails = new List<(string To, string Subject, string Html, string Text)>();
+        await using var factory = new TestApiFactory();
+        await using var customFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<CatalogosQR.Application.Identity.IEmailSenderService>();
+                services.AddSingleton<CatalogosQR.Application.Identity.IEmailSenderService>(
+                    new CapturingEmailSender(capturedEmails));
+            });
+        });
+
+        using var client = customFactory.CreateClient();
+        var email = $"{Guid.NewGuid():N}@example.test";
+        const string oldPassword = "OldValidPassword1!";
+        const string newPassword = "NewValidPassword2!";
+
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email,
+            password = oldPassword,
+            displayName = "Usuario Reset",
+            businessName = "Cocina Reset"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.Created, reg.StatusCode);
+
+        var forgotRes = await client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        Assert.Equal(System.Net.HttpStatusCode.OK, forgotRes.StatusCode);
+        Assert.Single(capturedEmails);
+        Assert.Equal(email, capturedEmails[0].To);
+
+        var match = System.Text.RegularExpressions.Regex.Match(
+            capturedEmails[0].Text,
+            @"/reset-password\?email=[^&\s]+&token=([^\s]+)");
+        Assert.True(match.Success, "El correo debe contener el enlace /reset-password con token.");
+        var token = Uri.UnescapeDataString(match.Groups[1].Value);
+
+        var resetRes = await client.PostAsJsonAsync("/api/auth/reset-password", new { email, token, newPassword });
+        Assert.Equal(System.Net.HttpStatusCode.OK, resetRes.StatusCode);
+
+        var oldLogin = await client.PostAsJsonAsync("/api/identity/login", new { email, password = oldPassword });
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, oldLogin.StatusCode);
+
+        var newLogin = await client.PostAsJsonAsync("/api/identity/login", new { email, password = newPassword });
+        Assert.Equal(System.Net.HttpStatusCode.OK, newLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Rls_and_tenant_write_guard_enforce_strict_multi_tenant_isolation()
+    {
+        await using var factory = new TestApiFactory();
+        using var clientA = factory.CreateClient();
+        using var clientB = factory.CreateClient();
+
+        const string pwd = "ValidPassword1!";
+        var emailA = $"tenantA_{Guid.NewGuid():N}@example.test";
+        var emailB = $"tenantB_{Guid.NewGuid():N}@example.test";
+
+        Assert.Equal(System.Net.HttpStatusCode.Created, (await clientA.PostAsJsonAsync("/api/auth/register", new { email = emailA, password = pwd, displayName = "Owner A", businessName = "Negocio A" })).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Created, (await clientB.PostAsJsonAsync("/api/auth/register", new { email = emailB, password = pwd, displayName = "Owner B", businessName = "Negocio B" })).StatusCode);
+
+        var tokenA = JsonDocument.Parse(await (await clientA.PostAsJsonAsync("/api/identity/login", new { email = emailA, password = pwd })).Content.ReadAsStringAsync()).RootElement.GetProperty("accessToken").GetString()!;
+        var tokenB = JsonDocument.Parse(await (await clientB.PostAsJsonAsync("/api/identity/login", new { email = emailB, password = pwd })).Content.ReadAsStringAsync()).RootElement.GetProperty("accessToken").GetString()!;
+        clientA.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
+        clientB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenB);
+
+        // Activar módulo CUSTOMERS en ambos negocios (incluido en plan FREE)
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await clientA.PutAsJsonAsync("/api/modules/current", new { enabledModuleCodes = new[] { "CUSTOMERS" } })).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await clientB.PutAsJsonAsync("/api/modules/current", new { enabledModuleCodes = new[] { "CUSTOMERS" } })).StatusCode);
+
+        // Negocio A crea un cliente
+        var createRes = await clientA.PostAsJsonAsync("/api/customers", new { name = "Cliente Secreto A", phone = "5511223344", email = "a@cliente.test" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, createRes.StatusCode);
+        var customerA = await createRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Customers.CustomerSummary>();
+        Assert.NotNull(customerA);
+
+        // Negocio B NO puede ver ni modificar el cliente de Negocio A
+        var overviewB = await clientB.GetFromJsonAsync<CatalogosQR.Application.Customers.CustomersOverviewResponse>("/api/customers");
+        Assert.NotNull(overviewB);
+        Assert.DoesNotContain(overviewB!.Items, c => c.Id == customerA!.Id);
+
+        var crossUpdate = await clientB.PutAsJsonAsync($"/api/customers/{customerA!.Id}", new { name = "Hack", phone = "5599887766" });
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, crossUpdate.StatusCode);
+
+        // Verificar salvaguarda de escritura en CatalogosQrDbContext (bloqueo de escritura cruzada y TenantId vacío)
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+        var tenantCtx = scope.ServiceProvider.GetRequiredService<CatalogosQR.Infrastructure.Tenancy.TenantContext>();
+        var businesses = await db.Businesses.IgnoreQueryFilters().AsNoTracking().ToListAsync();
+        Assert.True(businesses.Count >= 2);
+        var bizA = businesses.First(b => b.Name == "Negocio A");
+        var bizB = businesses.First(b => b.Name == "Negocio B");
+
+        typeof(CatalogosQR.Infrastructure.Tenancy.TenantContext).GetProperty(nameof(CatalogosQR.Infrastructure.Tenancy.TenantContext.TenantId))!.SetValue(tenantCtx, bizB.TenantId);
+        typeof(CatalogosQR.Infrastructure.Tenancy.TenantContext).GetProperty(nameof(CatalogosQR.Infrastructure.Tenancy.TenantContext.BypassRls))!.SetValue(tenantCtx, false);
+
+        db.Customers.Add(new Customer
+        {
+            TenantId = bizA.TenantId,
+            BusinessId = bizA.Id,
+            Name = "Intento Cruzado",
+            Phone = "5500001111",
+            NormalizedPhone = "5500001111"
+        });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => db.SaveChangesAsync());
+        db.ChangeTracker.Clear();
+
+        db.Customers.Add(new Customer
+        {
+            TenantId = Guid.Empty,
+            BusinessId = bizB.Id,
+            Name = "Sin Tenant",
+            Phone = "5500002222",
+            NormalizedPhone = "5500002222"
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Superadmin_can_suspend_and_reenable_active_subscription()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Negocio Suspendible");
+        await LoginAsync(client, email, password);
+
+        Guid subscriptionId;
+        DateTime originalExpiry;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var sub = await db.Subscriptions.IgnoreQueryFilters().OrderByDescending(x => x.CreatedAtUtc).FirstAsync();
+            sub.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Active;
+            sub.CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(25);
+            await db.SaveChangesAsync();
+            subscriptionId = sub.Id;
+            originalExpiry = sub.CurrentPeriodEndUtc.Value;
+
+            var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            user!.IsPlatformAdmin = true;
+            await manager.UpdateAsync(user);
+        }
+
+        using var adminClient = factory.CreateClient();
+        await LoginAsync(adminClient, email, password);
+
+        var suspend = await adminClient.PutAsJsonAsync($"/api/admin/subscriptions/{subscriptionId}/status", new { status = "Suspended", reason = "Revisión" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, suspend.StatusCode);
+
+        var reenable = await adminClient.PutAsJsonAsync($"/api/admin/subscriptions/{subscriptionId}/status", new { status = "Active", reason = "Quitar suspensión" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, reenable.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var updated = await db.Subscriptions.IgnoreQueryFilters().SingleAsync(x => x.Id == subscriptionId);
+            Assert.Equal(CatalogosQR.Domain.Shared.SubscriptionStatus.Active, updated.Status);
+            Assert.Equal(originalExpiry, updated.CurrentPeriodEndUtc);
+
+            // Expired suspended subscription must not be manually re-enabled
+            updated.Status = CatalogosQR.Domain.Shared.SubscriptionStatus.Suspended;
+            updated.CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+        }
+
+        var blockedExpired = await adminClient.PutAsJsonAsync($"/api/admin/subscriptions/{subscriptionId}/status", new { status = "Active", reason = "Intento vencido" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, blockedExpired.StatusCode);
+    }
+
+    private sealed class CapturingEmailSender(List<(string To, string Subject, string Html, string Text)> sink)
+        : CatalogosQR.Application.Identity.IEmailSenderService
+    {
+        public bool IsConfigured => true;
+
+        public Task SendAsync(string toEmail, string subject, string htmlBody, string textBody, CancellationToken cancellationToken)
+        {
+            sink.Add((toEmail, subject, htmlBody, textBody));
+            return Task.CompletedTask;
+        }
     }
 
     private static string ComputeWebhookSignature(string secret, string dataId, string requestId, string ts)

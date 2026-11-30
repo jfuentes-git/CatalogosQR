@@ -86,7 +86,6 @@ public sealed class PlanEntitlementService(
                 .AnyAsync(m => m.Code == moduleCode && m.IsActive, cancellationToken);
         }
 
-        if (!(await GetPremiumAccessStateAsync(tenantId, cancellationToken)).HasAccess) return false;
         var now = DateTime.UtcNow;
         var moduleId = await db.PlatformModules.AsNoTracking()
             .Where(m => m.Code == moduleCode && m.IsActive)
@@ -94,18 +93,34 @@ public sealed class PlanEntitlementService(
             .FirstOrDefaultAsync(cancellationToken);
         if (!moduleId.HasValue) return false;
 
-        var subscription = await db.TenantModuleSubscriptions.IgnoreQueryFilters().AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.PlatformModuleId == moduleId.Value)
-            .OrderByDescending(s => s.UpdatedAtUtc).ThenByDescending(s => s.CreatedAtUtc)
-            .FirstOrDefaultAsync(cancellationToken);
-        var effectivePlanId = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
-            .Where(s => s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && s.PlanCode != "FREE")
-            .OrderByDescending(s => s.StartedAtUtc).Select(s => new { s.SubscriptionPlanId, s.PendingPlanId, s.PendingStartsAtUtc })
-            .FirstOrDefaultAsync(cancellationToken);
-        var planId = effectivePlanId is null ? (Guid?)null : effectivePlanId.PendingPlanId.HasValue && effectivePlanId.PendingStartsAtUtc <= now
-            ? effectivePlanId.PendingPlanId : effectivePlanId.SubscriptionPlanId;
+        var hasPaidAccess = (await GetPremiumAccessStateAsync(tenantId, cancellationToken)).HasAccess;
+        var effectivePlanId = hasPaidAccess
+            ? await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(s => s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && s.PlanCode != "FREE")
+                .OrderByDescending(s => s.StartedAtUtc).Select(s => new { s.SubscriptionPlanId, s.PendingPlanId, s.PendingStartsAtUtc })
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        Guid? planId;
+        if (effectivePlanId is not null)
+        {
+            planId = effectivePlanId.PendingPlanId.HasValue && effectivePlanId.PendingStartsAtUtc <= now
+                ? effectivePlanId.PendingPlanId
+                : effectivePlanId.SubscriptionPlanId;
+        }
+        else
+        {
+            planId = await db.SubscriptionPlans.AsNoTracking()
+                .Where(x => x.Code == "FREE" && x.IsFree && x.IsPublished && x.EffectiveFromUtc <= now &&
+                            (!x.EffectiveToUtc.HasValue || x.EffectiveToUtc > now))
+                .OrderByDescending(x => x.Version)
+                .Select(x => (Guid?)x.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         var planIsAvailable = planId.HasValue && await db.PlanModules.AsNoTracking().AnyAsync(x => x.SubscriptionPlanId == planId.Value && x.PlatformModuleId == moduleId.Value && x.IsAvailable, cancellationToken);
         if (!planIsAvailable) return false;
+
         var pendingSelected = effectivePlanId?.PendingPlanId.HasValue == true && effectivePlanId.PendingStartsAtUtc <= now;
         if (pendingSelected)
         {
@@ -115,6 +130,11 @@ public sealed class PlanEntitlementService(
             return (pendingModules ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Contains(moduleCode, StringComparer.OrdinalIgnoreCase);
         }
+
+        var subscription = await db.TenantModuleSubscriptions.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.PlatformModuleId == moduleId.Value)
+            .OrderByDescending(s => s.UpdatedAtUtc).ThenByDescending(s => s.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
         return subscription is { Status: PlatformModuleStatus.Active } && (!subscription.EndsAtUtc.HasValue || subscription.EndsAtUtc.Value > now);
     }
 
@@ -153,6 +173,7 @@ public sealed class PlanEntitlementService(
             "products.per_catalog.max" => plan.ProductLimit,
             "users.max" => plan.UserLimit,
             "cash_registers.max" => plan.CashRegisterLimit,
+            "customers.max" => plan.CustomerLimit,
             _ => throw new KeyNotFoundException($"La funcionalidad '{featureCode}' no está definida para el plan.")
         };
     }

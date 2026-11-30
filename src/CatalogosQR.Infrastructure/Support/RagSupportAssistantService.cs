@@ -27,7 +27,9 @@ public sealed partial class RagSupportAssistantService(
         new("06-dashboard-bi.md", "dashboard-bi", "Dashboard BI", "module", "DASHBOARD", "/app/dashboard"),
         new("07-equipo-y-roles.md", "equipo-y-roles", "Equipo y roles", "owner", null, "/app/team"),
         new("08-planes-pagos-y-gracia.md", "planes-pagos-y-gracia", "Suscripción y pagos", "owner", null, "/app/subscription"),
-        new("09-datos-del-negocio-y-expansiones.md", "datos-del-negocio-y-expansiones", "Datos del negocio", "owner", null, "/app/business")
+        new("09-datos-del-negocio-y-expansiones.md", "datos-del-negocio-y-expansiones", "Datos del negocio", "owner", null, "/app/business"),
+        new("10-clientes.md", "clientes", "Clientes", "module", "CUSTOMERS", "/app/customers"),
+        new("11-superadministrador.md", "administracion-plataforma", "Administración de plataforma", "admin", null, "/admin/subscriptions")
     ];
 
     private static readonly HashSet<string> Stopwords = new(StringComparer.Ordinal)
@@ -46,7 +48,8 @@ public sealed partial class RagSupportAssistantService(
         string question,
         IReadOnlyList<string> allowedModuleCodes,
         bool isOwner,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool isPlatformAdmin = false)
     {
         var trimmed = (question ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(trimmed))
@@ -60,7 +63,7 @@ public sealed partial class RagSupportAssistantService(
 
         var allowedSet = new HashSet<string>(allowedModuleCodes, StringComparer.OrdinalIgnoreCase);
         var chunks = GetOrLoadChunks()
-            .Where(c => IsChunkVisible(c.Meta, allowedSet, isOwner))
+            .Where(c => IsChunkVisible(c.Meta, allowedSet, isOwner, isPlatformAdmin))
             .ToList();
 
         var ranked = RetrieveTopChunks(chunks, trimmed, topK: 4);
@@ -147,8 +150,9 @@ public sealed partial class RagSupportAssistantService(
         }
     }
 
-    private static bool IsChunkVisible(DocMeta meta, HashSet<string> allowedModules, bool isOwner)
+    private static bool IsChunkVisible(DocMeta meta, HashSet<string> allowedModules, bool isOwner, bool isPlatformAdmin)
     {
+        if (meta.Audience == "admin") return isPlatformAdmin;
         if (meta.Audience == "all") return true;
         if (isOwner) return true;
         if (meta.Audience == "owner") return false;
@@ -238,12 +242,36 @@ public sealed partial class RagSupportAssistantService(
         }
     }
 
+    private static readonly string[][] SynonymGroups =
+    [
+        ["deshabilitar", "deshabilito", "desactivar", "desactivo", "inactivar", "inactivo", "bloquear", "suspender", "baja"],
+        ["reactivar", "habilitar", "activar", "restaurar"],
+        ["eliminar", "elimino", "borrar", "borro", "quitar", "quito", "archivar", "archivo", "ocultar", "despublicar"],
+        ["usuario", "usuarios", "miembro", "miembros", "colaborador", "colaboradores", "empleado", "empleados", "personal", "equipo"],
+        ["producto", "productos", "platillo", "platillos", "articulo", "articulos", "item", "comida"],
+        ["catalogo", "catalogos", "menu", "menus", "carta"],
+        ["categoria", "categorias", "seccion", "secciones"],
+        ["contrasena", "clave", "password", "pass", "recuperar", "olvide", "restablecer"],
+        ["imagen", "imagenes", "foto", "fotos", "fotografia", "miniatura"],
+        ["pedido", "pedidos", "orden", "ordenes", "comanda"],
+        ["domicilio", "envio", "reparto", "delivery", "direccion", "mapa", "ubicacion"],
+        ["caja", "cajas", "cobro", "cobros", "cobrar", "pago", "pagos", "ticket", "recibo"],
+        ["corte", "cierre", "arqueo", "cuadre", "efectivo", "gaveta", "relevo", "turno"],
+        ["inventario", "stock", "existencias", "existencia", "almacen", "kardex"],
+        ["plan", "planes", "precio", "precios", "costo", "mensualidad", "suscripcion", "paquete"],
+        ["propietario", "owner", "administrador", "admin", "dueno", "transferir"],
+        ["rol", "roles", "permiso", "permisos", "cajero", "cocinero", "mesero", "ventas"],
+        ["cliente", "clientes", "directorio", "comprador", "promociones", "antiguedad", "publico"],
+        ["horario", "horarios", "calendario", "apertura", "cierre", "cerrado", "abierto", "festivo", "atencion"]
+    ];
+
     private static List<DocChunk> RetrieveTopChunks(List<DocChunk> chunks, string rawQuery, int topK)
     {
         var normalizedQuery = Normalize(rawQuery);
         var tokens = Tokenize(normalizedQuery);
         if (tokens.Count == 0) return [];
 
+        var synonyms = ExpandSynonyms(tokens);
         var scored = new List<(DocChunk Chunk, int Score)>();
 
         foreach (var chunk in chunks)
@@ -251,12 +279,12 @@ public sealed partial class RagSupportAssistantService(
             var titleNorm = Normalize($"{chunk.Meta.ModuleLabel} {chunk.SectionTitle}");
             var score = 0;
 
-            if (titleNorm.Contains(normalizedQuery, StringComparison.Ordinal)) score += 28;
-            if (chunk.NormalizedText.Contains(normalizedQuery, StringComparison.Ordinal)) score += 16;
+            if (titleNorm.Contains(normalizedQuery, StringComparison.Ordinal)) score += 30;
+            if (chunk.NormalizedText.Contains(normalizedQuery, StringComparison.Ordinal)) score += 18;
 
             foreach (var token in tokens)
             {
-                if (titleNorm.Contains(token, StringComparison.Ordinal)) score += 10;
+                if (titleNorm.Contains(token, StringComparison.Ordinal)) score += 11;
                 if (chunk.NormalizedText.Contains(token, StringComparison.Ordinal)) score += 5;
                 else if (token.Length >= 4)
                 {
@@ -264,6 +292,12 @@ public sealed partial class RagSupportAssistantService(
                     if (titleNorm.Contains(stem, StringComparison.Ordinal)) score += 4;
                     else if (chunk.NormalizedText.Contains(stem, StringComparison.Ordinal)) score += 2;
                 }
+            }
+
+            foreach (var syn in synonyms)
+            {
+                if (titleNorm.Contains(syn, StringComparison.Ordinal)) score += 5;
+                else if (chunk.NormalizedText.Contains(syn, StringComparison.Ordinal)) score += 2;
             }
 
             if (score >= 4)
@@ -277,6 +311,30 @@ public sealed partial class RagSupportAssistantService(
             .Take(topK)
             .Select(x => x.Chunk)
             .ToList();
+    }
+
+    private static List<string> ExpandSynonyms(List<string> tokens)
+    {
+        var primary = new HashSet<string>(tokens, StringComparer.Ordinal);
+        var expanded = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var token in primary)
+        {
+            foreach (var group in SynonymGroups)
+            {
+                var matched = group.Any(g =>
+                    g.Equals(token, StringComparison.Ordinal) ||
+                    (token.Length >= 5 && (g.StartsWith(token[..^2], StringComparison.Ordinal) || token.StartsWith(g, StringComparison.Ordinal))));
+                if (!matched) continue;
+
+                foreach (var peer in group)
+                {
+                    if (!primary.Contains(peer)) expanded.Add(peer);
+                }
+            }
+        }
+
+        return expanded.ToList();
     }
 
     private static string Normalize(string input)
@@ -311,7 +369,8 @@ public sealed partial class RagSupportAssistantService(
     {
         var wantsCatalogs = isOwner || allowedModules.Contains("CATALOGS");
         var wantsCashier = isOwner || allowedModules.Contains("CASHIER");
-        if (!isOwner && !wantsCatalogs && !wantsCashier)
+        var wantsCustomers = isOwner || allowedModules.Contains("CUSTOMERS");
+        if (!isOwner && !wantsCatalogs && !wantsCashier && !wantsCustomers)
             return string.Empty;
 
         try
@@ -328,7 +387,7 @@ public sealed partial class RagSupportAssistantService(
                 {
                     var priceText = p.Price <= 0 ? "Gratis" : $"${p.Price:0.##} {p.Currency}/mes (IVA incluido)";
                     var cashierPart = p.CashRegisterLimit > 0 ? $", hasta {p.CashRegisterLimit} caja(s) física(s)" : string.Empty;
-                    sb.AppendLine($"- Plan {p.Name} ({priceText}): {Fmt(p.CatalogLimit)} catálogo(s), {Fmt(p.CategoryLimit)} categoría(s), {Fmt(p.ProductLimit)} producto(s), hasta {p.UserLimit} usuario(s){cashierPart}.");
+                    sb.AppendLine($"- Plan {p.Name} ({priceText}): {Fmt(p.CatalogLimit)} catálogo(s), {Fmt(p.CategoryLimit)} categoría(s), {Fmt(p.ProductLimit)} producto(s), hasta {p.UserLimit} usuario(s), {Fmt(p.CustomerLimit)} cliente(s){cashierPart}.");
                 }
                 else
                 {
@@ -338,6 +397,8 @@ public sealed partial class RagSupportAssistantService(
                         parts.Add($"{Fmt(p.CatalogLimit)} catálogo(s), {Fmt(p.CategoryLimit)} categoría(s) y {Fmt(p.ProductLimit)} producto(s)");
                     if (wantsCashier && p.CashRegisterLimit > 0)
                         parts.Add($"hasta {p.CashRegisterLimit} caja(s) física(s)");
+                    if (wantsCustomers)
+                        parts.Add($"{Fmt(p.CustomerLimit)} cliente(s)");
 
                     if (parts.Count > 0)
                         sb.AppendLine($"- Plan {p.Name}: {string.Join("; ", parts)}.");

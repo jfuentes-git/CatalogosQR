@@ -4,13 +4,11 @@
     <h1>Datos del negocio</h1>
     <p>Administra la información de tu negocio, teléfono de WhatsApp para recepción de pedidos y enlace público.</p>
   </div>
-  @if (slug()) {
-    <div class="head-actions">
-      <a [routerLink]="['/', slug()]" target="_blank" class="preview-btn">
-        <span>↗</span> Ver catálogo público
-      </a>
-    </div>
-  }
+  <div class="head-actions">
+    <button type="button" class="preview-btn" (click)="openCatalogPreviewModal()">
+      <span>↗</span> Ver catálogo público
+    </button>
+  </div>
 </section>
 
 @if (error()) {
@@ -21,8 +19,136 @@
   <div class="success-box" role="status">{{ success() }}</div>
 }
 
+<nav class="business-subtabs" role="tablist" aria-label="Secciones de Datos del negocio">
+  <button type="button" role="tab" [class.active]="activeTab() === 'general'" (click)="switchTab('general')">
+    Información general
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'schedule'" (click)="switchTab('schedule')">
+    🕒 Horarios de atención
+  </button>
+</nav>
+
 @if (loading()) {
   <div class="loading-state">Cargando datos del negocio…</div>
+} @else if (activeTab() === 'schedule') {
+  @if (scheduleLoading()) {
+    <div class="loading-state">Cargando horarios de atención…</div>
+  } @else {
+    <div class="schedule-layout">
+      <section class="form-card">
+        <div class="card-heading">
+          <h2>Horario semanal de atención</h2>
+          <p>Configura tus horarios base. Al activarlo, los visitantes solo podrán agregar productos y enviar pedidos dentro del horario de atención del día (no afecta Caja ni cierres internos).</p>
+        </div>
+
+        <label class="enforce-toggle">
+          <input type="checkbox" name="enforceOperatingHours" [(ngModel)]="enforceOperatingHours" />
+          <span>
+            <strong>Restringir pedidos en catálogos públicos fuera de horario</strong>
+            <small>Cuando está activo, los botones de agregar y carrito se deshabilitan fuera de horario mostrando el horario de hoy.</small>
+          </span>
+        </label>
+
+        <div class="weekly-grid">
+          @for (day of weeklyHours; track day.dayOfWeek) {
+            <div class="weekly-row" [class.closed-row]="!day.isOpen">
+              <label class="day-check">
+                <input type="checkbox" [name]="'open-' + day.dayOfWeek" [(ngModel)]="day.isOpen" />
+                <strong>{{ dayLabels[day.dayOfWeek] }}</strong>
+              </label>
+              <div class="time-pair">
+                <input type="time" [name]="'start-' + day.dayOfWeek" [(ngModel)]="day.openTime" [disabled]="!day.isOpen" aria-label="Hora apertura" />
+                <span>a</span>
+                <input type="time" [name]="'end-' + day.dayOfWeek" [(ngModel)]="day.closeTime" [disabled]="!day.isOpen" aria-label="Hora cierre" />
+              </div>
+              <span class="day-status">{{ day.isOpen ? 'Abierto' : 'Cerrado' }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="save-btn" [disabled]="scheduleBusy()" (click)="saveWeeklySchedule()">
+            {{ scheduleBusy() ? 'Guardando horarios…' : 'Guardar horario semanal' }} →
+          </button>
+        </div>
+      </section>
+
+      <section class="form-card calendar-card">
+        <div class="calendar-head">
+          <div>
+            <h2>Calendario de atención</h2>
+            <p>Se autorrellena automáticamente con tu horario semanal. Haz clic en cualquier fecha para definir un horario especial o marcarla como cerrada.</p>
+          </div>
+          <div class="calendar-nav">
+            <button type="button" class="cal-nav-btn" (click)="changeMonth(-1)" aria-label="Mes anterior">‹</button>
+            <strong class="cal-title">{{ calendarTitle() }}</strong>
+            <button type="button" class="cal-nav-btn" (click)="changeMonth(1)" aria-label="Mes siguiente">›</button>
+          </div>
+        </div>
+
+        <div class="calendar-weekdays">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+
+        <div class="calendar-grid">
+          @for (cell of calendarDays(); track cell.dateStr) {
+            @if (!cell.inCurrentMonth) {
+              <div class="cal-cell empty-cell"></div>
+            } @else {
+              <button
+                type="button"
+                class="cal-cell"
+                [class.closed]="!cell.isOpen"
+                [class.override]="cell.hasOverride"
+                (click)="openDayOverride(cell)"
+              >
+                <span class="cal-day-num">{{ cell.dayNumber }}</span>
+                <small class="cal-hours">{{ cell.isOpen ? (cell.openTime + '–' + cell.closeTime) : 'Cerrado' }}</small>
+                @if (cell.hasOverride) {
+                  <span class="cal-badge">Especial</span>
+                }
+              </button>
+            }
+          }
+        </div>
+      </section>
+    </div>
+
+    @if (editingDate(); as dateStr) {
+      <div class="override-backdrop" (click)="closeDayOverride()">
+        <div class="override-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="override-head">
+            <h3>Horario para el {{ dateStr }}</h3>
+            <button type="button" class="close-btn" (click)="closeDayOverride()">×</button>
+          </div>
+          <div class="override-body">
+            <label class="day-check">
+              <input type="checkbox" name="overrideIsOpen" [(ngModel)]="overrideIsOpen" />
+              <strong>Abierto en esta fecha</strong>
+            </label>
+            @if (overrideIsOpen) {
+              <div class="time-pair">
+                <input type="time" name="overrideOpen" [(ngModel)]="overrideOpenTime" />
+                <span>a</span>
+                <input type="time" name="overrideClose" [(ngModel)]="overrideCloseTime" />
+              </div>
+            }
+            <label class="override-note-field">
+              <span>Nota opcional (ej. Día festivo, Horario extendido)</span>
+              <input type="text" name="overrideNote" [(ngModel)]="overrideNote" maxlength="200" placeholder="Motivo del horario especial" />
+            </label>
+          </div>
+          <div class="override-actions">
+            @if (overrideExists) {
+              <button type="button" class="outline-danger-btn" [disabled]="scheduleBusy()" (click)="removeDayOverride()">Restaurar habitual</button>
+            }
+            <button type="button" class="secondary-btn" (click)="closeDayOverride()">Cancelar</button>
+            <button type="button" class="save-btn" [disabled]="scheduleBusy()" (click)="saveDayOverride()">Guardar fecha</button>
+          </div>
+        </div>
+      </div>
+    }
+  }
 } @else {
   <div class="business-layout">
     <section class="form-card">
@@ -252,5 +378,53 @@
         </div>
       </article>
     </aside>
+  </div>
+}
+
+@if (showCatalogModal()) {
+  <div class="override-backdrop" (click)="closeCatalogPreviewModal()">
+    <div class="override-modal" role="dialog" aria-modal="true" aria-labelledby="catalog-preview-title" (click)="$event.stopPropagation()">
+      <div class="override-head">
+        <h3 id="catalog-preview-title">Ver catálogo público</h3>
+        <button type="button" class="close-btn" (click)="closeCatalogPreviewModal()" aria-label="Cerrar">×</button>
+      </div>
+
+      @if (catalogsLoading()) {
+        <p class="preview-modal-text">Cargando tus catálogos…</p>
+      } @else if (publishedCatalogs().length) {
+        <div class="override-body">
+          <p class="preview-modal-text">Selecciona el catálogo publicado que deseas visualizar en una nueva pestaña:</p>
+          <label class="override-note-field">
+            <span>Catálogo publicado</span>
+            <select name="selectedCatalogSlug" [(ngModel)]="selectedCatalogSlug" class="catalog-select">
+              @for (cat of publishedCatalogs(); track cat.id) {
+                <option [value]="cat.slug">{{ cat.name }} (/{{ cat.slug }})</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="override-actions">
+          <button type="button" class="secondary-btn" (click)="closeCatalogPreviewModal()">Cancelar</button>
+          <button type="button" class="save-btn" [disabled]="!selectedCatalogSlug" (click)="openSelectedCatalog()">
+            Visualizar catálogo ↗
+          </button>
+        </div>
+      } @else {
+        <div class="override-body">
+          <div class="preview-empty-box">
+            <strong>No tienes ningún catálogo activo (publicado)</strong>
+            @if (draftCatalogsCount() > 0) {
+              <p>Actualmente tienes {{ draftCatalogsCount() }} catálogo(s) en estado borrador. Publícalo desde <strong>Menú → Catálogos</strong> para poder visualizarlo y compartirlo con tus clientes.</p>
+            } @else {
+              <p>Todavía no has creado ningún catálogo. Crea y publica tu primer catálogo en <strong>Menú → Catálogos</strong> para generar su enlace público y código QR.</p>
+            }
+          </div>
+        </div>
+        <div class="override-actions">
+          <button type="button" class="secondary-btn" (click)="closeCatalogPreviewModal()">Cerrar</button>
+          <a routerLink="/app/catalogs" class="save-btn preview-go-link" (click)="closeCatalogPreviewModal()">Ir a Catálogos →</a>
+        </div>
+      }
+    </div>
   </div>
 }

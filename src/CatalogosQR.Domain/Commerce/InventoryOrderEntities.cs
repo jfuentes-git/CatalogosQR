@@ -78,6 +78,20 @@ public sealed class Order : TenantEntity
     public string IdempotencyKey { get; set; } = string.Empty;
     public OrderPaymentStatus PaymentStatus { get; set; } = OrderPaymentStatus.Unpaid;
     public DateTime? PaidAtUtc { get; set; }
+    public Guid? CustomerId { get; set; }
+}
+
+public sealed class Customer : TenantEntity
+{
+    public Guid BusinessId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? NormalizedPhone { get; set; }
+    public string? Email { get; set; }
+    public string? DeliveryAddress { get; set; }
+    public bool IsActive { get; set; } = true;
+    public bool IsGeneralPublic { get; set; }
+    public DateTime? LastOrderAtUtc { get; set; }
 }
 
 public sealed class OrderCashPayment : TenantEntity

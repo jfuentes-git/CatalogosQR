@@ -207,13 +207,23 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
         }
 
         var access = await entitlements.GetPremiumAccessStateAsync(tenantId, ct);
-        if (!access.HasAccess) return null;
+        if (access.HasAccess)
+        {
+            var paidId = await (from s in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                                join p in db.SubscriptionPlans.AsNoTracking() on s.SubscriptionPlanId equals p.Id
+                                where s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && !p.IsFree
+                                orderby s.StartedAtUtc descending
+                                select (Guid?)p.Id).FirstOrDefaultAsync(ct);
+            if (paidId.HasValue) return paidId;
+        }
 
-        return await (from s in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
-                      join p in db.SubscriptionPlans.AsNoTracking() on s.SubscriptionPlanId equals p.Id
-                      where s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && !p.IsFree
-                      orderby s.StartedAtUtc descending
-                      select (Guid?)p.Id).FirstOrDefaultAsync(ct);
+        var utcNow = DateTime.UtcNow;
+        return await db.SubscriptionPlans.AsNoTracking()
+            .Where(p => p.Code == "FREE" && p.IsFree && p.IsPublished && p.EffectiveFromUtc <= utcNow &&
+                        (!p.EffectiveToUtc.HasValue || p.EffectiveToUtc > utcNow))
+            .OrderByDescending(p => p.Version)
+            .Select(p => (Guid?)p.Id)
+            .FirstOrDefaultAsync(ct);
     }
 
     private async Task<bool> IsModuleAvailableForCurrentPlanAsync(Guid tenantId, Guid moduleId, CancellationToken ct)

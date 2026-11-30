@@ -35,5 +35,5 @@ public sealed record SupportAssistantResponse(
 
 public interface ISupportAssistantService
 {
-    Task<SupportAssistantResponse> AskAsync(string question, IReadOnlyList<string> allowedModuleCodes, bool isOwner, CancellationToken ct);
+    Task<SupportAssistantResponse> AskAsync(string question, IReadOnlyList<string> allowedModuleCodes, bool isOwner, CancellationToken ct, bool isPlatformAdmin = false);
 }

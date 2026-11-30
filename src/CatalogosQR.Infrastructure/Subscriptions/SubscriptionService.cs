@@ -40,18 +40,45 @@ public sealed class SubscriptionService(CatalogosQrDbContext db, ITenantContext 
     public async Task<SubscriptionSummary> ChangeStatusAsync(Guid subscriptionId, ChangeSubscriptionStatusRequest request, Guid actorUserId, CancellationToken ct)
     {
         RequireAdmin();
-        if (!Enum.TryParse<SubscriptionStatus>(request.Status, true, out var next) || next is not (SubscriptionStatus.Suspended or SubscriptionStatus.Canceled or SubscriptionStatus.Expired))
-            throw new BusinessRuleException("El superadministrador puede suspender, cancelar o marcar como vencida una suscripción; la activación requiere un pago verificado.");
+        if (!Enum.TryParse<SubscriptionStatus>(request.Status, true, out var next) ||
+            next is not (SubscriptionStatus.Active or SubscriptionStatus.Suspended or SubscriptionStatus.Canceled or SubscriptionStatus.Expired))
+            throw new BusinessRuleException("El superadministrador puede suspender, habilitar una suscripción suspendida vigente, cancelar o marcar como vencida una suscripción.");
+
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var subscription = await db.Subscriptions.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.Id == subscriptionId, ct) ?? throw new KeyNotFoundException("Suscripción no encontrada.");
         if (subscription.Status is SubscriptionStatus.Canceled or SubscriptionStatus.Expired)
             throw new BusinessRuleException("La suscripción ya está cerrada.");
+
         var previous = subscription.Status;
+        if (previous == next)
+            throw new BusinessRuleException("La suscripción ya se encuentra en ese estado.");
+
         var now = DateTime.UtcNow;
+        if (next == SubscriptionStatus.Active)
+        {
+            if (previous != SubscriptionStatus.Suspended)
+                throw new BusinessRuleException("Solo se puede habilitar manualmente una suscripción que esté suspendida; para nuevas activaciones se requiere un pago verificado.");
+            if (subscription.CurrentPeriodEndUtc.HasValue && subscription.CurrentPeriodEndUtc.Value <= now)
+                throw new BusinessRuleException("La suscripción ya superó su fecha de vencimiento; requiere un nuevo pago verificado para reactivarse.");
+        }
+
         subscription.Status = next;
         if (next is SubscriptionStatus.Canceled or SubscriptionStatus.Expired) subscription.EndedAtUtc = now;
         subscription.UpdatedAtUtc = now;
-        db.SubscriptionHistory.Add(new SubscriptionHistory { TenantId = subscription.TenantId, SubscriptionId = subscription.Id, EventType = 4, FromStatus = previous, ToStatus = next, EffectiveAtUtc = now, ActorUserId = actorUserId, Reason = request.Reason?.Trim() ?? "Cambio manual por superadministrador." });
+        var defaultReason = next == SubscriptionStatus.Active
+            ? "Reactivación de suscripción suspendida por superadministrador."
+            : "Cambio manual por superadministrador.";
+        db.SubscriptionHistory.Add(new SubscriptionHistory
+        {
+            TenantId = subscription.TenantId,
+            SubscriptionId = subscription.Id,
+            EventType = 4,
+            FromStatus = previous,
+            ToStatus = next,
+            EffectiveAtUtc = now,
+            ActorUserId = actorUserId,
+            Reason = string.IsNullOrWhiteSpace(request.Reason) ? defaultReason : request.Reason.Trim()
+        });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return await ToSummaryAsync(subscription, ct);
     }

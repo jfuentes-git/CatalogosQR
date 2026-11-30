@@ -8,6 +8,7 @@ import {
   HELP_ARTICLES,
   HelpArticle,
   HelpModuleCode,
+  filterVisibleHelpArticles,
   hydrateHelpArticlesWithPlans,
   searchHelpArticles
 } from './help-catalog';
@@ -39,6 +40,18 @@ export interface AssistantMessage {
   showWhatsAppEscalation?: boolean;
 }
 
+export const SUPPORT_CHAT_STORAGE_KEY = 'catalogosqr.support-chat';
+
+interface PersistedSupportChat {
+  userEmail: string;
+  nextId: number;
+  messages: AssistantMessage[];
+  selectedModuleId: string | null;
+  lastTopicLabel: string;
+  lastUserQuestion: string;
+  userInput: string;
+}
+
 @Component({
   selector: 'app-support-assistant-widget',
   standalone: true,
@@ -48,6 +61,7 @@ export interface AssistantMessage {
 })
 export class SupportAssistantWidget {
   @Output() closed = new EventEmitter<void>();
+  @Output() minimized = new EventEmitter<void>();
   @ViewChild('drawerRef') drawerRef?: ElementRef<HTMLElement>;
   @ViewChild('messagesViewport') messagesViewport?: ElementRef<HTMLDivElement>;
   @ViewChild('composerInput') composerInput?: ElementRef<HTMLInputElement>;
@@ -69,21 +83,20 @@ export class SupportAssistantWidget {
   private drawerHeight = 580;
 
   constructor(readonly api: ApiService) {
-    this.resetConversation();
+    if (!this.restoreConversation()) {
+      this.resetConversation();
+    }
     this.api.publicPlans().then(list => this.plans.set(list)).catch(() => {});
   }
 
   readonly visibleArticles = computed<HelpArticle[]>(() => {
-    const owner = this.api.isTenantOwner();
+    const profile = this.api.currentProfile();
     const hydrated = hydrateHelpArticlesWithPlans(HELP_ARTICLES, this.plans());
-    return hydrated.filter(article => {
-      if (article.audience === 'all') return true;
-      if (owner) return true;
-      if (article.audience === 'owner' || article.audience === 'public_and_owner') return false;
-      if (article.audience === 'module' && article.requiredModule) {
-        return this.canMemberSeeModule(article.requiredModule);
-      }
-      return false;
+    return filterVisibleHelpArticles(hydrated, {
+      isAuthenticated: true,
+      isOwner: this.api.isTenantOwner(),
+      isPlatformAdmin: Boolean(profile?.isPlatformAdmin),
+      hasModule: (code: HelpModuleCode) => this.canMemberSeeModule(code)
     });
   });
 
@@ -111,6 +124,16 @@ export class SupportAssistantWidget {
 
   @HostListener('window:keydown.escape')
   onEscape(): void {
+    this.minimize();
+  }
+
+  minimize(): void {
+    this.persistConversation();
+    this.minimized.emit();
+  }
+
+  closeDrawer(): void {
+    this.persistConversation();
     this.closed.emit();
   }
 
@@ -165,6 +188,7 @@ export class SupportAssistantWidget {
         menuChoices: this.visibleArticles(),
       },
     ]);
+    this.persistConversation();
     this.scrollToBottom();
   }
 
@@ -406,7 +430,7 @@ export class SupportAssistantWidget {
   }
 
   navigateAndClose(): void {
-    this.closed.emit();
+    this.minimize();
   }
 
   private promptAiConsultation(text: string): void {
@@ -427,7 +451,62 @@ export class SupportAssistantWidget {
 
   private pushMessage(partial: Omit<AssistantMessage, 'id'>): void {
     this.messages.update(list => [...list, { id: this.nextId++, ...partial }]);
+    this.persistConversation();
     this.scrollToBottom();
+  }
+
+  private currentSessionEmail(): string {
+    return (
+      this.api.currentProfile()?.email ||
+      sessionStorage.getItem('catalogosqr.user-email') ||
+      localStorage.getItem('catalogosqr.user-email') ||
+      ''
+    ).trim().toLowerCase();
+  }
+
+  private persistConversation(): void {
+    try {
+      const payload: PersistedSupportChat = {
+        userEmail: this.currentSessionEmail(),
+        nextId: this.nextId,
+        messages: this.messages(),
+        selectedModuleId: this.selectedModule()?.id ?? null,
+        lastTopicLabel: this.lastTopicLabel(),
+        lastUserQuestion: this.lastUserQuestion(),
+        userInput: this.userInput,
+      };
+      sessionStorage.setItem(SUPPORT_CHAT_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignora cuotas de almacenamiento del navegador.
+    }
+  }
+
+  private restoreConversation(): boolean {
+    try {
+      const raw = sessionStorage.getItem(SUPPORT_CHAT_STORAGE_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw) as PersistedSupportChat;
+      const activeEmail = this.currentSessionEmail();
+      if (saved.userEmail && activeEmail && saved.userEmail !== activeEmail) {
+        sessionStorage.removeItem(SUPPORT_CHAT_STORAGE_KEY);
+        return false;
+      }
+      if (!Array.isArray(saved.messages) || saved.messages.length === 0) return false;
+
+      this.nextId = Math.max(saved.nextId || 1, ...saved.messages.map(m => m.id + 1));
+      this.messages.set(saved.messages);
+      if (saved.selectedModuleId) {
+        const mod = this.visibleArticles().find(a => a.id === saved.selectedModuleId) ?? null;
+        this.selectedModule.set(mod);
+      }
+      this.lastTopicLabel.set(saved.lastTopicLabel || '');
+      this.lastUserQuestion.set(saved.lastUserQuestion || '');
+      this.userInput = saved.userInput || '';
+      this.scrollToBottom();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private scrollToBottom(): void {

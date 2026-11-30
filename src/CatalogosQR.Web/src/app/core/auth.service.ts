@@ -65,6 +65,14 @@ export class AuthService {
     return firstValueFrom(this.http.post<RegisterResult>(`${environment.apiBaseUrl}/api/auth/register`, request));
   }
 
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    return firstValueFrom(this.http.post<{ message: string }>(`${environment.apiBaseUrl}/api/auth/forgot-password`, { email }));
+  }
+
+  async resetPassword(email: string, token: string, newPassword: string): Promise<{ message: string }> {
+    return firstValueFrom(this.http.post<{ message: string }>(`${environment.apiBaseUrl}/api/auth/reset-password`, { email, token, newPassword }));
+  }
+
   logout(): void {
     this.clearTokens();
     void this.router.navigateByUrl('/');
@@ -75,6 +83,7 @@ export class AuthService {
     localStorage.removeItem(tokenKey);
     sessionStorage.removeItem('catalogosqr.user-email');
     localStorage.removeItem('catalogosqr.user-email');
+    sessionStorage.removeItem('catalogosqr.support-chat');
     this.isAuthenticated.set(false);
     this.isPlatformAdmin.set(false);
     this.api.clearSessionState();

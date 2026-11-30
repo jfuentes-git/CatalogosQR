@@ -1,4 +1,5 @@
 using System.Data;
+using CatalogosQR.Application.Business;
 using CatalogosQR.Application.Common;
 using CatalogosQR.Application.Entitlements;
 using CatalogosQR.Application.Orders;
@@ -11,7 +12,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CatalogosQR.Infrastructure.Orders;
 
-public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant, IEntitlementService entitlements) : IOrderService
+public sealed class OrderService(
+    CatalogosQrDbContext db,
+    ITenantContext tenant,
+    IEntitlementService entitlements,
+    IBusinessScheduleService businessSchedule) : IOrderService
 {
     private Guid TenantId => tenant.TenantId ?? throw new UnauthorizedAccessException("No hay un negocio activo en el contexto.");
 
@@ -28,6 +33,13 @@ public sealed class OrderService(CatalogosQrDbContext db, ITenantContext tenant,
 
         if (!await entitlements.HasActiveModuleAsync(catalogData.Catalog.TenantId, "ORDERS", ct))
             throw new BusinessRuleException("Los pedidos no están habilitados para este catálogo.");
+
+        var operatingStatus = await businessSchedule.GetPublicOperatingStatusAsync(catalogData.Catalog.TenantId, ct);
+        if (operatingStatus.IsEnforced && !operatingStatus.IsOpenNow)
+            throw new BusinessRuleException(operatingStatus.Message ?? "El negocio se encuentra fuera de horario de atención.");
+
+        if (request.FulfillmentType == OrderFulfillmentType.Delivery && string.IsNullOrWhiteSpace(request.DeliveryAddress))
+            throw new BusinessRuleException("La dirección de entrega es obligatoria cuando la forma de entrega es Entrega a domicilio.");
 
         var existing = await db.Orders.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.TenantId == catalogData.Catalog.TenantId && x.IdempotencyKey == idempotencyKey, ct);

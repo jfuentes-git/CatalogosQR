@@ -15,6 +15,7 @@
 
 ## Seguridad y SaaS
 - Todo acceso a datos de negocio debe estar limitado por tenant en backend; nunca confiar en el tenant enviado por el cliente.
+- El aislamiento multi-tenant se refuerza en 3 capas: filtros globales y guarda de escritura en `CatalogosQrDbContext` (`EnforceTenantWriteIsolation`), políticas de autorización en API (`TenantMember`, `RequireTenantOwner`, `RequireModuleAccess`, `PlatformAdmin`) y **Row-Level Security (RLS) nativo en SQL Server** (`[security].[TenantIsolationPolicy]` + `SESSION_CONTEXT` `TenantId`/`BypassRls` inyectado en cada apertura de conexión por `TenantSessionContextInterceptor`).
 - No exponer ni consultar datos de un negocio desde el contexto de otro. Aplicar autorización también a lecturas, escrituras, exportaciones y procesos en segundo plano.
 - No guardar secretos, credenciales ni datos de pago sensibles en el repositorio.
 - Los precios, límites y parámetros comerciales deben ser configurables; no codificar importes como reglas de negocio.
@@ -50,3 +51,9 @@
 - Los planes pagados se configuran en USD con IVA incluido; el pago manual se cotiza y recibe en MXN. Guarda en SQL Server la tasa de referencia y una instantánea inmutable de moneda, importe y tasa en cada pago.
 - Consulta la API gratuita de referencia solo cuando la tasa almacenada esté vencida; una falla externa nunca debe impedir autenticarse. No sustituir una tasa ausente con un valor codificado.
 - El PDF se habilita para planes pagados. Al regresar a Free, conserva la excepción de imprimir el catálogo existente; no permite ampliar su contenido.
+
+## Clientes, Horarios de atención, Recuperación SMTP y Superadministrador
+- `CUSTOMERS` (Clientes) es un módulo de expansión configurable disponible en todos los planes con cuota en `SubscriptionPlans.CustomerLimit` (`FREE = 10`, `STANDARD = 200`, `PROFESSIONAL = 400`, `PREMIUM = -1` ilimitado). Cada negocio dispone del cliente del sistema `Público en General` (no consume cuota). El guardado automático ocurre al cobrar en Caja (`CASHIER`), deduplicando por teléfono y recurriendo a `Público en General` si se alcanzó la cuota para nunca bloquear ventas. El teléfono del cliente es obligatorio (mín. 7 dígitos) y la dirección es obligatoria en entregas a domicilio (`Delivery`).
+- Los horarios de atención semanales (`BusinessOperatingHours`) y excepciones por fecha (`BusinessScheduleOverrides`) se configuran en `Menú → Datos del negocio → Horarios de atención` (`[RequireTenantOwner]`) y aplican únicamente para restringir la creación de pedidos en catálogos públicos fuera de horario; nunca bloquean Caja, cortes ni otros flujos internos.
+- El Superadministrador (`IsPlatformAdmin = true`) cuenta con plan `PREMIUM` activo de forma indefinida y acceso total a todos los módulos activos dentro de su propio negocio, manteniendo estricto aislamiento multi-tenant respecto a negocios regulares. Desde **Superadministrador → Suscripciones** puede reactivar (`Habilitar`) una suscripción en estado `Suspended` siempre que su periodo (`CurrentPeriodEndUtc`) siga vigente, conservando su plan y fechas originales y registrando el evento en `SubscriptionHistory`; las suscripciones vencidas o cerradas siguen requiriendo pago verificado.
+- La recuperación de contraseña autoservicio (`/forgot-password` → `/reset-password`) usa ASP.NET Core Identity + SMTP (`SmtpEmailOptions`); las credenciales SMTP (`Username`, `Password`) deben almacenarse exclusivamente en `.NET User Secrets` o variables de entorno, nunca en el repositorio.

@@ -18,7 +18,7 @@ export class SubscriptionPage implements OnInit {
   readonly exchangeRate = signal<ExchangeRateSummary | null>(null);
   readonly selectedPlanCode = signal('');
   readonly selectedModules = signal<string[]>([]);
-  readonly allModuleCodes = ['INVENTORY', 'ORDERS', 'CASHIER', 'DASHBOARD'];
+  readonly allModuleCodes = ['INVENTORY', 'ORDERS', 'CASHIER', 'DASHBOARD', 'CUSTOMERS'];
   readonly loading = signal(true); readonly busy = signal(false); readonly savingModules = signal(false);
   readonly error = signal(''); readonly success = signal(''); readonly modulesMessage = signal('');
   readonly alertModal = signal<{ title: string; message: string } | null>(null);
@@ -114,7 +114,7 @@ export class SubscriptionPage implements OnInit {
   selectedPlan(): PublicPlanSummary | undefined { return this.plans().find(x => x.code === this.selectedPlanCode()); }
   amountMxn(): number { const plan = this.selectedPlan(); const rate = this.exchangeRate()?.rate; return plan && rate ? Math.round(plan.price * rate * 100) / 100 : 0; }
   limit(value: number): string { return value < 0 ? 'Ilimitado' : String(value); }
-  moduleName(code: string): string { return code === 'ORDERS' ? 'Pedidos' : code === 'INVENTORY' ? 'Inventario' : code === 'CASHIER' ? 'Caja' : code === 'DASHBOARD' ? 'Dashboard BI' : code; }
+  moduleName(code: string): string { return code === 'ORDERS' ? 'Pedidos' : code === 'INVENTORY' ? 'Inventario' : code === 'CASHIER' ? 'Caja' : code === 'DASHBOARD' ? 'Dashboard BI' : code === 'CUSTOMERS' ? 'Clientes' : code; }
 
   freePlanLimitText(): string {
     const limit = this.subscription()?.productLimit;

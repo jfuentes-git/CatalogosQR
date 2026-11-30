@@ -14,9 +14,12 @@ export class AdminSubscriptionsPage implements OnInit {
   constructor(private api: ApiService) {}
   async ngOnInit(): Promise<void> { await this.load(); }
   async change(item: AdminSubscriptionItem, status: string): Promise<void> {
-    if (!globalThis.confirm(`¿Cambiar ${item.businessName} a ${this.label(status)}?`)) return;
+    const prompt = status === 'Active'
+      ? `¿Habilitar nuevamente ${item.businessName} en su plan vigente (${item.planCode})?`
+      : `¿Cambiar ${item.businessName} a ${this.label(status)}?`;
+    if (!globalThis.confirm(prompt)) return;
     this.busyId.set(item.id); this.error.set('');
-    try { await this.api.changeSubscriptionStatus(item.id, status, this.reasons[item.id]?.trim()); await this.load(); }
+    try { await this.api.changeSubscriptionStatus(item.id, status, this.reasons[item.id]?.trim()); this.reasons[item.id] = ''; await this.load(); }
     catch (error: unknown) { const body = (error as { error?: ProblemDetails }).error; this.error.set(body?.detail || body?.title || 'No se pudo cambiar el estado de la suscripción.'); }
     finally { this.busyId.set(''); }
   }

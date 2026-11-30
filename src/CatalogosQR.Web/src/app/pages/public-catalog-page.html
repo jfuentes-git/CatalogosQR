@@ -97,12 +97,21 @@
         <span class="btn-text-mobile">{{ reloadingCatalog() ? 'Cargando...' : '+ Nuevo pedido' }}</span>
       </button>
     } @else if (catalog()?.ordersEnabled && cartCount() > 0) {
-      <button class="cart-trigger" type="button" (click)="openCart()" aria-label="Abrir carrito">
+      <button class="cart-trigger" type="button" (click)="openCart()" [disabled]="isOutsideOperatingHours()" aria-label="Abrir carrito">
         Carrito <span>{{ cartCount() }}</span>
       </button>
     }
   </div>
 </header>
+    @if (catalog()?.ordersEnabled && isOutsideOperatingHours()) {
+      <div class="outside-hours-banner" role="status">
+        <span aria-hidden="true">🕒</span>
+        <div>
+          <strong>Fuera de horario de atención</strong>
+          <p>{{ catalog()?.operatingStatus?.message || 'Por el momento el negocio se encuentra cerrado. Espera al siguiente horario disponible para realizar tu pedido.' }}</p>
+        </div>
+      </div>
+    }
     @if (receipt()) {
       <div class="order-sent-status" role="status">
         <div class="order-sent-info">
@@ -164,8 +173,8 @@
               <h2>{{ product.name }}</h2>
               @if (catalog()?.ordersEnabled && !receipt()) {
                 <div class="product-order-actions">
-                  <button type="button" class="add-button" (click)="addProduct(product.id)" [attr.aria-label]="'Agregar ' + product.name + ' al carrito'">+</button>
-                  <button type="button" class="product-cart-button" (click)="addProductAndOpenCart(product.id)" [attr.aria-label]="'Enviar pedido con ' + product.name" title="Enviar pedido">
+                  <button type="button" class="add-button" (click)="addProduct(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Agregar ' + product.name + ' al carrito'">+</button>
+                  <button type="button" class="product-cart-button" (click)="addProductAndOpenCart(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Enviar pedido con ' + product.name" [title]="isOutsideOperatingHours() ? 'Fuera de horario de atención' : 'Enviar pedido'">
                     <span aria-hidden="true">🛒</span>
                     <span class="send-order-tooltip" aria-hidden="true">Enviar pedido</span>
                   </button>
@@ -184,7 +193,7 @@
 
     @if (catalog()?.ordersEnabled && cartCount() > 0 && !receipt()) {
       <section class="order-submit-section" aria-label="Confirmar pedido">
-        <button type="button" class="whatsapp-order-button" (click)="openCart()" [disabled]="reloadingCatalog()" aria-label="Confirmar y enviar pedido por WhatsApp">
+        <button type="button" class="whatsapp-order-button" (click)="openCart()" [disabled]="reloadingCatalog() || isOutsideOperatingHours()" aria-label="Confirmar y enviar pedido por WhatsApp">
           <span class="whatsapp-logo" aria-hidden="true">☏</span>
           <span>Confirmar y enviar pedido</span>
         </button>
@@ -324,6 +333,40 @@
         </dialog>
       </section>
       </dialog>
+    }
+    @if (orderSentModalOpen() && receipt()) {
+      <div class="order-sent-backdrop" (click)="closeOrderSentModal()">
+        <div class="order-sent-modal" role="dialog" aria-modal="true" aria-labelledby="order-sent-modal-title" (click)="$event.stopPropagation()">
+          <div class="order-sent-modal-badge" aria-hidden="true">✓</div>
+          <h2 id="order-sent-modal-title">¡Pedido registrado!</h2>
+          <p class="order-sent-folio">Folio <strong>{{ receipt()?.orderNumber }}</strong></p>
+          <p class="order-sent-desc">
+            @if (whatsappLaunched()) {
+              Tu pedido quedó guardado en el negocio. Puedes volver al catálogo o iniciar un nuevo pedido cuando gustes.
+            } @else {
+              Tu pedido ya quedó guardado en el negocio. Pulsa el botón de abajo para abrir WhatsApp con el mensaje prellenado y enviarlo.
+            }
+          </p>
+
+          @if (whatsappFallbackUrl()) {
+            <a
+              class="wa-modal-primary"
+              [href]="whatsappFallbackUrl()"
+              target="_blank"
+              rel="noopener noreferrer"
+              (click)="markWhatsAppLaunched()"
+            >
+              <span aria-hidden="true">☏</span>
+              <span>{{ whatsappLaunched() ? 'Abrir WhatsApp nuevamente ↗' : 'Enviar pedido por WhatsApp ↗' }}</span>
+            </a>
+          }
+
+          <div class="order-sent-modal-actions">
+            <button type="button" class="order-sent-sec-btn" (click)="closeOrderSentModal()">Volver al catálogo</button>
+            <button type="button" class="order-sent-sec-btn accent" (click)="startNewOrder()" [disabled]="reloadingCatalog()">+ Nuevo pedido</button>
+          </div>
+        </div>
+      </div>
     }
     <footer class="public-footer">
       <div class="business-info-footer">

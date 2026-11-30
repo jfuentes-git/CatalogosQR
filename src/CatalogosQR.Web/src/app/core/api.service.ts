@@ -4,8 +4,17 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   AdminModuleSubscriptionSummary,
+  AdminPlatformBusinessItem,
+  AdminPlatformCustomerItem,
+  AdminPlatformPaymentItem,
   AdminSubscriptionItem,
   BusinessContactSummary,
+  BusinessOperatingHour,
+  BusinessScheduleOverride,
+  BusinessScheduleResponse,
+  CustomerSummary,
+  CustomersOverviewResponse,
+  SaveCustomerPayload,
   UpdateBusinessContactPayload,
   BusinessNotificationSummary,
   CashierOrderSummary,
@@ -21,6 +30,7 @@ import {
   DailyCashCutSummary,
   DashboardOverviewResponse,
   SupportAssistantResponse,
+  HelpAccessProfile,
   ExchangeRateSummary,
   InventoryItemSummary,
   InventoryMovementSummary,
@@ -297,6 +307,62 @@ export class ApiService {
 
   askSupportAssistant(question: string): Promise<SupportAssistantResponse> {
     return firstValueFrom(this.http.post<SupportAssistantResponse>(`${this.base}/api/support/ask`, { question }));
+  }
+
+  helpAccess(): Promise<HelpAccessProfile> {
+    return firstValueFrom(this.http.get<HelpAccessProfile>(`${this.base}/api/help/access`));
+  }
+
+  adminPlatformCustomers(): Promise<AdminPlatformCustomerItem[]> {
+    return firstValueFrom(this.http.get<AdminPlatformCustomerItem[]>(`${this.base}/api/admin/platform/customers`));
+  }
+
+  adminPlatformBusinesses(): Promise<AdminPlatformBusinessItem[]> {
+    return firstValueFrom(this.http.get<AdminPlatformBusinessItem[]>(`${this.base}/api/admin/platform/businesses`));
+  }
+
+  adminPlatformPayments(): Promise<AdminPlatformPaymentItem[]> {
+    return firstValueFrom(this.http.get<AdminPlatformPaymentItem[]>(`${this.base}/api/admin/platform/payments`));
+  }
+
+  customersOverview(search = '', status = 'all'): Promise<CustomersOverviewResponse> {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('search', search.trim());
+    if (status && status !== 'all') params.set('status', status);
+    const qs = params.toString();
+    return firstValueFrom(this.http.get<CustomersOverviewResponse>(`${this.base}/api/customers${qs ? '?' + qs : ''}`));
+  }
+
+  createCustomer(payload: SaveCustomerPayload): Promise<CustomerSummary> {
+    return firstValueFrom(this.http.post<CustomerSummary>(`${this.base}/api/customers`, payload));
+  }
+
+  updateCustomer(id: string, payload: SaveCustomerPayload): Promise<CustomerSummary> {
+    return firstValueFrom(this.http.put<CustomerSummary>(`${this.base}/api/customers/${id}`, payload));
+  }
+
+  setCustomerStatus(id: string, isActive: boolean): Promise<CustomerSummary> {
+    return firstValueFrom(this.http.put<CustomerSummary>(`${this.base}/api/customers/${id}/status`, { isActive }));
+  }
+
+  businessSchedule(year?: number, month?: number): Promise<BusinessScheduleResponse> {
+    const params = new URLSearchParams();
+    if (year) params.set('year', String(year));
+    if (month) params.set('month', String(month));
+    const qs = params.toString();
+    return firstValueFrom(this.http.get<BusinessScheduleResponse>(`${this.base}/api/business/schedule${qs ? '?' + qs : ''}`));
+  }
+
+  saveWeeklySchedule(enforceOperatingHours: boolean, weeklyHours: BusinessOperatingHour[]): Promise<BusinessScheduleResponse> {
+    return firstValueFrom(this.http.put<BusinessScheduleResponse>(`${this.base}/api/business/schedule/weekly`, { enforceOperatingHours, weeklyHours }));
+  }
+
+  saveScheduleOverride(payload: { date: string; isOpen: boolean; openTime?: string | null; closeTime?: string | null; note?: string | null }): Promise<BusinessScheduleOverride> {
+    return firstValueFrom(this.http.put<BusinessScheduleOverride>(`${this.base}/api/business/schedule/overrides`, payload));
+  }
+
+  deleteScheduleOverride(date: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/api/business/schedule/overrides/${encodeURIComponent(date)}`));
   }
   adminModuleSubscriptions(): Promise<AdminModuleSubscriptionSummary[]> { return firstValueFrom(this.http.get<AdminModuleSubscriptionSummary[]>(`${this.base}/api/admin/modules/subscriptions`)); }
   setAdminModuleSubscription(tenantId: string, moduleCode: string, active: boolean, reason?: string): Promise<AdminModuleSubscriptionSummary> { return firstValueFrom(this.http.put<AdminModuleSubscriptionSummary>(`${this.base}/api/admin/modules/${tenantId}/${moduleCode}`, { active, reason })); }

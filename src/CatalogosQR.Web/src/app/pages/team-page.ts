@@ -60,7 +60,8 @@ export class TeamPage implements OnInit {
     ORDERS: true,
     INVENTORY: false,
     CASHIER: false,
-    DASHBOARD: false
+    DASHBOARD: false,
+    CUSTOMERS: true
   };
   readonly roleDrafts = signal<Record<string, RoleDraft>>({});
   readonly roleBusyId = signal<string | null>(null);
@@ -70,6 +71,7 @@ export class TeamPage implements OnInit {
   readonly moduleOptions = [
     { code: 'CATALOGS', label: 'Catálogos' },
     { code: 'ORDERS', label: 'Pedidos' },
+    { code: 'CUSTOMERS', label: 'Clientes' },
     { code: 'INVENTORY', label: 'Inventario' },
     { code: 'CASHIER', label: 'Caja' },
     { code: 'DASHBOARD', label: 'Dashboard BI' }

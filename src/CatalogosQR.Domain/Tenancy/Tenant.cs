@@ -32,8 +32,29 @@ public sealed class Business : ITenantOwned
     public string? AddressReference { get; set; }
     public string TimeZoneId { get; set; } = "America/Mexico_City";
     public string DefaultCurrency { get; set; } = "MXN";
+    public bool EnforceOperatingHours { get; set; }
     public byte Status { get; set; }
     public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class BusinessOperatingHour : TenantEntity
+{
+    public Guid BusinessId { get; set; }
+    /// <summary>0 = Sunday, 1 = Monday, ..., 6 = Saturday</summary>
+    public byte DayOfWeek { get; set; }
+    public bool IsOpen { get; set; } = true;
+    public TimeOnly OpenTime { get; set; } = new(9, 0);
+    public TimeOnly CloseTime { get; set; } = new(21, 0);
+}
+
+public sealed class BusinessScheduleOverride : TenantEntity
+{
+    public Guid BusinessId { get; set; }
+    public DateOnly Date { get; set; }
+    public bool IsOpen { get; set; }
+    public TimeOnly? OpenTime { get; set; }
+    public TimeOnly? CloseTime { get; set; }
+    public string? Note { get; set; }
 }
 
 public sealed class TenantUser

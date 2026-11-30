@@ -24,9 +24,18 @@ export interface PublicCatalog {
   twitterUrl?: string | null;
   isActive?: boolean;
   alternativeCatalogs?: PublicActiveCatalogLink[];
+  operatingStatus?: PublicOperatingStatus | null;
+}
+
+export interface PublicOperatingStatus {
+  isEnforced: boolean;
+  isOpenNow: boolean;
+  todayOpenTime?: string | null;
+  todayCloseTime?: string | null;
+  message?: string | null;
 }
 export interface SubscriptionSummary { id: string; planCode: string; planVersion: number; status: string; startedAtUtc?: string | null; currentPeriodStartUtc?: string | null; currentPeriodEndUtc?: string | null; catalogLimit: number; categoryLimit: number; productLimit: number; effectivePlanCode?: string | null; hasPremiumAccess?: boolean; isInGracePeriod?: boolean; gracePeriodEndsAtUtc?: string | null; price?: number; currency?: string; userLimit?: number; graceDaysRemaining?: number; }
-export interface PublicPlanSummary { code: string; name: string; price: number; currency: string; catalogLimit: number; categoryLimit: number; productLimit: number; userLimit: number; availableModules: string[]; cashRegisterLimit?: number; }
+export interface PublicPlanSummary { code: string; name: string; price: number; currency: string; catalogLimit: number; categoryLimit: number; productLimit: number; userLimit: number; availableModules: string[]; cashRegisterLimit?: number; customerLimit?: number; }
 export interface ExchangeRateSummary { baseCurrency: string; quoteCurrency: string; rate: number; rateDate: string; fetchedAtUtc: string; provider: string; isStale: boolean; }
 export interface TenantInvitationResult { invitationId: string; email: string; token: string; expiresAtUtc: string; userLimit: number; activeUsers: number; }
 export interface TenantInvitationAccepted { userId: string; tenantId: string; joinedAtUtc: string; }
@@ -313,6 +322,91 @@ export interface DashboardOverviewResponse {
   peakHours: PeakHourMetric[];
   lowStockAlerts: LowStockAlertItem[];
   insights: DashboardInsight[];
+  newCustomersCount?: number;
+  averageTicketPerCustomer?: number;
+  topCustomersMonth?: TopCustomerMetric[];
+  atRiskCustomers?: AtRiskCustomerItem[];
+  undeliveredOrdersCount?: number;
+  orderStatusBreakdown?: BreakdownMetric[];
+  unpaidOrdersCount?: number;
+  unpaidOrderStatusBreakdown?: BreakdownMetric[];
+  paidOrderStatusBreakdown?: BreakdownMetric[];
+  canceledOrRejectedAmount?: number;
+  canceledOrRejectedBreakdown?: BreakdownMetric[];
+}
+
+export interface TopCustomerMetric {
+  customerId?: string | null;
+  customerName: string;
+  phone?: string | null;
+  email?: string | null;
+  ordersCount: number;
+  totalSpent: number;
+  averageTicket: number;
+  lastOrderAtUtc?: string | null;
+}
+
+export interface AtRiskCustomerItem {
+  customerId: string;
+  customerName: string;
+  phone?: string | null;
+  email?: string | null;
+  daysSinceLastOrder: number;
+  totalOrders: number;
+  lifetimeSpent: number;
+}
+
+export interface CustomerSummary {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  deliveryAddress?: string | null;
+  isActive: boolean;
+  isGeneralPublic: boolean;
+  createdAtUtc: string;
+  lastOrderAtUtc?: string | null;
+  ordersCount: number;
+  totalSpent: number;
+  tenureDays: number;
+}
+
+export interface CustomersOverviewResponse {
+  customerLimit: number;
+  activeCustomersCount: number;
+  remainingQuota: number;
+  isUnlimited: boolean;
+  items: CustomerSummary[];
+}
+
+export interface SaveCustomerPayload {
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  deliveryAddress?: string | null;
+}
+
+export interface BusinessOperatingHour {
+  dayOfWeek: number;
+  isOpen: boolean;
+  openTime: string;
+  closeTime: string;
+}
+
+export interface BusinessScheduleOverride {
+  id: string;
+  date: string;
+  isOpen: boolean;
+  openTime?: string | null;
+  closeTime?: string | null;
+  note?: string | null;
+}
+
+export interface BusinessScheduleResponse {
+  enforceOperatingHours: boolean;
+  timeZoneId: string;
+  weeklyHours: BusinessOperatingHour[];
+  overrides: BusinessScheduleOverride[];
 }
 
 export interface SupportCitation {
@@ -327,4 +421,95 @@ export interface SupportAssistantResponse {
   resolvedFromDocs: boolean;
   suggestHumanEscalation: boolean;
   citations: SupportCitation[];
+}
+
+export interface HelpAdminArticlePayload {
+  id: string;
+  order: string;
+  moduleLabel: string;
+  title: string;
+  summary: string;
+  planBadge: string;
+  visibility: 'admin';
+  route?: string | null;
+  routeLabel?: string | null;
+  keywords: string[];
+  rules: string[];
+  steps: { heading: string; items: string[] }[];
+  faqs: { question: string; answer: string }[];
+}
+
+export interface HelpAccessProfile {
+  isAuthenticated: boolean;
+  isOwner: boolean;
+  isPlatformAdmin: boolean;
+  allowedArticleIds: string[];
+  adminArticles: HelpAdminArticlePayload[];
+}
+
+export interface AdminPlatformAttachedUserItem {
+  userId: string;
+  displayName: string;
+  email: string;
+  phoneNumber?: string | null;
+  jobTitle?: string | null;
+  roleCode?: string | null;
+  roleName?: string | null;
+  isActive: boolean;
+  joinedAtUtc?: string | null;
+}
+
+export interface AdminPlatformCustomerItem {
+  userId: string;
+  displayName: string;
+  email: string;
+  phoneNumber?: string | null;
+  jobTitle?: string | null;
+  isPlatformAdmin: boolean;
+  tenantId?: string | null;
+  businessName?: string | null;
+  roleCode?: string | null;
+  roleName?: string | null;
+  isActive: boolean;
+  joinedAtUtc?: string | null;
+  attachedUsersCount: number;
+  attachedUsers: AdminPlatformAttachedUserItem[];
+}
+
+export interface AdminPlatformBusinessItem {
+  tenantId: string;
+  name: string;
+  slug: string;
+  tenantStatus: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+  planCode: string;
+  subscriptionStatus: string;
+  currentPeriodEndUtc?: string | null;
+  activeCatalogs: number;
+  activeProducts: number;
+  activeUsers: number;
+  whatsAppNumber?: string | null;
+  location?: string | null;
+  createdAtUtc: string;
+}
+
+export interface AdminPlatformPaymentItem {
+  id: string;
+  tenantId: string;
+  businessName: string;
+  planCode: string;
+  planName: string;
+  method: string;
+  status: string;
+  amount: number;
+  currency: string;
+  originalAmount?: number | null;
+  originalCurrency?: string | null;
+  exchangeRate?: number | null;
+  reference?: string | null;
+  requestedModules?: string | null;
+  reviewNotes?: string | null;
+  createdAtUtc: string;
+  reviewedAtUtc?: string | null;
 }

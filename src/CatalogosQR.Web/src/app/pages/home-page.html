@@ -166,7 +166,29 @@
             <span class="plan-pill accent">Profesional (5) · Premium (10 usuarios)</span>
           </div>
           <h3>Equipo y roles por módulo</h3>
-          <p>Invita a tu personal y crea roles a la medida (cajero, cocina, mesero, almacén) para que cada persona vea exclusivamente los módulos y guías que necesita.</p>
+          <p>Invita a tu personal y crea roles a la medida (ventas, cajero, cocina, mesero, almacén) para que cada persona vea exclusivamente los módulos y guías que necesita.</p>
+        </article>
+
+        <article class="module-card">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <span class="plan-pill">Todos los planes · Expansión configurable</span>
+          </div>
+          <h3>Administración de clientes y promociones</h3>
+          <p>Guarda clientes automáticamente al cobrar en Caja sin duplicarlos por teléfono, captura correo para promociones, consulta antigüedad y consumo, y usa «Público en General» sin bloquear ventas.</p>
+        </article>
+
+        <article class="module-card">
+          <div class="module-top">
+            <span class="module-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+            </span>
+            <span class="plan-pill">Todos los planes</span>
+          </div>
+          <h3>Horarios de atención y calendario</h3>
+          <p>Define tu horario semanal de Lunes a Domingo con un calendario autorrellenado para configurar días festivos o fechas especiales y evitar pedidos fuera de horario en tus catálogos.</p>
         </article>
 
         <article class="module-card module-wide">
@@ -216,8 +238,8 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
             </span>
             <div>
-              <strong>Control financiero y alertas accionables</strong>
-              <p>Detecta pedidos entregados sin cobrar en Caja, productos bajo mínimo y clientes recurrentes.</p>
+              <strong>Top clientes, control financiero y alertas</strong>
+              <p>Identifica clientes con mayor consumo del mes, nuevos vs. recurrentes, clientes en riesgo (+30 días), pedidos entregados sin cobrar y stock bajo.</p>
             </div>
           </div>
         </div>
@@ -318,8 +340,8 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
             </span>
             <div>
-              <strong>Documentación segmentada por rol</strong>
-              <p>Guías paso a paso con rutas de menú reales; cada colaborador ve solo los temas que corresponden a su puesto.</p>
+              <strong>Centro de Ayuda público y ayuda contextual</strong>
+              <p>Consulta guías paso a paso y FAQs abiertas antes de registrarte, y dentro del panel abre la guía contextual de cada módulo filtrada según tu rol.</p>
             </div>
           </div>
           <div class="spotlight-item">
@@ -397,6 +419,8 @@
             <li>1 categoría</li>
             <li>{{ productLimitText() }}</li>
             <li>1 usuario administrador</li>
+            <li>{{ customerLimitText() }}</li>
+            <li>Horarios de atención y calendario por fecha</li>
             <li>Personalización: colores, tipografía, logo, temas y fondos</li>
             <li>Código QR con identificación de CatálogosQR</li>
           </ul>
@@ -421,6 +445,7 @@
               <li>{{ plan.productLimit < 0 ? 'Productos ilimitados' : 'Hasta ' + plan.productLimit + ' productos' }}</li>
               <li>{{ plan.userLimit > 1 ? 'Hasta ' + plan.userLimit + ' usuarios con equipo y roles' : '1 usuario administrador' }}</li>
               <li>Personalización: colores, tipografía, logo, temas y fondos</li>
+              <li>Horarios de atención y calendario con fechas especiales</li>
               <li>Impresión del catálogo en PDF incluida</li>
               @for (module of orderedModules(plan.availableModules); track module) {
                 <li>{{ moduleFeatureText(module, plan) }}</li>

@@ -1,4 +1,5 @@
 using CatalogosQR.Infrastructure.Identity;
+using CatalogosQR.Infrastructure.Email;
 using CatalogosQR.Infrastructure.Persistence;
 using CatalogosQR.Infrastructure.Tenancy;
 using CatalogosQR.Application.Identity;
@@ -15,6 +16,10 @@ using CatalogosQR.Application.Orders;
 using CatalogosQR.Infrastructure.Orders;
 using CatalogosQR.Application.Cashier;
 using CatalogosQR.Infrastructure.Cashier;
+using CatalogosQR.Application.Business;
+using CatalogosQR.Infrastructure.Schedules;
+using CatalogosQR.Application.Customers;
+using CatalogosQR.Infrastructure.Customers;
 using CatalogosQR.Application.Dashboard;
 using CatalogosQR.Infrastructure.Dashboard;
 using CatalogosQR.Application.Support;
@@ -33,10 +38,16 @@ public static class DependencyInjection
     {
         var connection = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Falta ConnectionStrings:DefaultConnection.");
-        services.AddDbContext<CatalogosQrDbContext>(options => options.UseSqlServer(connection));
         services.AddScoped<TenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+        services.AddScoped<TenantSessionContextInterceptor>();
+        services.AddDbContext<CatalogosQrDbContext>((sp, options) =>
+            options.UseSqlServer(connection)
+                .AddInterceptors(sp.GetRequiredService<TenantSessionContextInterceptor>()));
         services.AddScoped<IRegistrationService, RegistrationService>();
+        services.Configure<SmtpEmailOptions>(configuration.GetSection(SmtpEmailOptions.SectionName));
+        services.AddScoped<IEmailSenderService, SmtpEmailSenderService>();
+        services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
         services.AddScoped<ITenantInvitationService, TenantInvitationService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddScoped<ITeamManagementService, TeamManagementService>();
@@ -56,6 +67,8 @@ public static class DependencyInjection
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ICashierService, CashierService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IBusinessScheduleService, BusinessScheduleService>();
         services.AddScoped<IDashboardAnalyticsService, DashboardAnalyticsService>();
         services.Configure<SupportAiOptions>(configuration.GetSection(SupportAiOptions.SectionName));
         services.AddHttpClient<IChatClient, ResilientSupportChatClient>();

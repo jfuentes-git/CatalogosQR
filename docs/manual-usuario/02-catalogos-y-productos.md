@@ -44,6 +44,12 @@
 1. Pulsa **Publicar catálogo** para hacerlo visible al público.
 2. En **Menú → Resumen** o dentro del catálogo, usa **Ver catálogo**, **Compartir enlace** o **Ver QR** para descargar tu póster o código QR listo para imprimir.
 
+### Cómo eliminar (archivar) un producto o un catálogo
+1. **Productos:** Por integridad del historial de pedidos, tickets de Caja y movimientos de Inventario, **no existe borrado físico de productos**. En **Menú → Catálogos → selecciona tu catálogo → Productos**, pulsa **Archivar**; el producto desaparece del catálogo público, queda en estado **Archivado** y libera su lugar en el límite de productos activos.
+2. **Categorías:** No se eliminan físicamente para evitar productos sin clasificación; puedes renombrarlas o mover los productos a otra categoría.
+3. **Catálogos:** Puedes **Despublicar** un catálogo para pausarlo en borrador sin perder datos, o **Archivar** para quitarlo del catálogo público y liberar su espacio en tu cuota de catálogos.
+
 ## Preguntas frecuentes
+- **¿Cómo elimino un producto?** No se borra físicamente de la base de datos; al pulsar **Archivar** en el editor del catálogo se quita del catálogo público, se marca como **Archivado** y libera su cupo de productos activos.
 - **¿Por qué un producto aparece bloqueado como solo lectura?** Porque el negocio regresó a plan Gratis y supera el límite de productos de ese plan. Al renovar un plan pagado se recupera la edición.
 - **¿Si pauso (despublico) un catálogo pierdo mis productos?** No, todo se conserva y puedes volver a publicarlo cuando quieras.

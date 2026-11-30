@@ -33,6 +33,11 @@
             <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>Pedidos
           </a>
         }
+        @if (api.hasModule('CUSTOMERS')) {
+          <a routerLink="/app/customers" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Clientes
+          </a>
+        }
         @if (api.hasModule('INVENTORY')) {
           <a routerLink="/app/inventory" routerLinkActive="active" (click)="closeMobileMenu()">
             <span aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>Inventario
@@ -91,20 +96,33 @@
         </button>
         <span class="topbar-title">Tu espacio de trabajo</span>
       </div>
-      <a class="topbar-user" routerLink="/app/profile" title="Ver mi perfil">
-        <div class="topbar-user-meta">
-          <span class="topbar-user-name">
-            @if (auth.isAuthenticated()) {
-              <span class="session-dot" title="Sesión activa" aria-label="Sesión activa"></span>
+      <div class="topbar-right">
+        <button
+          type="button"
+          class="ctx-help-trigger"
+          (click)="toggleContextualHelp()"
+          [attr.aria-expanded]="contextualHelpOpen()"
+          title="Ver guía rápida de este módulo"
+        >
+          <span class="ctx-help-icon" aria-hidden="true">?</span>
+          <span class="ctx-help-text">Guía del módulo</span>
+        </button>
+
+        <a class="topbar-user" routerLink="/app/profile" title="Ver mi perfil">
+          <div class="topbar-user-meta">
+            <span class="topbar-user-name">
+              @if (auth.isAuthenticated()) {
+                <span class="session-dot" title="Sesión activa" aria-label="Sesión activa"></span>
+              }
+              {{ userDisplayName() }}
+            </span>
+            @if (userRoleLabel()) {
+              <span class="topbar-user-role" [class.owner]="api.isTenantOwner()">{{ userRoleLabel() }}</span>
             }
-            {{ userDisplayName() }}
-          </span>
-          @if (userRoleLabel()) {
-            <span class="topbar-user-role" [class.owner]="api.isTenantOwner()">{{ userRoleLabel() }}</span>
-          }
-        </div>
-        <span class="avatar" aria-hidden="true">{{ userInitials() }}</span>
-      </a>
+          </div>
+          <span class="avatar" aria-hidden="true">{{ userInitials() }}</span>
+        </a>
+      </div>
     </header>
 
     <main class="content">
@@ -156,17 +174,34 @@
     type="button"
     class="support-fab"
     [class.open]="supportOpen()"
+    [class.has-chat]="!supportOpen() && hasMinimizedSupportChat()"
     (click)="toggleSupportAssistant()"
     [attr.aria-expanded]="supportOpen()"
     aria-label="Abrir asistente de soporte"
   >
+    @if (!supportOpen() && hasMinimizedSupportChat()) {
+      <span class="fab-active-dot" aria-hidden="true"></span>
+    }
     <span aria-hidden="true">{{ supportOpen() ? '✕' : '💬' }}</span>
-    <span>{{ supportOpen() ? 'Cerrar' : '¿Ayuda?' }}</span>
+    <span>{{ supportOpen() ? 'Cerrar' : (hasMinimizedSupportChat() ? 'Continuar chat' : '¿Ayuda?') }}</span>
   </button>
+
+  @defer (when contextualHelpOpen()) {
+    @if (contextualHelpOpen()) {
+      <app-contextual-help-panel
+        [currentUrl]="currentUrl()"
+        (closed)="contextualHelpOpen.set(false)"
+        (openAssistant)="openSupportFromContextual()"
+      />
+    }
+  }
 
   @defer (when supportOpen()) {
     @if (supportOpen()) {
-      <app-support-assistant-widget (closed)="supportOpen.set(false)" />
+      <app-support-assistant-widget
+        (minimized)="minimizeSupportAssistant()"
+        (closed)="supportOpen.set(false)"
+      />
     }
   }
 </div>
