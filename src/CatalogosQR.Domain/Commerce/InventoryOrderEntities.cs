@@ -3,7 +3,8 @@ using CatalogosQR.Domain.Shared;
 namespace CatalogosQR.Domain.Commerce;
 
 public enum PlatformModuleStatus : byte { Pending = 0, Active = 1, Suspended = 2, Expired = 3, Canceled = 4 }
-public enum InventoryMovementType : byte { Entry = 0, Exit = 1, Adjustment = 2, OrderDeduction = 3, OrderReturn = 4 }
+public enum InventoryMovementType : byte { Entry = 0, Exit = 1, Adjustment = 2, OrderDeduction = 3, OrderReturn = 4, OrderReserve = 5, OrderRelease = 6 }
+public enum RawMaterialMovementType : byte { Purchase = 0, ProductionOut = 1, Waste = 2, Adjustment = 3 }
 public enum OrderStatus : byte { PendingConfirmation = 0, Accepted = 1, Rejected = 2, Preparing = 3, Ready = 4, Delivered = 5, Canceled = 6 }
 public enum OrderFulfillmentType : byte { Delivery = 0, Pickup = 1, DineIn = 2 }
 public enum OrderPaymentStatus : byte { Unpaid = 0, Paid = 1 }
@@ -37,9 +38,36 @@ public sealed class InventoryItem : TenantEntity
 {
     public Guid ProductId { get; set; }
     public decimal QuantityOnHand { get; set; }
+    public decimal QuantityReserved { get; set; }
     public string UnitCode { get; set; } = "pza";
     public decimal? ReorderLevel { get; set; }
     public bool IsActive { get; set; } = true;
+}
+
+public sealed class RawMaterial : TenantEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Sku { get; set; }
+    public string? Category { get; set; }
+    public string UnitCode { get; set; } = "kg";
+    public decimal QuantityOnHand { get; set; }
+    public decimal? ReorderLevel { get; set; }
+    public decimal? UnitCost { get; set; }
+    public string Currency { get; set; } = "MXN";
+    public string? SupplierName { get; set; }
+    public string? Notes { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class RawMaterialMovement : TenantEntity
+{
+    public Guid RawMaterialId { get; set; }
+    public RawMaterialMovementType MovementType { get; set; }
+    public decimal QuantityChange { get; set; }
+    public decimal? UnitCostSnapshot { get; set; }
+    public DateTime OccurredAtUtc { get; set; }
+    public Guid? ActorUserId { get; set; }
+    public string? Note { get; set; }
 }
 
 public sealed class InventoryMovement : TenantEntity
@@ -67,10 +95,12 @@ public sealed class Order : TenantEntity
     public string? Notes { get; set; }
     public string Currency { get; set; } = "MXN";
     public decimal DeliveryFee { get; set; }
+    public decimal? DeliveryDistanceKm { get; set; }
     public decimal Subtotal { get; set; }
     public DateTime PlacedAtUtc { get; set; }
     public DateTime? ConfirmedAtUtc { get; set; }
     public DateTime? DeliveredAtUtc { get; set; }
+    public DateTime? StockReservedAtUtc { get; set; }
     public DateTime? StockDeductedAtUtc { get; set; }
     public DateTime? StockReturnedAtUtc { get; set; }
     public Guid? ConfirmedByUserId { get; set; }

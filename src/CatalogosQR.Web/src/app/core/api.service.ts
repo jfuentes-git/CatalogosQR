@@ -16,6 +16,7 @@ import {
   CustomersOverviewResponse,
   SaveCustomerPayload,
   UpdateBusinessContactPayload,
+  UpdateBusinessDeliveryTariffsPayload,
   BusinessNotificationSummary,
   CashierOrderSummary,
   CashRegisterCutSummary,
@@ -78,8 +79,8 @@ export class ApiService {
   deactivateCategory(catalogId: string, categoryId: string): Promise<void> { return firstValueFrom(this.http.delete<void>(`${this.base}/api/catalogs/${catalogId}/categories/${categoryId}`)); }
   products(id: string): Promise<ProductSummary[]> { return firstValueFrom(this.http.get<ProductSummary[] | null>(`${this.base}/api/catalogs/${id}/products`)).then(value => value ?? []); }
   nextProductSku(): Promise<{ sku: string }> { return firstValueFrom(this.http.get<{ sku: string }>(`${this.base}/api/catalogs/next-sku`)); }
-  createProduct(id: string, value: { name: string; description?: string; ingredients?: string; sku?: string | null; price: number; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.post<ProductSummary>(`${this.base}/api/catalogs/${id}/products`, value)); }
-  updateProduct(catalogId: string, productId: string, value: { name: string; description?: string; ingredients?: string; sku?: string | null; price: number; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.put<ProductSummary>(`${this.base}/api/catalogs/${catalogId}/products/${productId}`, value)); }
+  createProduct(id: string, value: { name: string; description?: string; ingredients?: string; sku?: string | null; price: number; regularPrice?: number | null; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.post<ProductSummary>(`${this.base}/api/catalogs/${id}/products`, value)); }
+  updateProduct(catalogId: string, productId: string, value: { name: string; description?: string; ingredients?: string; sku?: string | null; price: number; regularPrice?: number | null; currency: string; categoryId?: string | null }): Promise<ProductSummary> { return firstValueFrom(this.http.put<ProductSummary>(`${this.base}/api/catalogs/${catalogId}/products/${productId}`, value)); }
   setPrimaryImage(productId: string, imageId: string): Promise<void> { return firstValueFrom(this.http.put<void>(`${this.base}/api/catalogs/products/${productId}/images/${imageId}/primary`, {})); }
   deleteProductImage(productId: string, imageId: string): Promise<void> { return firstValueFrom(this.http.delete<void>(`${this.base}/api/catalogs/products/${productId}/images/${imageId}`)); }
   archiveProduct(catalogId: string, productId: string): Promise<void> { return firstValueFrom(this.http.delete<void>(`${this.base}/api/catalogs/${catalogId}/products/${productId}`)); }
@@ -133,6 +134,7 @@ export class ApiService {
   createInventoryMovement(productId: string, movementType: number, quantity: number, note: string): Promise<InventoryMovementSummary> { return firstValueFrom(this.http.post<InventoryMovementSummary>(`${this.base}/api/inventory/products/${productId}/movements`, { movementType, quantity, note, idempotencyKey: crypto.randomUUID() })); }
   businessContact(): Promise<BusinessContactSummary> { return firstValueFrom(this.http.get<BusinessContactSummary>(`${this.base}/api/business/contact`)); }
   updateBusinessContact(value: UpdateBusinessContactPayload): Promise<BusinessContactSummary> { return firstValueFrom(this.http.put<BusinessContactSummary>(`${this.base}/api/business/contact`, value)); }
+  updateBusinessDeliveryTariffs(value: UpdateBusinessDeliveryTariffsPayload): Promise<BusinessContactSummary> { return firstValueFrom(this.http.put<BusinessContactSummary>(`${this.base}/api/business/contact/delivery-tariffs`, value)); }
   updateBusinessWhatsApp(whatsAppNumber: string): Promise<BusinessContactSummary> { return this.updateBusinessContact({ whatsAppNumber }); }
   orders(): Promise<OrderSummary[]> { return firstValueFrom(this.http.get<OrderSummary[]>(`${this.base}/api/orders`)); }
   changeOrderStatus(id: string, action: 'accept' | 'reject' | 'prepare' | 'ready' | 'deliver' | 'cancel', note?: string): Promise<OrderSummary> { return firstValueFrom(this.http.post<OrderSummary>(`${this.base}/api/orders/${id}/${action}`, { note })); }
@@ -387,4 +389,38 @@ export class ApiService {
   }
   imageUrl(id: string): string { return `${this.base}/api/catalogs/images/${id}`; }
   designLogoUrl(id: string): string { return `${this.base}/api/catalogs/design-assets/${id}`; }
+
+  masterProducts(): Promise<import('./contracts').MasterProductListResponse> {
+    return firstValueFrom(this.http.get<import('./contracts').MasterProductListResponse>(`${this.base}/api/products`));
+  }
+  createMasterProduct(payload: { name: string; description?: string; ingredients?: string; sku?: string; price: number; currency: string }): Promise<import('./contracts').MasterProductSummary> {
+    return firstValueFrom(this.http.post<import('./contracts').MasterProductSummary>(`${this.base}/api/products`, payload));
+  }
+  updateMasterProduct(productId: string, payload: { name: string; description?: string; ingredients?: string; sku?: string; price: number; currency: string; syncPriceToCatalogs?: boolean }): Promise<import('./contracts').MasterProductSummary> {
+    return firstValueFrom(this.http.put<import('./contracts').MasterProductSummary>(`${this.base}/api/products/${productId}`, payload));
+  }
+  archiveMasterProduct(productId: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/api/products/${productId}`));
+  }
+  linkProductToCatalog(catalogId: string, payload: { productId: string; categoryId?: string | null; priceOverride?: number | null; regularPrice?: number | null; sortOrder?: number }): Promise<ProductSummary> {
+    return firstValueFrom(this.http.post<ProductSummary>(`${this.base}/api/catalogs/${catalogId}/products/link`, payload));
+  }
+  unlinkProductFromCatalog(catalogId: string, productId: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/api/catalogs/${catalogId}/products/${productId}/link`));
+  }
+  rawMaterials(): Promise<import('./contracts').RawMaterialListResponse> {
+    return firstValueFrom(this.http.get<import('./contracts').RawMaterialListResponse>(`${this.base}/api/raw-materials`));
+  }
+  createRawMaterial(payload: { name: string; sku?: string; category?: string; unitCode: string; initialQuantity: number; reorderLevel?: number | null; unitCost?: number | null; currency?: string; supplierName?: string; notes?: string }): Promise<import('./contracts').RawMaterialSummary> {
+    return firstValueFrom(this.http.post<import('./contracts').RawMaterialSummary>(`${this.base}/api/raw-materials`, payload));
+  }
+  updateRawMaterial(id: string, payload: { name: string; sku?: string; category?: string; unitCode: string; reorderLevel?: number | null; unitCost?: number | null; currency?: string; supplierName?: string; notes?: string; isActive: boolean }): Promise<import('./contracts').RawMaterialSummary> {
+    return firstValueFrom(this.http.put<import('./contracts').RawMaterialSummary>(`${this.base}/api/raw-materials/${id}`, payload));
+  }
+  rawMaterialMovements(id: string): Promise<import('./contracts').RawMaterialMovementSummary[]> {
+    return firstValueFrom(this.http.get<import('./contracts').RawMaterialMovementSummary[]>(`${this.base}/api/raw-materials/${id}/movements`));
+  }
+  createRawMaterialMovement(id: string, payload: { movementType: number; quantity: number; unitCost?: number | null; note?: string }): Promise<import('./contracts').RawMaterialMovementSummary> {
+    return firstValueFrom(this.http.post<import('./contracts').RawMaterialMovementSummary>(`${this.base}/api/raw-materials/${id}/movements`, payload));
+  }
 }

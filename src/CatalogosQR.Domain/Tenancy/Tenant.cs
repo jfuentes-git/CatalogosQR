@@ -30,6 +30,12 @@ public sealed class Business : ITenantOwned
     public string? State { get; set; }
     public string? PostalCode { get; set; }
     public string? AddressReference { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+    public bool IncludeDeliveryFeeInOrders { get; set; }
+    public bool AutoCalculateDeliveryFee { get; set; }
+    public decimal? DeliveryBaseFee { get; set; }
+    public decimal? DeliveryFeePerKm { get; set; }
     public string TimeZoneId { get; set; } = "America/Mexico_City";
     public string DefaultCurrency { get; set; } = "MXN";
     public bool EnforceOperatingHours { get; set; }

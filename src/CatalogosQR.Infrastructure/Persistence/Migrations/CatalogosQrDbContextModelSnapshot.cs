@@ -198,6 +198,71 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CatalogosQR.Domain.Catalog.CatalogProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CatalogId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("PriceOverride")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("RegularPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "CategoryId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.HasIndex("TenantId", "CatalogId", "ProductId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CatalogId", "SortOrder");
+
+                    b.ToTable("CatalogProducts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CatalogProducts_PriceOverrideNonNegative", "[PriceOverride] IS NULL OR [PriceOverride] >= 0");
+
+                            t.HasCheckConstraint("CK_CatalogProducts_RegularPriceNonNegative", "[RegularPrice] IS NULL OR [RegularPrice] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("CatalogosQR.Domain.Catalog.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -874,6 +939,12 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
 
+                    b.Property<decimal>("QuantityReserved")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal?>("ReorderLevel")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
@@ -903,6 +974,8 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.ToTable("InventoryItems", null, t =>
                         {
                             t.HasCheckConstraint("CK_InventoryItems_QuantityNonNegative", "[QuantityOnHand] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_QuantityReservedNonNegative", "[QuantityReserved] >= 0");
 
                             t.HasCheckConstraint("CK_InventoryItems_ReorderLevelNonNegative", "[ReorderLevel] IS NULL OR [ReorderLevel] >= 0");
                         });
@@ -1166,6 +1239,10 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<decimal?>("DeliveryDistanceKm")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
                     b.Property<decimal>("DeliveryFee")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(19, 4)
@@ -1214,6 +1291,9 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("StockDeductedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("StockReservedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("StockReturnedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1249,6 +1329,8 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Orders", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Orders_DeliveryDistanceKm_NonNegative", "[DeliveryDistanceKm] IS NULL OR [DeliveryDistanceKm] >= 0");
+
                             t.HasCheckConstraint("CK_Orders_DeliveryFeeNonNegative", "[DeliveryFee] >= 0");
 
                             t.HasCheckConstraint("CK_Orders_SubtotalNonNegative", "[Subtotal] >= 0");
@@ -1844,6 +1926,147 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.RawMaterial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("QuantityOnHand")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("ReorderLevel")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Sku")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("SupplierName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UnitCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Name");
+
+                    b.HasIndex("TenantId", "Sku")
+                        .IsUnique()
+                        .HasFilter("[Sku] IS NOT NULL");
+
+                    b.ToTable("RawMaterials", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RawMaterials_QuantityNonNegative", "[QuantityOnHand] >= 0");
+
+                            t.HasCheckConstraint("CK_RawMaterials_ReorderLevelNonNegative", "[ReorderLevel] IS NULL OR [ReorderLevel] >= 0");
+
+                            t.HasCheckConstraint("CK_RawMaterials_UnitCostNonNegative", "[UnitCost] IS NULL OR [UnitCost] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.RawMaterialMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<byte>("MovementType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("QuantityChange")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("RawMaterialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("UnitCostSnapshot")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "RawMaterialId", "OccurredAtUtc");
+
+                    b.ToTable("RawMaterialMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RawMaterialMovements_QuantityNonZero", "[QuantityChange] <> 0");
+                        });
+                });
+
             modelBuilder.Entity("CatalogosQR.Domain.Commerce.Subscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2066,6 +2289,9 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.Property<int>("ProductLimit")
                         .HasColumnType("int");
 
+                    b.Property<int>("RawMaterialLimit")
+                        .HasColumnType("int");
+
                     b.Property<int>("UserLimit")
                         .HasColumnType("int");
 
@@ -2097,6 +2323,7 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Name = "Gratis",
                             Price = 0m,
                             ProductLimit = 5,
+                            RawMaterialLimit = 5,
                             UserLimit = 1,
                             Version = 1
                         },
@@ -2117,6 +2344,7 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Name = "Premium",
                             Price = 100m,
                             ProductLimit = -1,
+                            RawMaterialLimit = -1,
                             UserLimit = 1,
                             Version = 1
                         },
@@ -2137,6 +2365,7 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Name = "Estándar",
                             Price = 10m,
                             ProductLimit = 100,
+                            RawMaterialLimit = 100,
                             UserLimit = 1,
                             Version = 1
                         },
@@ -2157,6 +2386,7 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Name = "Profesional",
                             Price = 15m,
                             ProductLimit = 500,
+                            RawMaterialLimit = 500,
                             UserLimit = 5,
                             Version = 1
                         },
@@ -2177,6 +2407,7 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                             Name = "Premium",
                             Price = 25m,
                             ProductLimit = -1,
+                            RawMaterialLimit = -1,
                             UserLimit = 10,
                             Version = 2
                         });
@@ -2243,6 +2474,11 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<bool>("AutoCalculateDeliveryFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("City")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -2250,6 +2486,14 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.Property<string>("DefaultCurrency")
                         .IsRequired()
                         .HasColumnType("char(3)");
+
+                    b.Property<decimal?>("DeliveryBaseFee")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("DeliveryFeePerKm")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -2262,9 +2506,22 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<bool>("IncludeDeliveryFeeInOrders")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("InstagramUrl")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2326,7 +2583,12 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId")
                         .IsUnique();
 
-                    b.ToTable("Businesses", (string)null);
+                    b.ToTable("Businesses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Businesses_DeliveryBaseFee_NonNegative", "[DeliveryBaseFee] IS NULL OR [DeliveryBaseFee] >= 0");
+
+                            t.HasCheckConstraint("CK_Businesses_DeliveryFeePerKm_NonNegative", "[DeliveryFeePerKm] IS NULL OR [DeliveryFeePerKm] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("CatalogosQR.Domain.Tenancy.BusinessOperatingHour", b =>
@@ -2996,6 +3258,29 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
                 });
 
+            modelBuilder.Entity("CatalogosQR.Domain.Catalog.CatalogProduct", b =>
+                {
+                    b.HasOne("CatalogosQR.Domain.Catalog.Catalog", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CatalogId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CatalogosQR.Domain.Catalog.Category", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CategoryId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CatalogosQR.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CatalogosQR.Domain.Catalog.Category", b =>
                 {
                     b.HasOne("CatalogosQR.Domain.Catalog.Catalog", null)
@@ -3189,6 +3474,16 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.HasOne("CatalogosQR.Domain.Commerce.SubscriptionPlan", null)
                         .WithMany()
                         .HasForeignKey("SubscriptionPlanId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.RawMaterialMovement", b =>
+                {
+                    b.HasOne("CatalogosQR.Domain.Commerce.RawMaterial", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RawMaterialId")
+                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

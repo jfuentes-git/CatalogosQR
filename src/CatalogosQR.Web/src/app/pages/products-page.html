@@ -1,0 +1,425 @@
+<section class="page-head">
+  <div>
+    <span class="eyebrow">MAESTRO DE PRODUCTOS</span>
+    <h1>Productos</h1>
+    <p>Administra en un solo lugar tus <strong>Productos terminados</strong> (reutilizables en varios catálogos con precio propio) y tu <strong>Materia prima</strong> independiente.</p>
+  </div>
+  <div class="head-actions">
+    @if (activeTab() === 'finished') {
+      <button type="button" class="primary-btn" (click)="openCreateFinished()">+ Nuevo producto terminado</button>
+    } @else {
+      <button type="button" class="primary-btn" (click)="openCreateRaw()">+ Nueva materia prima</button>
+    }
+  </div>
+</section>
+
+<div class="subtabs" role="tablist">
+  <button type="button" role="tab" [class.active]="activeTab() === 'finished'" [attr.aria-selected]="activeTab() === 'finished'" (click)="activeTab.set('finished')">
+    Producto terminado ({{ masterData()?.activeCount ?? 0 }})
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'raw'" [attr.aria-selected]="activeTab() === 'raw'" (click)="activeTab.set('raw')">
+    Materia prima ({{ rawData()?.activeCount ?? 0 }})
+  </button>
+</div>
+
+@if (error() && !finishedModalOpen() && !rawModalOpen()) {<div class="error-box" role="alert">{{ error() }}</div>}
+@if (success()) {<div class="success-box" role="status">{{ success() }}</div>}
+
+@if (loading()) {
+  <div class="empty-card">Cargando maestro de productos…</div>
+} @else if (activeTab() === 'finished') {
+  @if (masterData(); as m) {
+    <section class="quota-banner">
+      <small>CUPO DE PRODUCTOS TERMINADOS DE TU PLAN</small>
+      <strong>{{ m.activeCount }} {{ m.limit < 0 ? 'activo(s) · Ilimitados' : ('de ' + m.limit + ' producto(s)') }}</strong>
+      @if (m.remaining !== null && m.remaining !== undefined) {
+        <span class="quota-sub">({{ m.remaining }} disponible(s) · reutilizar en varios catálogos no consume cupo extra)</span>
+      }
+    </section>
+  }
+
+  <div class="toolbar-card">
+    <input
+      type="search"
+      class="search-input"
+      [ngModel]="searchFinished()"
+      (ngModelChange)="onSearchFinishedChange($event)"
+      placeholder="Buscar por nombre, SKU o catálogo…"
+    />
+  </div>
+
+  @if (!filteredFinished().length) {
+    <div class="empty-card">No hay productos terminados registrados todavía.</div>
+  } @else {
+    <section class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Precio base</th>
+            <th>Catálogos donde se vende</th>
+            <th>Inventario (Fís / Res / Disp)</th>
+            <th class="col-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of pagedFinished(); track item.id) {
+            <tr>
+              <td>
+                <strong>{{ item.name }}</strong>
+                <small>{{ item.sku || 'Sin SKU' }}</small>
+              </td>
+              <td><strong>{{ item.basePrice | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></td>
+              <td>
+                @if (item.catalogs.length) {
+                  <div class="catalog-chips">
+                    @for (c of item.catalogs; track c.catalogId) {
+                      <a class="catalog-chip" [class.has-override]="c.priceOverride != null" [routerLink]="['/app/catalogs', c.catalogId]" [title]="c.priceOverride != null ? 'Precio propio en este catálogo (solo se edita directo en el catálogo)' : 'Usa el precio maestro'">
+                        <span class="chip-catalog-name">{{ c.catalogName }}</span>
+                        <span class="chip-meta">
+                          <span>{{ c.effectivePrice | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}</span>
+                          <span class="chip-tag" [class.override]="c.priceOverride != null">{{ c.priceOverride != null ? 'Precio propio' : 'Precio maestro' }}</span>
+                        </span>
+                      </a>
+                    }
+                  </div>
+                } @else {
+                  <span class="muted">Sin asignar a catálogo</span>
+                }
+              </td>
+              <td>
+                @if (item.quantityOnHand !== null && item.quantityOnHand !== undefined) {
+                  <span class="stock-triplet">
+                    <b>{{ item.quantityOnHand | number:'1.0-2' }}</b> /
+                    <b class="reserved">{{ (item.quantityReserved ?? 0) | number:'1.0-2' }}</b> /
+                    <b class="avail">{{ (item.quantityAvailable ?? 0) | number:'1.0-2' }}</b> {{ item.unitCode }}
+                  </span>
+                } @else {
+                  <span class="muted">Sin control de stock</span>
+                }
+              </td>
+              <td class="col-right">
+                <div class="row-actions">
+                  <button type="button" class="outline-btn" (click)="openEditFinished(item)">Editar</button>
+                  <button type="button" class="outline-btn danger" (click)="archiveFinished(item)" [disabled]="busy()">Archivar</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (totalFinishedPages() > 1) {
+        <div class="pagination-bar">
+          <span class="pagination-info">Mostrando {{ (finishedPage() - 1) * finishedPageSize + 1 }}–{{ (finishedPage() - 1) * finishedPageSize + pagedFinished().length }} de {{ filteredFinished().length }}</span>
+          <div class="pagination-controls">
+            <button type="button" class="page-btn" [disabled]="finishedPage() <= 1" (click)="goToFinishedPage(finishedPage() - 1)">← Anterior</button>
+            <span class="page-indicator">Página {{ finishedPage() }} de {{ totalFinishedPages() }}</span>
+            <button type="button" class="page-btn" [disabled]="finishedPage() >= totalFinishedPages()" (click)="goToFinishedPage(finishedPage() + 1)">Siguiente →</button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+} @else {
+  @if (rawData(); as r) {
+    <section class="quota-banner">
+      <small>CUPO DE MATERIA PRIMA DE TU PLAN (INDEPENDIENTE DE PRODUCTO TERMINADO)</small>
+      <strong>{{ r.activeCount }} {{ r.limit < 0 ? 'insumo(s) activo(s) · Ilimitados' : ('de ' + r.limit + ' insumo(s)') }}</strong>
+      @if (r.remaining !== null && r.remaining !== undefined) {
+        <span class="quota-sub">({{ r.remaining }} disponible(s))</span>
+      }
+    </section>
+  }
+
+  <div class="toolbar-card">
+    <input
+      type="search"
+      class="search-input"
+      [ngModel]="searchRaw()"
+      (ngModelChange)="searchRaw.set($event)"
+      placeholder="Buscar materia prima por nombre, SKU, categoría o proveedor…"
+    />
+  </div>
+
+  @if (!filteredRaw().length) {
+    <div class="empty-card">Aún no has registrado materias primas. Pulsa «+ Nueva materia prima» para comenzar.</div>
+  } @else {
+    <section class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Materia prima</th>
+            <th>Categoría / Proveedor</th>
+            <th>Existencia</th>
+            <th>Costo unitario</th>
+            <th>Estado</th>
+            <th class="col-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (rm of filteredRaw(); track rm.id) {
+            <tr [class.inactive-row]="!rm.isActive">
+              <td>
+                <strong>{{ rm.name }}</strong>
+                <small>{{ rm.sku || 'Sin SKU' }}</small>
+              </td>
+              <td>
+                <span>{{ rm.category || 'Sin categoría' }}</span>
+                @if (rm.supplierName) {<small>{{ rm.supplierName }}</small>}
+              </td>
+              <td>
+                <strong>{{ rm.quantityOnHand | number:'1.0-2' }} {{ rm.unitCode }}</strong>
+                @if (rm.isLowStock) {
+                  <span class="low-pill">Bajo mínimo ({{ rm.reorderLevel | number:'1.0-2' }})</span>
+                }
+              </td>
+              <td>
+                @if (rm.unitCost !== null && rm.unitCost !== undefined) {
+                  {{ rm.unitCost | currency:rm.currency:'symbol-narrow':'1.2-2':'es-MX' }}
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>
+                <span class="status-pill" [class.active]="rm.isActive" [class.inactive]="!rm.isActive">
+                  {{ rm.isActive ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="col-right">
+                <button type="button" class="outline-btn" (click)="openEditRaw(rm)">Editar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (totalFinishedPages() > 1) {
+        <div class="pagination-bar">
+          <span class="pagination-info">Mostrando {{ (finishedPage() - 1) * finishedPageSize + 1 }}–{{ (finishedPage() - 1) * finishedPageSize + pagedFinished().length }} de {{ filteredFinished().length }}</span>
+          <div class="pagination-controls">
+            <button type="button" class="page-btn" [disabled]="finishedPage() <= 1" (click)="goToFinishedPage(finishedPage() - 1)">← Anterior</button>
+            <span class="page-indicator">Página {{ finishedPage() }} de {{ totalFinishedPages() }}</span>
+            <button type="button" class="page-btn" [disabled]="finishedPage() >= totalFinishedPages()" (click)="goToFinishedPage(finishedPage() + 1)">Siguiente →</button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+}
+
+@if (finishedModalOpen()) {
+  <div class="modal-backdrop" (click)="closeFinishedModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h2>{{ editingFinishedId() ? 'Editar producto terminado' : 'Nuevo producto terminado' }}</h2>
+        <button type="button" class="close-btn" (click)="closeFinishedModal()">×</button>
+      </div>
+      <form class="modal-form" (ngSubmit)="saveFinished()">
+        <label>Nombre del producto *<input name="fName" [(ngModel)]="fName" required maxlength="160" placeholder="Ej. Taco al pastor" /></label>
+        <div class="form-row-2">
+          <label>Precio base (MXN) *<input type="number" name="fPrice" [(ngModel)]="fPrice" required min="0" step="0.01" placeholder="0.00" /></label>
+          <label>SKU (opcional)<input name="fSku" [(ngModel)]="fSku" maxlength="80" placeholder="Automático si queda vacío" /></label>
+        </div>
+        <div class="sync-price-box">
+          <label class="inline-check">
+            <input type="checkbox" name="fSyncPriceToCatalogs" [(ngModel)]="fSyncPriceToCatalogs" />
+            <span>Aplicar este precio de venta a todos los catálogos vinculados al guardar</span>
+          </label>
+          @if (editingFinishedCatalogs().length) {
+            @if (fSyncPriceToCatalogs) {
+              <p class="sync-hint">
+                Al guardar, los <strong>{{ editingFinishedCatalogs().length }}</strong> catálogo(s) vinculado(s) mostrarán
+                <strong>{{ (fPrice ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong> (se reemplazarán precios propios previos).
+              </p>
+            } @else {
+              <p class="sync-hint warn">
+                Modo selectivo: solo cambiarán los catálogos que usan <strong>Precio maestro</strong>. Los que tienen <strong>Precio propio</strong> solo se modifican entrando directo al catálogo:
+              </p>
+              <ul class="sync-catalog-list">
+                @for (c of editingFinishedCatalogs(); track c.catalogId) {
+                  <li>
+                    <a [routerLink]="['/app/catalogs', c.catalogId]" (click)="closeFinishedModal()">{{ c.catalogName }}</a>
+                    @if (c.priceOverride != null) {
+                      <span class="sync-status override">Precio propio: {{ c.effectivePrice | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }} · No cambia aquí</span>
+                    } @else {
+                      <span class="sync-status master">Usa precio maestro · Se actualizará a {{ (fPrice ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          } @else {
+            <p class="sync-hint">Por defecto, cuando vincules este producto a un catálogo tomará este precio base salvo que definas un precio distinto en ese catálogo.</p>
+          }
+        </div>
+        <label>Descripción<textarea name="fDescription" [(ngModel)]="fDescription" rows="2" maxlength="2000"></textarea></label>
+        <label>Ingredientes<textarea name="fIngredients" [(ngModel)]="fIngredients" rows="2" maxlength="2000"></textarea></label>
+        <label>
+          <span>Imágenes del producto * <small class="field-hint">Al menos 1 y hasta 3 · JPEG, PNG o WebP · máx. 5 MB</small></span>
+          @if (editingFinishedImageIds().length + finishedSelectedFiles().length < 3) {
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="onFinishedFilesSelected($event)" />
+          }
+        </label>
+        @if (editingFinishedImageIds().length) {
+          <div class="product-image-manager">
+            <strong>Imágenes del producto ({{ editingFinishedImageIds().length }}/3)</strong>
+            <div class="product-image-options">
+              @for (imgId of editingFinishedImageIds(); track imgId) {
+                <div class="product-image-option">
+                  <div class="product-image-thumb-wrap">
+                    @if (existingImageUrl(imgId); as src) {
+                      <img [src]="src" alt="Imagen guardada del producto" />
+                    } @else {
+                      <div class="image-loading-box">Cargando…</div>
+                    }
+                    <button
+                      type="button"
+                      class="delete-thumb-btn"
+                      (click)="requestDeleteExistingImage(imgId, isExistingPrimary(imgId), $event)"
+                      [disabled]="busy()"
+                      aria-label="Eliminar imagen"
+                      title="Eliminar imagen"
+                    >×</button>
+                  </div>
+                  <label class="primary-radio-label">
+                    <input
+                      type="radio"
+                      name="primaryFinishedImage"
+                      [value]="'existing:' + imgId"
+                      [checked]="isExistingPrimary(imgId)"
+                      (change)="selectPrimaryExistingImage(imgId)"
+                      [disabled]="busy()"
+                    />
+                    <span>Establecer como principal</span>
+                  </label>
+                </div>
+              }
+            </div>
+          </div>
+        }
+        @if (!hasRequiredFinishedImage()) {
+          <div class="error-box" role="alert" style="margin:0">Agrega al menos una imagen para poder guardar este producto.</div>
+        }
+        @if (finishedSelectedPreviews().length) {
+          <div class="product-image-manager">
+            <strong>Nuevas imágenes por subir</strong>
+            <div class="product-image-options">
+              @for (preview of finishedSelectedPreviews(); track preview; let i = $index) {
+                <div class="product-image-option">
+                  <div class="product-image-thumb-wrap">
+                    <img [src]="preview" alt="Vista previa" />
+                    <button
+                      type="button"
+                      class="delete-thumb-btn"
+                      (click)="removeFinishedSelectedFile(i)"
+                      aria-label="Quitar imagen"
+                      title="Quitar imagen"
+                    >×</button>
+                  </div>
+                  <label class="primary-radio-label">
+                    <input
+                      type="radio"
+                      name="primaryFinishedImage"
+                      [value]="'new:' + i"
+                      [checked]="isNewPrimary(i)"
+                      (change)="selectPrimaryNewImage(i)"
+                      [disabled]="busy()"
+                    />
+                    <span>Establecer como principal</span>
+                  </label>
+                </div>
+              }
+            </div>
+          </div>
+        }
+        @if (error()) {<div class="error-box" role="alert" style="margin:0">{{ error() }}</div>}
+        <div class="modal-actions">
+          <button type="button" class="outline-btn" (click)="closeFinishedModal()">Cancelar</button>
+          <button type="submit" class="primary-btn" [disabled]="busy() || !fName.trim() || fPrice === null || !hasRequiredFinishedImage()">
+            {{ busy() ? 'Guardando…' : 'Guardar producto' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (rawModalOpen()) {
+  <div class="modal-backdrop" (click)="closeRawModal()">
+    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h2>{{ editingRawId() ? 'Editar materia prima' : 'Nueva materia prima' }}</h2>
+        <button type="button" class="close-btn" (click)="closeRawModal()">×</button>
+      </div>
+      <form class="modal-form" (ngSubmit)="saveRaw()">
+        <label>Nombre del insumo *<input name="rName" [(ngModel)]="rName" required maxlength="160" placeholder="Ej. Harina de trigo, Carne al pastor" /></label>
+        <div class="form-row-2">
+          <label>Unidad *
+            <select name="rUnitCode" [(ngModel)]="rUnitCode">
+              @for (u of unitOptions; track u) {<option [value]="u">{{ u }}</option>}
+            </select>
+          </label>
+          <label>SKU (opcional)<input name="rSku" [(ngModel)]="rSku" maxlength="80" placeholder="Auto MP-000001" /></label>
+        </div>
+        <div class="form-row-2">
+          @if (!editingRawId()) {
+            <label>Existencia inicial<input type="number" name="rInitialQuantity" [(ngModel)]="rInitialQuantity" min="0" step="0.01" /></label>
+          }
+          <label>Nivel mínimo (alerta)<input type="number" name="rReorderLevel" [(ngModel)]="rReorderLevel" min="0" step="0.01" placeholder="Opcional" /></label>
+          <label>Costo unitario (MXN)<input type="number" name="rUnitCost" [(ngModel)]="rUnitCost" min="0" step="0.01" placeholder="Opcional" /></label>
+        </div>
+        <div class="form-row-2">
+          <label>Categoría<input name="rCategory" [(ngModel)]="rCategory" maxlength="100" placeholder="Ej. Carnes, Lácteos" /></label>
+          <label>Proveedor<input name="rSupplierName" [(ngModel)]="rSupplierName" maxlength="160" placeholder="Opcional" /></label>
+        </div>
+        <label>Notas<textarea name="rNotes" [(ngModel)]="rNotes" rows="2" maxlength="500"></textarea></label>
+        @if (editingRawId()) {
+          <label class="inline-check"><input type="checkbox" name="rIsActive" [(ngModel)]="rIsActive" /><span>Materia prima activa</span></label>
+        }
+        @if (error()) {<div class="error-box" role="alert" style="margin:0">{{ error() }}</div>}
+        <div class="modal-actions">
+          <button type="button" class="outline-btn" (click)="closeRawModal()">Cancelar</button>
+          <button type="submit" class="primary-btn" [disabled]="busy() || !rName.trim()">
+            {{ busy() ? 'Guardando…' : 'Guardar materia prima' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (deleteImageTarget(); as target) {
+  <div class="alert-modal-backdrop" (click)="cancelDeleteExistingImage()">
+    <div class="alert-modal-card" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="alert-modal-icon" aria-hidden="true">🗑️</div>
+      <div class="alert-modal-content">
+        <h3>¿Eliminar esta imagen?</h3>
+        <p>
+          @if (target.isPrimary && target.remainingCount > 0) {
+            Esta es la imagen principal del producto. Al eliminarla, otra imagen pasará a ser la principal automáticamente.
+          } @else {
+            Esta imagen se quitará del producto y ya no se mostrará en los catálogos.
+          }
+        </p>
+      </div>
+      <div class="alert-modal-actions">
+        <button type="button" class="outline-btn" (click)="cancelDeleteExistingImage()" [disabled]="busy()">Cancelar</button>
+        <button type="button" class="danger-btn" (click)="confirmDeleteExistingImage()" [disabled]="busy()">{{ busy() ? 'Eliminando…' : 'Sí, eliminar' }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (warningModal(); as modal) {
+  <div class="alert-modal-backdrop" (click)="closeWarningModal()">
+    <div class="alert-modal-card" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="alert-modal-icon" aria-hidden="true">⚠️</div>
+      <div class="alert-modal-content">
+        <h3>{{ modal.title }}</h3>
+        <p>{{ modal.message }}</p>
+      </div>
+      <div class="alert-modal-actions">
+        <button type="button" class="primary-btn" (click)="closeWarningModal()">Entendido</button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,19 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='cantinaBg' cx='50%' cy='50%' r='72%'>
+      <stop offset='0%' stop-color='#fffef9'/>
+      <stop offset='76%' stop-color='#fcf7eb'/>
+      <stop offset='100%' stop-color='#f5ead3'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='url(#cantinaBg)'/>
+  <rect x='22' y='22' width='756' height='956' fill='none' stroke='#0f766e' stroke-width='4' opacity='0.85'/>
+  <rect x='32' y='32' width='736' height='936' fill='none' stroke='#d97706' stroke-width='2.5' opacity='0.85'/>
+  <rect x='42' y='42' width='716' height='916' fill='none' stroke='#be185d' stroke-width='1.5' opacity='0.7'/>
+  <g fill='#d97706' opacity='0.9'>
+    <polygon points='42,22 62,22 42,42'/>
+    <polygon points='758,22 738,22 758,42'/>
+    <polygon points='42,978 62,978 42,958'/>
+    <polygon points='758,978 738,978 758,958'/>
+  </g>
+</svg>

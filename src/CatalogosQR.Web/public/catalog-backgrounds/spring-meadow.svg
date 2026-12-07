@@ -1,0 +1,27 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#f0fdf4'/>
+      <stop offset='50%' stop-color='#dcfce7'/>
+      <stop offset='100%' stop-color='#bbf7d0'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <path d='M55 155 Q50 115 60 80' fill='none' stroke='#16a34a' stroke-opacity='.45' stroke-width='3'/>
+      <ellipse cx='44' cy='125' rx='12' ry='5' transform='rotate(-35 44 125)' fill='#22c55e' fill-opacity='.5'/>
+      <g transform='translate(60 76)'>
+        <ellipse cx='0' cy='-14' rx='5' ry='10' fill='#ffffff'/><ellipse cx='13' cy='-4' rx='10' ry='5' transform='rotate(18 13 -4)' fill='#ffffff'/>
+        <ellipse cx='8' cy='11' rx='5' ry='10' transform='rotate(-32 8 11)' fill='#ffffff'/><ellipse cx='-8' cy='11' rx='5' ry='10' transform='rotate(32 -8 11)' fill='#ffffff'/>
+        <ellipse cx='-13' cy='-4' rx='10' ry='5' transform='rotate(-18 -13 -4)' fill='#ffffff'/><circle cx='0' cy='0' r='7' fill='#facc15'/>
+      </g>
+      <path d='M150 220 Q145 185 155 150' fill='none' stroke='#15803d' stroke-opacity='.4' stroke-width='2.6'/>
+      <g transform='translate(155 148) scale(.8)'>
+        <ellipse cx='0' cy='-14' rx='5' ry='10' fill='#fef9c3'/><ellipse cx='13' cy='-4' rx='10' ry='5' transform='rotate(18 13 -4)' fill='#fef9c3'/>
+        <ellipse cx='8' cy='11' rx='5' ry='10' transform='rotate(-32 8 11)' fill='#fef9c3'/><ellipse cx='-8' cy='11' rx='5' ry='10' transform='rotate(32 -8 11)' fill='#fef9c3'/>
+        <ellipse cx='-13' cy='-4' rx='10' ry='5' transform='rotate(-18 -13 -4)' fill='#fef9c3'/><circle cx='0' cy='0' r='7' fill='#f59e0b'/>
+      </g>
+      <circle cx='140' cy='55' r='4' fill='#86efac'/><circle cx='35' cy='205' r='5' fill='#4ade80' fill-opacity='.45'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

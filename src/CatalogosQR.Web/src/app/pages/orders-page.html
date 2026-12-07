@@ -69,6 +69,11 @@
       </div>
       @if (order.notes) {<div class="order-note"><strong>Anotaciones generales del pedido</strong><p>{{ order.notes }}</p></div>}
       <div class="order-total"><span>Total</span><strong>{{ order.subtotal | currency:order.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+      @if (order.hasReservedStock) {
+        <div class="downgrade-notice" role="status" style="margin:10px 0 6px">
+          <strong>Inventario reservado:</strong> Las existencias de este pedido están reservadas (descontadas de Disponible). Aunque se registre el cobro anticipado, la salida física definitiva ocurre al marcar el pedido como <strong>Entregado</strong>.
+        </div>
+      }
       <div class="order-actions">
         <button type="button" class="print-comanda-action" (click)="printOrderComanda(order)" title="Imprimir comanda de trabajo"><span aria-hidden="true">👨‍🍳</span> Comanda</button>
         @if (!api.hasModule('CASHIER')) {

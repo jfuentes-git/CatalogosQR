@@ -171,6 +171,7 @@ public sealed class PlanEntitlementService(
             "catalogs.max" => plan.CatalogLimit,
             "categories.per_catalog.max" => plan.CategoryLimit,
             "products.per_catalog.max" => plan.ProductLimit,
+            "raw_materials.max" => plan.RawMaterialLimit,
             "users.max" => plan.UserLimit,
             "cash_registers.max" => plan.CashRegisterLimit,
             "customers.max" => plan.CustomerLimit,

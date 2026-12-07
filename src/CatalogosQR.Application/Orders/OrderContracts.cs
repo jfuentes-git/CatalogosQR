@@ -10,6 +10,8 @@ public sealed class CreatePublicOrderRequest : IValidatableObject
     public OrderFulfillmentType FulfillmentType { get; init; }
     [MaxLength(500)] public string? DeliveryAddress { get; init; }
     [Range(typeof(decimal), "0", "999999999")] public decimal DeliveryFee { get; init; }
+    [Range(typeof(decimal), "-90", "90")] public decimal? CustomerLatitude { get; init; }
+    [Range(typeof(decimal), "-180", "180")] public decimal? CustomerLongitude { get; init; }
     [MaxLength(40)] public string? TableNumber { get; init; }
     [MaxLength(1000)] public string? Notes { get; init; }
     [Required, MinLength(1), MaxLength(50)] public IReadOnlyList<CreatePublicOrderItemRequest> Items { get; init; } = [];
@@ -24,6 +26,10 @@ public sealed class CreatePublicOrderRequest : IValidatableObject
             yield return new ValidationResult("La dirección solo aplica para entrega a domicilio.", [nameof(DeliveryAddress)]);
         if (FulfillmentType != OrderFulfillmentType.Delivery && DeliveryFee > 0)
             yield return new ValidationResult("El costo de envío solo aplica para entrega a domicilio.", [nameof(DeliveryFee)]);
+        if (CustomerLatitude.HasValue != CustomerLongitude.HasValue)
+            yield return new ValidationResult("Las coordenadas de entrega deben incluir latitud y longitud.", [nameof(CustomerLatitude), nameof(CustomerLongitude)]);
+        if (FulfillmentType != OrderFulfillmentType.Delivery && (CustomerLatitude.HasValue || CustomerLongitude.HasValue))
+            yield return new ValidationResult("Las coordenadas solo aplican para entrega a domicilio.", [nameof(CustomerLatitude)]);
         if (FulfillmentType == OrderFulfillmentType.DineIn && string.IsNullOrWhiteSpace(TableNumber))
             yield return new ValidationResult("El número de mesa es obligatorio para consumo en el negocio.", [nameof(TableNumber)]);
         if (FulfillmentType != OrderFulfillmentType.DineIn && !string.IsNullOrWhiteSpace(TableNumber))
@@ -45,9 +51,9 @@ public sealed record OrderSummary(Guid Id, string OrderNumber, string Status, st
     string FulfillmentType, string? DeliveryAddress, string? TableNumber, string? Notes, string Currency,
     decimal Subtotal, DateTime PlacedAtUtc, DateTime? ConfirmedAtUtc, DateTime? DeliveredAtUtc,
     string? StatusNote, IReadOnlyList<OrderItemSummary> Items,
-    string PaymentStatus = "Unpaid", DateTime? PaidAtUtc = null, decimal DeliveryFee = 0);
+    string PaymentStatus = "Unpaid", DateTime? PaidAtUtc = null, decimal DeliveryFee = 0, bool HasReservedStock = false, decimal? DeliveryDistanceKm = null);
 public sealed record PublicOrderReceipt(Guid Id, string OrderNumber, string Status, decimal Subtotal, string Currency,
-    string? WhatsAppNumber, DateTime PlacedAtUtc, decimal DeliveryFee = 0);
+    string? WhatsAppNumber, DateTime PlacedAtUtc, decimal DeliveryFee = 0, decimal? DeliveryDistanceKm = null);
 public sealed record OrderStatusHistoryItem(Guid Id, string? FromStatus, string ToStatus, DateTime OccurredAtUtc, Guid? ActorUserId, string? Note);
 public sealed record BusinessNotificationSummary(Guid Id, Guid OrderId, string OrderNumber, string CustomerName, string Status, DateTime CreatedAtUtc, DateTime? ReadAtUtc);
 public sealed record BusinessContactSummary(
@@ -67,8 +73,23 @@ public sealed record BusinessContactSummary(
     string? City = null,
     string? State = null,
     string? PostalCode = null,
-    string? AddressReference = null
+    string? AddressReference = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null,
+    bool IncludeDeliveryFeeInOrders = false,
+    bool AutoCalculateDeliveryFee = false,
+    decimal? DeliveryBaseFee = null,
+    decimal? DeliveryFeePerKm = null
 );
+public sealed class UpdateBusinessDeliveryTariffsRequest
+{
+    public bool IncludeDeliveryFeeInOrders { get; init; }
+    public bool AutoCalculateDeliveryFee { get; init; }
+    [Range(typeof(decimal), "0", "999999")] public decimal? DeliveryBaseFee { get; init; }
+    [Range(typeof(decimal), "0", "999999")] public decimal? DeliveryFeePerKm { get; init; }
+    [Range(typeof(decimal), "-90", "90")] public decimal? Latitude { get; init; }
+    [Range(typeof(decimal), "-180", "180")] public decimal? Longitude { get; init; }
+}
 public sealed class UpdateBusinessContactRequest
 {
     [MaxLength(160)] public string? BusinessName { get; init; }
@@ -97,6 +118,7 @@ public interface IOrderService
     Task MarkNotificationReadAsync(Guid notificationId, CancellationToken ct);
     Task<BusinessContactSummary> GetBusinessContactAsync(CancellationToken ct);
     Task<BusinessContactSummary> UpdateBusinessContactAsync(UpdateBusinessContactRequest request, CancellationToken ct);
+    Task<BusinessContactSummary> UpdateBusinessDeliveryTariffsAsync(UpdateBusinessDeliveryTariffsRequest request, CancellationToken ct);
 }
 
 public sealed record AdminModuleSubscriptionSummary(Guid TenantId, string BusinessName, string ModuleCode, string ModuleName,

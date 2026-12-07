@@ -1,0 +1,28 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#ecfdf5'/>
+      <stop offset='50%' stop-color='#ccfbf1'/>
+      <stop offset='100%' stop-color='#fef3c7'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <g transform='translate(55 95) rotate(-22)'>
+        <path d='M0 45 Q6 0 0 -45' stroke='#0f766e' stroke-opacity='.55' stroke-width='3' fill='none'/>
+        <path d='M0 -30 Q-26 -24 -32 -4 Q-12 -10 0 -16' fill='#14b8a6' fill-opacity='.45'/>
+        <path d='M0 -14 Q-30 -6 -36 14 Q-14 6 0 0' fill='#0d9488' fill-opacity='.45'/>
+        <path d='M0 -28 Q26 -22 32 -2 Q12 -8 0 -14' fill='#14b8a6' fill-opacity='.45'/>
+        <path d='M0 -12 Q30 -4 36 16 Q14 8 0 2' fill='#0d9488' fill-opacity='.45'/>
+      </g>
+      <g transform='translate(152 185) rotate(24) scale(.85)'>
+        <path d='M0 45 Q6 0 0 -45' stroke='#047857' stroke-opacity='.5' stroke-width='3' fill='none'/>
+        <path d='M0 -30 Q-26 -24 -32 -4 Q-12 -10 0 -16' fill='#10b981' fill-opacity='.42'/>
+        <path d='M0 -14 Q-30 -6 -36 14 Q-14 6 0 0' fill='#059669' fill-opacity='.42'/>
+        <path d='M0 -28 Q26 -22 32 -2 Q12 -8 0 -14' fill='#10b981' fill-opacity='.42'/>
+        <path d='M0 -12 Q30 -4 36 16 Q14 8 0 2' fill='#059669' fill-opacity='.42'/>
+      </g>
+      <circle cx='145' cy='58' r='16' fill='#fbbf24' fill-opacity='.38'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

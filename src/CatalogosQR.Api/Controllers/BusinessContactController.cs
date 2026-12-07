@@ -19,6 +19,11 @@ public sealed class BusinessContactController(IOrderService orders, ICatalogServ
     public async Task<ActionResult<BusinessContactSummary>> Update(UpdateBusinessContactRequest request, CancellationToken ct) =>
         Ok(await orders.UpdateBusinessContactAsync(request, ct));
 
+    [HttpPut("delivery-tariffs")]
+    [RequireTenantOwner]
+    public async Task<ActionResult<BusinessContactSummary>> UpdateDeliveryTariffs(UpdateBusinessDeliveryTariffsRequest request, CancellationToken ct) =>
+        Ok(await orders.UpdateBusinessDeliveryTariffsAsync(request, ct));
+
     [HttpGet("/api/business/active-catalogs")]
     public async Task<ActionResult<IReadOnlyList<CatalogSummary>>> ActiveCatalogs(CancellationToken ct)
     {

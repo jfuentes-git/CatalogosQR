@@ -72,6 +72,17 @@ public sealed class CatalogsController(ICatalogService catalogs, ICatalogMediaSe
     [HttpDelete("{catalogId:guid}/products/{productId:guid}")]
     public async Task<IActionResult> ArchiveProduct(Guid catalogId, Guid productId, CancellationToken ct) { await catalogs.ArchiveProductAsync(catalogId, productId, ct); return NoContent(); }
 
+    [HttpPost("{catalogId:guid}/products/link")]
+    public async Task<ActionResult<ProductSummary>> LinkProduct(Guid catalogId, LinkCatalogProductRequest request, CancellationToken ct) =>
+        Ok(await catalogs.LinkProductToCatalogAsync(catalogId, request, ct));
+
+    [HttpDelete("{catalogId:guid}/products/{productId:guid}/link")]
+    public async Task<IActionResult> UnlinkProduct(Guid catalogId, Guid productId, CancellationToken ct)
+    {
+        await catalogs.UnlinkProductFromCatalogAsync(catalogId, productId, ct);
+        return NoContent();
+    }
+
     [HttpPost("products/{productId:guid}/images")]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<ActionResult<ImageUploadResult>> UploadImage(Guid productId, [Required] IFormFile file, [MaxLength(250)] string? altText, CancellationToken ct)

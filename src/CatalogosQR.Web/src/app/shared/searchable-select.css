@@ -1,0 +1,69 @@
+:host { display: block; min-width: 0; width: 100%; }
+.ss-wrap { position: relative; width: 100%; }
+.ss-input {
+  width: 100%;
+  height: 38px;
+  border: 1px solid #d5e2dd;
+  border-radius: 8px;
+  padding: 0 32px 0 10px;
+  background: #fff;
+  color: #183b43;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.ss-input:focus {
+  outline: none;
+  border-color: #0b8375;
+  box-shadow: 0 0 0 2px rgba(11, 131, 117, 0.14);
+}
+.ss-input:disabled { background: #f3f7f5; color: #7e9296; cursor: not-allowed; }
+.ss-chevron {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: #53706a;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.ss-chevron:hover:not(:disabled) { background: #edf5f2; color: #183b43; }
+.ss-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #cfe0da;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(16, 48, 45, 0.16);
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ss-option {
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  color: #183b43;
+  font-size: 0.82rem;
+}
+.ss-option.ss-active { background: #eef7f4; }
+.ss-option.ss-selected { background: #e1f3ed; font-weight: 700; color: #0b6d60; }
+.ss-option-label { line-height: 1.25; }
+.ss-option-meta { font-size: 0.72rem; color: #677f7b; font-weight: 500; }
+.ss-empty { padding: 10px; font-size: 0.8rem; color: #738884; text-align: center; }

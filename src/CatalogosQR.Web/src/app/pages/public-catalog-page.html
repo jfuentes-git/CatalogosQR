@@ -143,7 +143,7 @@
     }
     <section class="public-products">
       @for (product of visibleProducts(); track product.id) {
-        <article class="public-product">
+        <article class="public-product" [class.in-cart-card]="catalog()?.ordersEnabled && !receipt() && cart()[product.id] > 0">
           <div class="product-media">
             @if (product.imageIds.length) {
               <button type="button" class="product-image-button" (click)="openImage(product, productImage(product))" aria-label="Ampliar imagen de {{ product.name }}">
@@ -167,25 +167,52 @@
             } @else {
               <div class="product-placeholder"><span>✳</span></div>
             }
+            @if (catalog()?.ordersEnabled && !receipt() && cart()[product.id] > 0) {
+              <span class="in-cart-check" aria-hidden="true">✓</span>
+              <div class="card-qty-stepper overlay-stepper" (click)="$event.stopPropagation()">
+                <button type="button" class="stepper-btn minus" (click)="changeQuantity(product.id, -1)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Quitar una unidad de ' + product.name">−</button>
+                <span class="stepper-count">{{ cart()[product.id] }}</span>
+                <button type="button" class="stepper-btn plus" (click)="addProduct(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Agregar otra unidad de ' + product.name">+</button>
+              </div>
+            }
           </div>
           <div class="public-product-info">
-            <div class="product-title-row">
-              <h2>{{ product.name }}</h2>
+            <h2 class="product-card-title">{{ product.name }}</h2>
+            @if (product.description) {<p class="product-card-desc">{{ product.description }}</p>}
+            @if (product.ingredients) {<p class="product-ingredients"><strong>Ingredientes:</strong> {{ product.ingredients }}</p>}
+            <div class="product-card-footer">
+              <div class="product-price-group">
+                <strong class="product-price">{{ product.price | currency:product.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+                @if (product.regularPrice != null && product.regularPrice > product.price) {
+                  <s class="product-regular-price" [attr.aria-label]="'Precio habitual anterior ' + (product.regularPrice | currency:product.currency:'symbol-narrow':'1.2-2':'es-MX')">{{ product.regularPrice | currency:product.currency:'symbol-narrow':'1.2-2':'es-MX' }}</s>
+                  @if (discountPercent(product) >= 1) {
+                    <span class="product-discount-badge">-{{ discountPercent(product) }}%</span>
+                  }
+                }
+              </div>
               @if (catalog()?.ordersEnabled && !receipt()) {
                 <div class="product-order-actions">
-                  <button type="button" class="add-button" (click)="addProduct(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Agregar ' + product.name + ' al carrito'">+</button>
-                  <button type="button" class="product-cart-button" (click)="addProductAndOpenCart(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Enviar pedido con ' + product.name" [title]="isOutsideOperatingHours() ? 'Fuera de horario de atención' : 'Enviar pedido'">
-                    <span aria-hidden="true">🛒</span>
-                    <span class="send-order-tooltip" aria-hidden="true">Enviar pedido</span>
-                  </button>
+                  @if (cart()[product.id] > 0) {
+                    <div class="card-qty-stepper inline-stepper">
+                      <button type="button" class="stepper-btn minus" (click)="changeQuantity(product.id, -1)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Quitar una unidad de ' + product.name">−</button>
+                      <span class="stepper-count">{{ cart()[product.id] }}</span>
+                      <button type="button" class="stepper-btn plus" (click)="addProduct(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Agregar otra unidad de ' + product.name">+</button>
+                    </div>
+                    <button type="button" class="product-note-btn" [class.has-note]="!!productNotes()[product.id]" (click)="openProductNoteModal(product, $event)" [disabled]="isOutsideOperatingHours()" [title]="productNotes()[product.id] ? 'Editar nota: ' + productNotes()[product.id] : 'Agregar nota para este producto'" aria-label="Nota del producto">
+                      📝
+                    </button>
+                    <button type="button" class="product-cart-button" (click)="openCart()" [disabled]="isOutsideOperatingHours()" aria-label="Abrir carrito" title="Ver carrito">
+                      <span aria-hidden="true">🛒</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="add-button" (click)="addProduct(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Agregar ' + product.name + ' al carrito'">+</button>
+                    <button type="button" class="product-cart-button" (click)="addProductAndOpenCart(product.id)" [disabled]="isOutsideOperatingHours()" [attr.aria-label]="'Enviar pedido con ' + product.name" [title]="isOutsideOperatingHours() ? 'Fuera de horario de atención' : 'Enviar pedido'">
+                      <span aria-hidden="true">🛒</span>
+                    </button>
+                  }
                 </div>
               }
             </div>
-            @if (product.description) {<p>{{ product.description }}</p>}
-            @if (product.ingredients) {<p class="product-ingredients"><strong>Ingredientes:</strong> {{ product.ingredients }}</p>}
-            <strong class="product-price">{{ product.price | currency:product.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
-            @if (catalog()?.ordersEnabled && cart()[product.id]) {<small class="in-cart">{{ cart()[product.id] }} en tu carrito</small>}
-            @if (catalog()?.ordersEnabled && cart()[product.id] && !receipt()) {<label class="product-note-label">Nota para este producto <textarea [value]="productNotes()[product.id] || ''" (input)="updateProductNote(product.id, $any($event.target).value)" maxlength="500" rows="2" placeholder="Ej. sin cebolla"></textarea></label>}
           </div>
         </article>
       } @empty {<div class="empty">Todavía no hay productos en esta categoría.</div>}
@@ -208,9 +235,9 @@
           @for (item of cartItems(); track item.id) {
             <div class="cart-line"><div><strong>{{ item.name }}</strong><small>{{ item.price | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }} c/u</small></div><div class="quantity-control"><button type="button" (click)="changeQuantity(item.id,-1)" [attr.aria-label]="'Quitar una unidad de ' + item.name">−</button><span>{{ item.quantity }}</span><button type="button" (click)="changeQuantity(item.id,1)" [attr.aria-label]="'Agregar una unidad de ' + item.name">+</button></div><strong>{{ item.lineTotal | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
           }
-          @if (fulfillmentType === 0) {
+          @if (fulfillmentType === 0 && isDeliveryFeeIncluded()) {
             <div class="cart-line delivery-fee-line">
-              <div><strong>Entrega a domicilio</strong><small>Costo de envío</small></div>
+              <div><strong>Entrega a domicilio</strong><small>@if (deliveryDistanceKm() !== null) {Distancia aprox. {{ deliveryDistanceKm() }} km} @else if (isAutoDeliveryTariff()) {Selecciona ubicación en el mapa} @else {Tarifa base de envío}</small></div>
               <span></span>
               <strong>{{ deliveryFeeAmount() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
             </div>
@@ -234,7 +261,13 @@
             <strong class="cart-summary-total-amount">{{ subtotal() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
           </div>
         </div>
-        <p class="delivery-note">CatalogosQR no calcula ni agrega cargos de envio.</p>
+        @if (fulfillmentType === 0 && isAutoDeliveryTariff()) {
+          <p class="delivery-note">El monto de entrega se calcula automáticamente con base en la distancia aproximada entre el negocio y tu ubicación en el mapa.</p>
+        } @else if (fulfillmentType === 0 && isFixedDeliveryTariff()) {
+          <p class="delivery-note">El negocio incluye una tarifa base fija de entrega a domicilio reflejada en el total.</p>
+        } @else {
+          <p class="delivery-note">CatalogosQR no calcula ni agrega cargos de envio.</p>
+        }
         <p id="order-description" class="delivery-note">Revisa los productos y completa tus datos para confirmar la solicitud.</p>
         <form class="order-form" (ngSubmit)="submitOrder()" #orderForm="ngForm">
           <label>Tu nombre<input name="customerName" [(ngModel)]="customerName" required maxlength="160" autocomplete="name" placeholder="Nombre y apellido"></label>
@@ -250,15 +283,27 @@
                 </button>
               </div>
             </label>
-            <label>Monto o Costo de Entrega a Domicilio <span>Opcional · solo números decimales</span>
-              <input name="deliveryFee" [(ngModel)]="deliveryFee" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
-            </label>
+            @if (isAutoDeliveryTariff()) {
+              @if (deliveryDistanceKm() !== null) {
+                <div class="delivery-calc-box ready" role="status">
+                  <strong>📍 Distancia aprox.: {{ deliveryDistanceKm() }} km</strong>
+                  <span>Tarifa de entrega calculada: <strong>{{ deliveryFeeAmount() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong> (incluida en el total).</span>
+                </div>
+              } @else {
+                <div class="delivery-calc-box pending" role="status">
+                  <strong>📍 Ubicación en el mapa requerida</strong>
+                  <span>Pulsa <strong>📍 Buscar</strong> para ubicar tu dirección en el mapa; al seleccionarla se calcularán los kilómetros aprox. y la tarifa de entrega.</span>
+                </div>
+              }
+            } @else if (isFixedDeliveryTariff()) {
+              <p class="delivery-base-hint">Este negocio maneja una tarifa fija de entrega a domicilio de <strong>{{ deliveryFeeAmount() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>, incluida en el total de tu pedido.</p>
+            }
           }
           @if (fulfillmentType === 2) {<label>Numero de mesa<input name="tableNumber" [(ngModel)]="tableNumber" required maxlength="40" placeholder="Ej. Mesa 4"></label>}
           <label>Nota o indicaciones <span>Opcional</span><textarea name="notes" [(ngModel)]="notes" maxlength="1000" rows="2" placeholder="Referencias o indicaciones del pedido"></textarea></label>
           @if (orderError()) {<div class="order-error" role="alert">{{ orderError() }}</div>}
           <div class="order-modal-button-group">
-            <button class="button submit-order whatsapp-submit-btn" type="submit" [disabled]="orderForm.invalid || submitting()">
+            <button class="button submit-order whatsapp-submit-btn" type="submit" [disabled]="orderForm.invalid || submitting() || (fulfillmentType === 0 && isAutoDeliveryTariff() && customerLatitude() === null)">
               <svg class="whatsapp-btn-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
                 <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.04 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 15 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M8.53 7.33C8.37 7.33 8.1 7.39 7.87 7.64C7.65 7.89 7 8.5 7 9.71C7 10.93 7.89 12.1 8.01 12.27C8.14 12.44 9.76 14.94 12.24 16C12.83 16.27 13.29 16.42 13.65 16.53C14.25 16.72 14.79 16.69 15.22 16.63C15.7 16.56 16.68 16.03 16.89 15.45C17.1 14.87 17.1 14.38 17.04 14.27C16.97 14.17 16.81 14.11 16.56 13.99C16.32 13.86 15.12 13.28 14.9 13.2C14.68 13.11 14.51 13.08 14.35 13.32C14.19 13.57 13.72 14.11 13.58 14.27C13.44 14.44 13.3 14.46 13.06 14.34C12.82 14.21 11.8 13.88 10.59 12.8C9.65 11.96 9.01 10.93 8.87 10.69C8.73 10.44 8.85 10.31 8.98 10.19C9.09 10.08 9.22 9.91 9.35 9.76C9.47 9.61 9.51 9.5 9.59 9.34C9.67 9.17 9.63 9.03 9.57 8.91C9.51 8.79 9.05 7.64 8.86 7.18C8.67 6.74 8.48 6.8 8.34 6.79C8.21 6.79 8.05 6.79 7.89 6.79L8.53 7.33Z"/>
               </svg>
@@ -273,8 +318,8 @@
           <span class="eyebrow">REVISA TU SOLICITUD</span><h2 id="order-confirm-title">Confirma tu pedido</h2><p id="order-confirm-description">Verifica la cantidad y el costo de cada producto. ¿Quieres confirmar la solicitud?</p>
           <div class="confirmation-lines">
             @for (item of cartItems(); track item.id) {<div class="confirmation-line"><div><strong>{{ item.name }}</strong><small>{{ item.quantity }} × {{ item.price | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }} cada uno</small></div><strong>{{ item.lineTotal | currency:item.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>}
-            @if (fulfillmentType === 0) {
-              <div class="confirmation-line"><div><strong>Entrega a domicilio</strong><small>Costo de envío</small></div><strong>{{ deliveryFeeAmount() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+            @if (fulfillmentType === 0 && isDeliveryFeeIncluded()) {
+              <div class="confirmation-line"><div><strong>Entrega a domicilio</strong><small>@if (deliveryDistanceKm() !== null) {Distancia aprox. {{ deliveryDistanceKm() }} km} @else {Tarifa fija de entrega (no calculada por km)}</small></div><strong>{{ deliveryFeeAmount() | currency:cartItems()[0].currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
             }
           </div>
           <div class="confirm-tax-breakdown">
@@ -440,4 +485,19 @@
 </main>
 } @else {
   <main class="public-state"><div class="error-mark">!</div><h1>Catálogo no disponible</h1><p>{{ error() }}</p><a href="/">Ir al inicio de CatálogosQR</a></main>
+}
+
+
+@if (editingNoteProduct(); as noteTarget) {
+  <div class="order-sent-backdrop" (click)="closeProductNoteModal()">
+    <div class="order-sent-modal product-note-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2>Nota para {{ noteTarget.name }}</h2>
+      <p class="order-sent-desc">Indica preferencias o instrucciones especiales para este producto.</p>
+      <textarea class="note-modal-textarea" [(ngModel)]="noteDraft" maxlength="500" rows="3" placeholder="Ej. sin cebolla, salsa aparte, bien cocido…"></textarea>
+      <div class="order-sent-modal-actions">
+        <button type="button" class="order-sent-sec-btn" (click)="closeProductNoteModal()">Cancelar</button>
+        <button type="button" class="order-sent-sec-btn accent" (click)="saveProductNoteModal()">Guardar nota</button>
+      </div>
+    </div>
+  </div>
 }

@@ -1,0 +1,47 @@
+<div class="ss-wrap" [class.ss-open]="open()" [class.ss-disabled]="disabled()">
+  <input
+    type="text"
+    class="ss-input"
+    role="combobox"
+    autocomplete="off"
+    [attr.aria-label]="ariaLabel()"
+    [attr.aria-expanded]="open()"
+    [disabled]="disabled()"
+    [value]="displayValue()"
+    [placeholder]="open() && selectedLabel() ? selectedLabel() : placeholder()"
+    (focus)="onFocus()"
+    (input)="onInput($event)"
+    (keydown)="onKeyDown($event)"
+  />
+  <button
+    type="button"
+    class="ss-chevron"
+    tabindex="-1"
+    [disabled]="disabled()"
+    aria-label="Mostrar opciones"
+    (mousedown)="toggleDropdown($event)"
+  >▾</button>
+
+  @if (open()) {
+    <ul class="ss-menu" role="listbox">
+      @for (option of filteredOptions(); track option.value; let i = $index) {
+        <li
+          role="option"
+          class="ss-option"
+          [class.ss-selected]="option.value === value()"
+          [class.ss-active]="i === activeIndex()"
+          [attr.aria-selected]="option.value === value()"
+          (mousedown)="selectOption(option, $event)"
+          (mouseenter)="activeIndex.set(i)"
+        >
+          <span class="ss-option-label">{{ option.label }}</span>
+          @if (option.meta) {
+            <small class="ss-option-meta">{{ option.meta }}</small>
+          }
+        </li>
+      } @empty {
+        <li class="ss-empty">{{ emptyText() }}</li>
+      }
+    </ul>
+  }
+</div>

@@ -1,0 +1,24 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <linearGradient id='champagneGold' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#d4af37'/>
+      <stop offset='50%' stop-color='#f5e196'/>
+      <stop offset='100%' stop-color='#a67c1e'/>
+    </linearGradient>
+    <radialGradient id='noirMatBg' cx='50%' cy='50%' r='74%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='82%' stop-color='#faf8f2'/>
+      <stop offset='100%' stop-color='#efe9d8'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='#1c1917'/>
+  <rect x='24' y='24' width='752' height='952' fill='url(#noirMatBg)'/>
+  <rect x='34' y='34' width='732' height='932' fill='none' stroke='url(#champagneGold)' stroke-width='3'/>
+  <rect x='44' y='44' width='712' height='912' fill='none' stroke='#1c1917' stroke-width='1' opacity='0.45'/>
+  <g stroke='url(#champagneGold)' stroke-width='2' fill='none'>
+    <path d='M34 68 L68 68 L68 34'/>
+    <path d='M766 68 L732 68 L732 34'/>
+    <path d='M34 932 L68 932 L68 966'/>
+    <path d='M766 932 L732 932 L732 966'/>
+  </g>
+</svg>

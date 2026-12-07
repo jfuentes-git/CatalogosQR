@@ -1,0 +1,24 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='zenBg' cx='50%' cy='50%' r='72%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='78%' stop-color='#faf9f5'/>
+      <stop offset='100%' stop-color='#f1eee6'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='url(#zenBg)'/>
+  <rect x='28' y='28' width='744' height='944' fill='none' stroke='#1e293b' stroke-width='3' opacity='0.88'/>
+  <rect x='40' y='40' width='720' height='920' fill='none' stroke='#1e293b' stroke-width='1' opacity='0.5'/>
+  <g stroke='#1e293b' stroke-width='2' fill='none' opacity='0.85'>
+    <path d='M28 72 L72 72 L72 28'/>
+    <path d='M772 72 L728 72 L728 28'/>
+    <path d='M28 928 L72 928 L72 972'/>
+    <path d='M772 928 L728 928 L728 972'/>
+  </g>
+  <g fill='#be123c' opacity='0.9'>
+    <rect x='46' y='46' width='14' height='14' rx='2'/>
+    <rect x='740' y='46' width='14' height='14' rx='2'/>
+    <rect x='46' y='940' width='14' height='14' rx='2'/>
+    <rect x='740' y='940' width='14' height='14' rx='2'/>
+  </g>
+</svg>

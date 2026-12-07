@@ -2220,6 +2220,387 @@ public sealed class RegistrationFlowTests
         Assert.Equal(System.Net.HttpStatusCode.Conflict, blockedExpired.StatusCode);
     }
 
+    [Fact]
+    public async Task Master_products_catalog_price_override_reserved_stock_and_raw_materials_flow()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Taquería Maestra");
+        await LoginAsync(client, email, password);
+
+        // Promover a Premium con módulos activos (ORDERS, INVENTORY, CASHIER)
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            user!.IsPlatformAdmin = true;
+            await manager.UpdateAsync(user);
+            var tenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == user.Id).Select(x => x.TenantId).FirstAsync();
+            var modules = await db.PlatformModules.AsNoTracking().ToListAsync();
+            foreach (var m in modules)
+            {
+                db.TenantModuleSubscriptions.Add(new TenantModuleSubscription
+                {
+                    TenantId = tenantId, PlatformModuleId = m.Id, Status = PlatformModuleStatus.Active, StartedAtUtc = DateTime.UtcNow
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+        await LoginAsync(client, email, password);
+
+        // 1. Crear 2 catálogos: Local y Delivery
+        var localCatRes = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú Local", slug = "taq-local" });
+        localCatRes.EnsureSuccessStatusCode();
+        var localCat = await localCatRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+
+        var deliveryCatRes = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú Delivery", slug = "taq-delivery" });
+        deliveryCatRes.EnsureSuccessStatusCode();
+        var deliveryCat = await deliveryCatRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+
+        await client.PostAsync($"/api/catalogs/{localCat!.Id}/publish", null);
+        await client.PostAsync($"/api/catalogs/{deliveryCat!.Id}/publish", null);
+
+        // Crear producto en catálogo sin categoría debe rechazarse con 409 Conflict
+        var prodWithoutCatRes = await client.PostAsJsonAsync($"/api/catalogs/{localCat.Id}/products", new { name = "Taco al pastor", price = 25m, currency = "MXN" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, prodWithoutCatRes.StatusCode);
+
+        var localCategoryRes = await client.PostAsJsonAsync($"/api/catalogs/{localCat.Id}/categories", new { name = "Tacos Local", sortOrder = 0 });
+        localCategoryRes.EnsureSuccessStatusCode();
+        var localCategory = await localCategoryRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CategorySummary>();
+
+        // Crear producto maestro en Local ($25) y vincularlo a Delivery con PriceOverride = $32
+        var prodRes = await client.PostAsJsonAsync($"/api/catalogs/{localCat.Id}/products", new { name = "Taco al pastor", price = 25m, currency = "MXN", categoryId = localCategory!.Id });
+        prodRes.EnsureSuccessStatusCode();
+        var product = await prodRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary>();
+
+        // Editar producto en catálogo sin categoría debe rechazarse con 409 Conflict
+        var editWithoutCatRes = await client.PutAsJsonAsync($"/api/catalogs/{localCat.Id}/products/{product!.Id}", new { name = "Taco al pastor", price = 25m, currency = "MXN" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, editWithoutCatRes.StatusCode);
+
+        // Subir 1 imagen al producto y comprobar que no se puede eliminar la última imagen (409 Conflict)
+        var tinyPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+        using (var imgForm = new MultipartFormDataContent())
+        {
+            var fileContent = new ByteArrayContent(tinyPng);
+            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            imgForm.Add(fileContent, "file", "taco.png");
+            var uploadRes = await client.PostAsync($"/api/catalogs/products/{product.Id}/images", imgForm);
+            uploadRes.EnsureSuccessStatusCode();
+            var uploadedImg = await uploadRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ImageUploadResult>();
+            var deleteOnlyImgRes = await client.DeleteAsync($"/api/catalogs/products/{product.Id}/images/{uploadedImg!.Id}");
+            Assert.Equal(System.Net.HttpStatusCode.Conflict, deleteOnlyImgRes.StatusCode);
+        }
+
+        // Intentar crear otro producto con el mismo nombre (distintas mayúsculas/espacios) debe rechazarse con 409 Conflict
+        var dupProdRes = await client.PostAsJsonAsync($"/api/catalogs/{localCat.Id}/products", new { name = "  taco  al   pastor ", price = 30m, currency = "MXN", categoryId = localCategory.Id });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, dupProdRes.StatusCode);
+
+        // Vincular producto a Delivery sin categoría debe rechazarse con 409 Conflict
+        var linkWithoutCatRes = await client.PostAsJsonAsync($"/api/catalogs/{deliveryCat.Id}/products/link", new { productId = product!.Id, priceOverride = 32m, sortOrder = 1 });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, linkWithoutCatRes.StatusCode);
+
+        var deliveryCategoryRes = await client.PostAsJsonAsync($"/api/catalogs/{deliveryCat.Id}/categories", new { name = "Tacos Delivery", sortOrder = 0 });
+        deliveryCategoryRes.EnsureSuccessStatusCode();
+        var deliveryCategory = await deliveryCategoryRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CategorySummary>();
+
+        // Vincular con precio regular <= precio final debe rechazarse con 409 Conflict
+        var badRegPriceRes = await client.PostAsJsonAsync($"/api/catalogs/{deliveryCat.Id}/products/link", new { productId = product!.Id, categoryId = deliveryCategory!.Id, priceOverride = 32m, regularPrice = 32m, sortOrder = 1 });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, badRegPriceRes.StatusCode);
+
+        var linkRes = await client.PostAsJsonAsync($"/api/catalogs/{deliveryCat.Id}/products/link", new { productId = product!.Id, categoryId = deliveryCategory!.Id, priceOverride = 32m, regularPrice = 40m, sortOrder = 1 });
+        linkRes.EnsureSuccessStatusCode();
+
+        var masterList = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.MasterProductListResponse>("/api/products");
+        Assert.NotNull(masterList);
+        Assert.Single(masterList!.Items);
+        Assert.Equal(2, masterList.Items[0].Catalogs.Count);
+
+        var pubDelivery = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.PublicCatalog>($"/api/public/catalogs/{deliveryCat.Slug}");
+        Assert.NotNull(pubDelivery);
+        Assert.Equal(32m, pubDelivery!.Products[0].Price);
+        Assert.Equal(40m, pubDelivery.Products[0].RegularPrice);
+
+        var pubLocal = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.PublicCatalog>($"/api/public/catalogs/{localCat.Slug}");
+        Assert.Null(pubLocal!.Products[0].RegularPrice);
+
+        // 2. Configurar inventario (Físico = 10) y activar ControlStockEnabled
+        var cfgRes = await client.PutAsJsonAsync($"/api/inventory/products/{product.Id}", new { unitCode = "pza", initialQuantity = 10m, reorderLevel = 2m });
+        cfgRes.EnsureSuccessStatusCode();
+        var ctrlRes = await client.PutAsJsonAsync("/api/inventory/settings/control-stock", new { enabled = true });
+        ctrlRes.EnsureSuccessStatusCode();
+
+        // Levantar pedido en Delivery (3 x $32 = $96)
+        using var orderReq = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{deliveryCat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Carlos Ruiz",
+                customerPhone = "5512345678",
+                fulfillmentType = 1, // Pickup (permite cobro anticipado en Ready)
+                items = new[] { new { productId = product.Id, quantity = 3m } }
+            })
+        };
+        orderReq.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var orderRes = await client.SendAsync(orderReq);
+        orderRes.EnsureSuccessStatusCode();
+        var receipt = await orderRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        Assert.Equal(96m, receipt!.Subtotal);
+
+        // Aceptar pedido -> Físico 10, Reservado 3, Disponible 7
+        var acceptRes = await client.PostAsJsonAsync($"/api/orders/{receipt.Id}/accept", new { note = "Aceptado" });
+        acceptRes.EnsureSuccessStatusCode();
+        var acceptedOrder = await acceptRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.OrderSummary>();
+        Assert.True(acceptedOrder!.HasReservedStock);
+
+        var invAfterAccept = await client.GetFromJsonAsync<CatalogosQR.Application.Inventory.InventoryItemSummary[]>("/api/inventory/items");
+        Assert.Equal(10m, invAfterAccept![0].QuantityOnHand);
+        Assert.Equal(3m, invAfterAccept[0].QuantityReserved);
+        Assert.Equal(7m, invAfterAccept[0].QuantityAvailable);
+
+        // Avanzar a Preparing -> Ready y cobrar anticipadamente en Caja -> sigue Reservado = 3, Físico = 10
+        (await client.PostAsJsonAsync($"/api/orders/{receipt.Id}/prepare", new { })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync($"/api/orders/{receipt.Id}/ready", new { })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync($"/api/cashier/orders/{receipt.Id}/pay", new { method = 0, amountReceived = 100m })).EnsureSuccessStatusCode();
+
+        var invAfterPay = await client.GetFromJsonAsync<CatalogosQR.Application.Inventory.InventoryItemSummary[]>("/api/inventory/items");
+        Assert.Equal(10m, invAfterPay![0].QuantityOnHand);
+        Assert.Equal(3m, invAfterPay[0].QuantityReserved);
+        Assert.Equal(7m, invAfterPay[0].QuantityAvailable);
+
+        // Entregar -> Salida física definitiva: Físico 7, Reservado 0, Disponible 7
+        (await client.PostAsJsonAsync($"/api/orders/{receipt.Id}/deliver", new { })).EnsureSuccessStatusCode();
+        var invAfterDeliver = await client.GetFromJsonAsync<CatalogosQR.Application.Inventory.InventoryItemSummary[]>("/api/inventory/items");
+        Assert.Equal(7m, invAfterDeliver![0].QuantityOnHand);
+        Assert.Equal(0m, invAfterDeliver[0].QuantityReserved);
+        Assert.Equal(7m, invAfterDeliver[0].QuantityAvailable);
+
+        // Segundo pedido de 2 piezas: Aceptar -> Cancelar antes de entregar -> libera reserva (Físico 7, Reservado 0, Disponible 7)
+        using var orderReq2 = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{localCat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Ana López",
+                customerPhone = "5598765432",
+                fulfillmentType = 1,
+                items = new[] { new { productId = product.Id, quantity = 2m } }
+            })
+        };
+        orderReq2.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var receipt2 = await (await client.SendAsync(orderReq2)).Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        (await client.PostAsJsonAsync($"/api/orders/{receipt2!.Id}/accept", new { })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync($"/api/orders/{receipt2.Id}/cancel", new { note = "Cliente canceló" })).EnsureSuccessStatusCode();
+
+        var invAfterCancel = await client.GetFromJsonAsync<CatalogosQR.Application.Inventory.InventoryItemSummary[]>("/api/inventory/items");
+        Assert.Equal(7m, invAfterCancel![0].QuantityOnHand);
+        Assert.Equal(0m, invAfterCancel[0].QuantityReserved);
+        Assert.Equal(7m, invAfterCancel[0].QuantityAvailable);
+
+        // 3. Materia prima independiente: alta, salida a producción y compra
+        var rmCreate = await client.PostAsJsonAsync("/api/raw-materials", new
+        {
+            name = "Carne al pastor",
+            category = "Carnes",
+            unitCode = "kg",
+            initialQuantity = 15m,
+            reorderLevel = 5m,
+            unitCost = 140m,
+            currency = "MXN"
+        });
+        rmCreate.EnsureSuccessStatusCode();
+        var rm = await rmCreate.Content.ReadFromJsonAsync<CatalogosQR.Application.Inventory.RawMaterialSummary>();
+        Assert.Equal(15m, rm!.QuantityOnHand);
+
+        (await client.PostAsJsonAsync($"/api/raw-materials/{rm.Id}/movements", new { movementType = 1, quantity = 3m, note = "Cocina turno mañana" })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync($"/api/raw-materials/{rm.Id}/movements", new { movementType = 0, quantity = 5m, unitCost = 145m, note = "Compra proveedor" })).EnsureSuccessStatusCode();
+
+        var rmList = await client.GetFromJsonAsync<CatalogosQR.Application.Inventory.RawMaterialListResponse>("/api/raw-materials");
+        Assert.NotNull(rmList);
+        Assert.Single(rmList!.Items);
+        Assert.Equal(17m, rmList.Items[0].QuantityOnHand);
+        Assert.Equal(145m, rmList.Items[0].UnitCost);
+    }
+
+    [Fact]
+    public async Task Delivery_tariff_modes_enforce_server_side_calculation_and_map_coordinates()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Pizzería Tarifas");
+        await LoginAsync(client, email, password);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            user!.IsPlatformAdmin = true;
+            await manager.UpdateAsync(user);
+            var tenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == user.Id).Select(x => x.TenantId).FirstAsync();
+            var ordersModule = await db.PlatformModules.AsNoTracking().SingleAsync(x => x.Code == "ORDERS");
+            db.TenantModuleSubscriptions.Add(new TenantModuleSubscription
+            {
+                TenantId = tenantId, PlatformModuleId = ordersModule.Id, Status = PlatformModuleStatus.Active, StartedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+        await LoginAsync(client, email, password);
+
+        var catRes = await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú Pizza", slug = "pizza-tarifas" });
+        catRes.EnsureSuccessStatusCode();
+        var cat = await catRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        await client.PostAsync($"/api/catalogs/{cat!.Id}/publish", null);
+
+        var catgRes = await client.PostAsJsonAsync($"/api/catalogs/{cat.Id}/categories", new { name = "Pizzas", sortOrder = 0 });
+        catgRes.EnsureSuccessStatusCode();
+        var catg = await catgRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CategorySummary>();
+
+        var prodRes = await client.PostAsJsonAsync($"/api/catalogs/{cat.Id}/products", new { name = "Pizza Pepperoni", price = 150m, currency = "MXN", categoryId = catg!.Id });
+        prodRes.EnsureSuccessStatusCode();
+        var prod = await prodRes.Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary>();
+
+        // Modo 1: IncludeDeliveryFeeInOrders = false -> ignora deliveryFee enviado por cliente (cobra $0 de envío)
+        using (var req1 = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{cat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Luis",
+                customerPhone = "5511223344",
+                fulfillmentType = 0, // Delivery
+                deliveryAddress = "Av. Reforma 100",
+                deliveryFee = 99m,
+                items = new[] { new { productId = prod!.Id, quantity = 1m } }
+            })
+        })
+        {
+            req1.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var res1 = await client.SendAsync(req1);
+            res1.EnsureSuccessStatusCode();
+            var r1 = await res1.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+            Assert.Equal(0m, r1!.DeliveryFee);
+            Assert.Equal(150m, r1.Subtotal);
+        }
+
+        // Modo 2: Tarifa base fija ($35) sin cálculo automático -> la dirección sigue siendo obligatoria y aplica $35 sin exigir pin en mapa
+        var fixedRes = await client.PutAsJsonAsync("/api/business/contact/delivery-tariffs", new
+        {
+            includeDeliveryFeeInOrders = true,
+            autoCalculateDeliveryFee = false,
+            deliveryBaseFee = 35m
+        });
+        fixedRes.EnsureSuccessStatusCode();
+
+        using (var req2NoAddr = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{cat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Ana",
+                customerPhone = "5511223355",
+                fulfillmentType = 0, // Delivery sin dirección -> debe rechazarse (400)
+                items = new[] { new { productId = prod!.Id, quantity = 1m } }
+            })
+        })
+        {
+            req2NoAddr.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var res2NoAddr = await client.SendAsync(req2NoAddr);
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, res2NoAddr.StatusCode);
+        }
+
+        using (var req2 = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{cat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Ana",
+                customerPhone = "5511223355",
+                fulfillmentType = 0, // Delivery con dirección sin pin en mapa -> aplica $35
+                deliveryAddress = "Calle Juárez 45, Centro",
+                items = new[] { new { productId = prod!.Id, quantity = 1m } }
+            })
+        })
+        {
+            req2.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var res2 = await client.SendAsync(req2);
+            res2.EnsureSuccessStatusCode();
+            var r2 = await res2.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+            Assert.Equal(35m, r2!.DeliveryFee);
+            Assert.Equal(185m, r2.Subtotal);
+            Assert.Null(r2.DeliveryDistanceKm);
+        }
+
+        // Modo 3: Automático sin coordenadas del negocio -> 409 Conflict
+        var badAutoRes = await client.PutAsJsonAsync("/api/business/contact/delivery-tariffs", new
+        {
+            includeDeliveryFeeInOrders = true,
+            autoCalculateDeliveryFee = true,
+            deliveryBaseFee = 20m,
+            deliveryFeePerKm = 10m
+        });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, badAutoRes.StatusCode);
+
+        // Guardar modo automático CON ubicación del negocio (Zócalo CDMX)
+        var autoRes = await client.PutAsJsonAsync("/api/business/contact/delivery-tariffs", new
+        {
+            includeDeliveryFeeInOrders = true,
+            autoCalculateDeliveryFee = true,
+            deliveryBaseFee = 20m,
+            deliveryFeePerKm = 10m,
+            latitude = 19.432608m,
+            longitude = -99.133209m
+        });
+        autoRes.EnsureSuccessStatusCode();
+
+        var pubCat = await client.GetFromJsonAsync<CatalogosQR.Application.Catalogs.PublicCatalog>($"/api/public/catalogs/{cat.Slug}");
+        Assert.NotNull(pubCat?.DeliveryTariff);
+        Assert.True(pubCat!.DeliveryTariff!.IncludeDeliveryFeeInOrders);
+        Assert.True(pubCat.DeliveryTariff.AutoCalculateDeliveryFee);
+        Assert.Equal(20m, pubCat.DeliveryTariff.DeliveryBaseFee);
+        Assert.Equal(10m, pubCat.DeliveryTariff.DeliveryFeePerKm);
+
+        // En modo automático, pedir a domicilio SIN coordenadas en mapa -> 409 Conflict
+        using (var req3NoCoords = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{cat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Pedro",
+                customerPhone = "5511223366",
+                fulfillmentType = 0,
+                deliveryAddress = "Calle sin pin 123",
+                items = new[] { new { productId = prod!.Id, quantity = 1m } }
+            })
+        })
+        {
+            req3NoCoords.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var res3NoCoords = await client.SendAsync(req3NoCoords);
+            Assert.Equal(System.Net.HttpStatusCode.Conflict, res3NoCoords.StatusCode);
+        }
+
+        // En modo automático CON coordenadas (~3.00 km al norte) -> calcula km y suma 20 + km*10 al subtotal
+        using (var req3 = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{cat.Slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Pedro",
+                customerPhone = "5511223366",
+                fulfillmentType = 0,
+                deliveryAddress = "Av. Insurgentes Norte 300",
+                customerLatitude = 19.459608m,
+                customerLongitude = -99.133209m,
+                items = new[] { new { productId = prod!.Id, quantity = 1m } }
+            })
+        })
+        {
+            req3.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var res3 = await client.SendAsync(req3);
+            res3.EnsureSuccessStatusCode();
+            var r3 = await res3.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+            Assert.NotNull(r3!.DeliveryDistanceKm);
+            Assert.InRange(r3.DeliveryDistanceKm!.Value, 2.9m, 3.1m);
+            var expectedFee = Math.Round(20m + r3.DeliveryDistanceKm.Value * 10m, 2, MidpointRounding.AwayFromZero);
+            Assert.Equal(expectedFee, r3.DeliveryFee);
+            Assert.Equal(150m + expectedFee, r3.Subtotal);
+        }
+    }
+
     private sealed class CapturingEmailSender(List<(string To, string Subject, string Html, string Text)> sink)
         : CatalogosQR.Application.Identity.IEmailSenderService
     {

@@ -15,6 +15,7 @@ public sealed class SubscriptionPlan
     public int CatalogLimit { get; set; }
     public int CategoryLimit { get; set; }
     public int ProductLimit { get; set; }
+    public int RawMaterialLimit { get; set; } = 5;
     public int UserLimit { get; set; } = 1;
     public int CashRegisterLimit { get; set; } = 0;
     public int CustomerLimit { get; set; } = 10;

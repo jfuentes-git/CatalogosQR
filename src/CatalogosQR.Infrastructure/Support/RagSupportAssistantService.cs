@@ -66,7 +66,7 @@ public sealed partial class RagSupportAssistantService(
             .Where(c => IsChunkVisible(c.Meta, allowedSet, isOwner, isPlatformAdmin))
             .ToList();
 
-        var ranked = RetrieveTopChunks(chunks, trimmed, topK: 4);
+        var ranked = RetrieveTopChunks(chunks, trimmed, topK: 5);
         if (ranked.Count == 0)
         {
             return new SupportAssistantResponse(
@@ -108,7 +108,7 @@ public sealed partial class RagSupportAssistantService(
             1. Responde únicamente en español claro, amable y conciso, usando EXCLUSIVAMENTE los fragmentos de documentación proporcionados.
             2. Usa siempre nombres de menú amigables para el usuario (por ejemplo: «Menú → Pedidos», «Menú → Catálogos», «Menú → Caja»). Nunca muestres rutas técnicas, nombres de tablas, bases de datos ni códigos internos.
             3. No inventes funciones, precios ni menciones módulos, precios o límites de usuarios que no aparezcan en los fragmentos autorizados para este usuario.
-            4. Si se incluye el bloque «CAPACIDADES Y LÍMITES VIGENTES», sus cifras son la fuente oficial actual y prevalecen sobre cualquier cifra distinta que aparezca en los fragmentos.
+            4. Si se incluye el bloque «CAPACIDADES Y LÍMITES VIGENTES», sus cifras aplican únicamente a las cuotas totales y precios de cada plan (catálogos, categorías, productos totales, usuarios, clientes o cajas) y prevalecen sobre cifras distintas de cuotas de plan en los fragmentos; NO las confundas con reglas de interfaz o pantalla (como paginación de tablas por página, fotos por producto o validaciones operativas).
             5. Si los fragmentos NO responden con certeza la pregunta del usuario, indícalo con honestidad, ofrece lo más cercano si aplica, y agrega exactamente la etiqueta [ESCALATE] al final de tu respuesta para ofrecer soporte humano por WhatsApp.
             6. Usa listas cortas cuando expliques pasos.
             """;
@@ -262,7 +262,12 @@ public sealed partial class RagSupportAssistantService(
         ["propietario", "owner", "administrador", "admin", "dueno", "transferir"],
         ["rol", "roles", "permiso", "permisos", "cajero", "cocinero", "mesero", "ventas"],
         ["cliente", "clientes", "directorio", "comprador", "promociones", "antiguedad", "publico"],
-        ["horario", "horarios", "calendario", "apertura", "cierre", "cerrado", "abierto", "festivo", "atencion"]
+        ["horario", "horarios", "calendario", "apertura", "cierre", "cerrado", "abierto", "festivo", "atencion"],
+        ["pagina", "paginas", "paginacion", "paginado", "tabla", "listado"],
+        ["autocompletado", "autocompletar", "buscar", "buscador", "filtrar", "filtro"],
+        ["oferta", "descuento", "tachado", "habitual", "comparacion", "rebaja"],
+        ["fondo", "fondos", "marco", "marcos", "editorial", "editoriales", "temporada"],
+        ["maestro", "propio", "sincronizar", "propagar"]
     ];
 
     private static List<DocChunk> RetrieveTopChunks(List<DocChunk> chunks, string rawQuery, int topK)
@@ -379,6 +384,7 @@ public sealed partial class RagSupportAssistantService(
             if (plans.Count == 0) return string.Empty;
 
             var sb = new StringBuilder();
+            sb.AppendLine("(Nota: Estas cifras son cuotas totales por plan, no límites de paginación en tablas ni reglas de interfaz.)");
             foreach (var p in plans)
             {
                 static string Fmt(int v) => v < 0 ? "ilimitados" : v.ToString(CultureInfo.InvariantCulture);

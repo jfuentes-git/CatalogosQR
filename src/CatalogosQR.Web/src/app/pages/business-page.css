@@ -726,3 +726,34 @@
   display: inline-flex;
   align-items: center;
 }
+
+
+/* Delivery Tariffs Tab */
+.tariffs-layout { max-width: 780px; }
+.tariff-subtoggle { margin-top: 12px; }
+.tariff-panel { margin-top: 16px; padding: 18px 20px; border-radius: 12px; background: #f7faf9; border: 1px solid #dce8e4; display: grid; gap: 14px; }
+.tariff-panel h3 { margin: 0; font-size: 0.96rem; color: #183b43; }
+.tariff-help { margin: 0; font-size: 0.78rem; color: #5b7175; line-height: 1.45; }
+.tariff-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.tariff-field { display: grid; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #2f4b50; }
+.tariff-field input { height: 40px; border: 1px solid #d5e2dd; border-radius: 9px; padding: 0 12px; font: inherit; font-size: 0.86rem; background: #fff; }
+.location-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border-radius: 10px; background: #fff; border: 1px solid #dce8e4; }
+.location-box strong { display: block; font-size: 0.84rem; color: #183b43; margin-bottom: 4px; }
+.coords-ok { margin: 0; font-size: 0.78rem; color: #0b7a6c; }
+.coords-missing { margin: 0; font-size: 0.78rem; color: #a5392d; }
+.tariff-preview-box { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: 9px; background: #eaf6f2; color: #164943; font-size: 0.82rem; }
+.tariff-preview-box strong { font-size: 0.96rem; color: #0a786b; }
+.business-map-modal { width: min(680px, calc(100vw - 32px)); }
+.map-search-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.map-search-bar input { flex: 1 1 220px; height: 38px; border: 1px solid #d5e2dd; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 0.82rem; }
+.map-results-list { display: grid; gap: 4px; margin-bottom: 10px; max-height: 120px; overflow-y: auto; }
+.map-result-item { text-align: left; padding: 7px 10px; border-radius: 7px; border: 1px solid #dce8e4; background: #f8fbfa; font: inherit; font-size: 0.75rem; color: #2b474c; cursor: pointer; }
+.map-result-item:hover { background: #e8f5f0; }
+.business-map-frame { width: 100%; height: 320px; border-radius: 10px; border: 1px solid #d5e2dd; overflow: hidden; }
+.map-coords-caption { margin: 8px 0 0; font-size: 0.75rem; color: #5b7175; }
+
+.success-notify-modal { width: min(420px, calc(100vw - 32px)); text-align: center; padding: 24px 22px; display: grid; gap: 10px; }
+.success-notify-icon { font-size: 2.1rem; line-height: 1; }
+.success-notify-modal h3 { margin: 0; font-size: 1.08rem; color: #183b43; }
+.success-notify-message { margin: 0; font-size: 0.86rem; color: #4b6468; line-height: 1.45; }
+.success-notify-actions { display: flex; justify-content: center; margin-top: 6px; }

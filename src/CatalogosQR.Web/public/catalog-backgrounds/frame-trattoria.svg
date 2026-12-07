@@ -1,0 +1,23 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='trattoriaBg' cx='50%' cy='50%' r='72%'>
+      <stop offset='0%' stop-color='#fffef9'/>
+      <stop offset='75%' stop-color='#faf7ec'/>
+      <stop offset='100%' stop-color='#f1ebd7'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='url(#trattoriaBg)'/>
+  <rect x='26' y='26' width='748' height='948' fill='none' stroke='#3f6212' stroke-width='3.5' opacity='0.85'/>
+  <rect x='36' y='36' width='728' height='928' fill='none' stroke='#b91c1c' stroke-width='1.5' opacity='0.65'/>
+  <rect x='44' y='44' width='712' height='912' fill='none' stroke='#65a30d' stroke-width='1' opacity='0.45'/>
+  <g fill='#4d7c0f' opacity='0.75'>
+    <ellipse cx='62' cy='58' rx='10' ry='4' transform='rotate(-35 62 58)'/>
+    <ellipse cx='74' cy='68' rx='9' ry='4' transform='rotate(25 74 68)'/>
+    <ellipse cx='738' cy='58' rx='10' ry='4' transform='rotate(35 738 58)'/>
+    <ellipse cx='726' cy='68' rx='9' ry='4' transform='rotate(-25 726 68)'/>
+    <ellipse cx='62' cy='942' rx='10' ry='4' transform='rotate(35 62 942)'/>
+    <ellipse cx='74' cy='932' rx='9' ry='4' transform='rotate(-25 74 932)'/>
+    <ellipse cx='738' cy='942' rx='10' ry='4' transform='rotate(-35 738 942)'/>
+    <ellipse cx='726' cy='932' rx='9' ry='4' transform='rotate(25 726 932)'/>
+  </g>
+</svg>

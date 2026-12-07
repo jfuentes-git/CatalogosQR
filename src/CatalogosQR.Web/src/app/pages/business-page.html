@@ -15,10 +15,6 @@
   <div class="error-box" role="alert">{{ error() }}</div>
 }
 
-@if (success()) {
-  <div class="success-box" role="status">{{ success() }}</div>
-}
-
 <nav class="business-subtabs" role="tablist" aria-label="Secciones de Datos del negocio">
   <button type="button" role="tab" [class.active]="activeTab() === 'general'" (click)="switchTab('general')">
     Información general
@@ -26,10 +22,93 @@
   <button type="button" role="tab" [class.active]="activeTab() === 'schedule'" (click)="switchTab('schedule')">
     🕒 Horarios de atención
   </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'tariffs'" (click)="switchTab('tariffs')">
+    🛵 Configurar tarifas
+  </button>
 </nav>
 
 @if (loading()) {
   <div class="loading-state">Cargando datos del negocio…</div>
+} @else if (activeTab() === 'tariffs') {
+  <div class="tariffs-layout">
+    <section class="form-card">
+      <div class="card-heading">
+        <h2>Tarifas de entrega a domicilio</h2>
+        <p>1.- Define si deseas incluir el costo de entrega en el subtotal de los pedidos a domicilio.<br />2.- Si prefieres calcularlo automáticamente por distancia o usar una tarifa base fija.</p>
+      </div>
+
+      <label class="enforce-toggle">
+        <input type="checkbox" name="includeDeliveryFeeInOrders" [(ngModel)]="includeDeliveryFeeInOrders" />
+        <span>
+          <strong>Incluir costo de entrega en pedidos a domicilio</strong>
+          <small>Cuando está activo, el costo de envío se calcula en el servidor y se muestra en el subtotal del pedido, ticket, Caja y resumen de WhatsApp.</small>
+        </span>
+      </label>
+
+      @if (includeDeliveryFeeInOrders) {
+        <label class="enforce-toggle tariff-subtoggle">
+          <input type="checkbox" name="autoCalculateDeliveryFee" [(ngModel)]="autoCalculateDeliveryFee" />
+          <span>
+            <strong>Calcular automáticamente el costo de envío por distancia</strong>
+            <small>Usa la ubicación de tu negocio y la ubicación seleccionada en el mapa por el cliente (distancia aprox. en km × costo por km + tarifa base). Si lo dejas desactivado, se cobrará siempre la tarifa base fija.</small>
+          </span>
+        </label>
+
+        @if (!autoCalculateDeliveryFee) {
+          <div class="tariff-panel">
+            <h3>Tarifa base fija de entrega</h3>
+            <p class="tariff-help">Este monto fijo en pesos se sumará automáticamente a todos los pedidos con entrega a domicilio (incluso si el cliente no marca pin en el mapa).</p>
+            <div class="tariff-fields">
+              <label class="tariff-field">
+                <span>Tarifa base fija ({{ defaultCurrency() }}) *</span>
+                <input type="number" name="fixedDeliveryBaseFee" [(ngModel)]="deliveryBaseFee" min="0" step="0.01" placeholder="Ej. 35.00" />
+              </label>
+            </div>
+          </div>
+        } @else {
+          <div class="tariff-panel">
+            <h3>Cálculo automático por distancia</h3>
+            <p class="tariff-help">Fórmula: <strong>Tarifa base + (Distancia aprox. en km × Costo por km)</strong>. Al pedir a domicilio, el cliente deberá ubicar su punto en el mapa para calcular la distancia y tarifa.</p>
+            <div class="tariff-fields">
+              <label class="tariff-field">
+                <span>Tarifa base ({{ defaultCurrency() }})</span>
+                <input type="number" name="autoDeliveryBaseFee" [(ngModel)]="deliveryBaseFee" min="0" step="0.01" placeholder="Ej. 20.00" />
+              </label>
+              <label class="tariff-field">
+                <span>Costo por kilómetro ({{ defaultCurrency() }}/km) *</span>
+                <input type="number" name="deliveryFeePerKm" [(ngModel)]="deliveryFeePerKm" min="0" step="0.01" placeholder="Ej. 8.00" />
+              </label>
+            </div>
+
+            <div class="location-box">
+              <div>
+                <strong>Ubicación del negocio en el mapa *</strong>
+                @if (businessLatitude !== null && businessLongitude !== null) {
+                  <p class="coords-ok">📍 Coordenadas fijadas: <code>{{ businessLatitude }}, {{ businessLongitude }}</code></p>
+                } @else {
+                  <p class="coords-missing">⚠️ Aún no has fijado la ubicación de tu negocio. Es obligatoria para calcular distancias.</p>
+                }
+              </div>
+              <button type="button" class="secondary-btn" (click)="requestBusinessMapLocation()">
+                📍 {{ businessLatitude !== null ? 'Cambiar ubicación en mapa' : 'Fijar ubicación en mapa' }}
+              </button>
+            </div>
+
+            <div class="tariff-preview-box">
+              <span>Ejemplo demostrativo (3 km aprox.):</span>
+              <strong>{{ estimatedExampleAtKm(3) | currency:defaultCurrency():'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+            </div>
+          </div>
+        }
+      }
+
+      <div class="form-actions">
+        <button type="button" class="save-btn" [disabled]="tariffsBusy()" (click)="saveDeliveryTariffs()">
+          {{ tariffsBusy() ? 'Guardando tarifas…' : 'Guardar configuración de tarifas' }} →
+        </button>
+      </div>
+    </section>
+  </div>
 } @else if (activeTab() === 'schedule') {
   @if (scheduleLoading()) {
     <div class="loading-state">Cargando horarios de atención…</div>
@@ -425,6 +504,85 @@
           <a routerLink="/app/catalogs" class="save-btn preview-go-link" (click)="closeCatalogPreviewModal()">Ir a Catálogos →</a>
         </div>
       }
+    </div>
+  </div>
+}
+
+@if (showUseBusinessAddressPrompt()) {
+  <div class="override-backdrop" (click)="closeUseBusinessAddressPrompt()">
+    <div class="override-modal" role="dialog" aria-modal="true" aria-labelledby="use-business-address-title" (click)="$event.stopPropagation()">
+      <div class="override-head">
+        <h3 id="use-business-address-title">Ubicación para cálculo de entregas</h3>
+        <button type="button" class="close-btn" (click)="closeUseBusinessAddressPrompt()" aria-label="Cerrar">×</button>
+      </div>
+      <div class="override-body">
+        <p class="preview-modal-text">¿Deseas tomar la misma ubicación indicada en <strong>Información general → Dirección</strong>?</p>
+        @if (formattedBusinessAddress()) {
+          <div class="tariff-preview-box">
+            <span>Dirección registrada: <strong>{{ formattedBusinessAddress() }}</strong></span>
+          </div>
+        } @else {
+          <div class="error-box" role="status">Aún no tienes una dirección capturada en Información general → Dirección.</div>
+        }
+      </div>
+      <div class="override-actions">
+        <button type="button" class="secondary-btn" (click)="chooseUseBusinessAddress(false)">No, elegir otra en el mapa</button>
+        <button type="button" class="save-btn" (click)="chooseUseBusinessAddress(true)">Sí, usar esta dirección</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (mapModalOpen()) {
+  <div class="override-backdrop" (click)="closeBusinessMapModal()">
+    <div class="override-modal business-map-modal" role="dialog" aria-modal="true" aria-labelledby="business-map-title" (click)="$event.stopPropagation()">
+      <div class="override-head">
+        <h3 id="business-map-title">Ubicación del negocio en el mapa</h3>
+        <button type="button" class="close-btn" (click)="closeBusinessMapModal()" aria-label="Cerrar">×</button>
+      </div>
+      <div class="override-body">
+        <div class="map-search-bar">
+          <input type="text" name="mapSearchQuery" [(ngModel)]="mapSearchQuery" (keydown.enter)="searchBusinessMapAddress()" placeholder="Busca tu calle, colonia y ciudad…" />
+          <button type="button" class="secondary-btn" (click)="searchBusinessMapAddress()" [disabled]="mapSearching()">Buscar</button>
+          <button type="button" class="secondary-btn" (click)="useCurrentLocationForBusiness()" [disabled]="mapSearching()">📍 Mi ubicación</button>
+        </div>
+        @if (mapError()) {
+          <div class="error-box" role="alert">{{ mapError() }}</div>
+        }
+        @if (mapInfo()) {
+          <div class="success-box" role="status">{{ mapInfo() }}</div>
+        }
+        @if (mapResults().length > 1) {
+          <div class="map-results-list">
+            @for (res of mapResults(); track res.lat + res.lon) {
+              <button type="button" class="map-result-item" (click)="selectBusinessMapResult(res)">{{ res.display_name }}</button>
+            }
+          </div>
+        }
+        <div class="business-map-frame" #businessMapContainer></div>
+        @if (mapDraftLat() !== null && mapDraftLng() !== null) {
+          <p class="map-coords-caption">Haz clic o arrastra el marcador azul para ajustar el punto exacto. Coordenadas: <strong>{{ mapDraftLat()?.toFixed(6) }}, {{ mapDraftLng()?.toFixed(6) }}</strong></p>
+        }
+      </div>
+      <div class="override-actions">
+        <button type="button" class="secondary-btn" (click)="closeBusinessMapModal()">Cancelar</button>
+        <button type="button" class="save-btn" [disabled]="mapDraftLat() === null || mapDraftLng() === null" (click)="confirmBusinessMapLocation()">
+          Usar esta ubicación
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (success()) {
+  <div class="override-backdrop" (click)="closeSuccessModal()">
+    <div class="override-modal success-notify-modal" role="alertdialog" aria-modal="true" aria-labelledby="business-success-title" (click)="$event.stopPropagation()">
+      <div class="success-notify-icon" aria-hidden="true">✅</div>
+      <h3 id="business-success-title">Cambios guardados</h3>
+      <p class="success-notify-message">{{ success() }}</p>
+      <div class="success-notify-actions">
+        <button type="button" class="save-btn" (click)="closeSuccessModal()">Entendido</button>
+      </div>
     </div>
   </div>
 }

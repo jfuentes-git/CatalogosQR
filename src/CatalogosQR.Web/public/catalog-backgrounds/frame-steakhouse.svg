@@ -1,0 +1,19 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='steakBg' cx='50%' cy='50%' r='72%'>
+      <stop offset='0%' stop-color='#fcfaf7'/>
+      <stop offset='75%' stop-color='#f5f0e8'/>
+      <stop offset='100%' stop-color='#e8dfd3'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='url(#steakBg)'/>
+  <rect x='24' y='24' width='752' height='952' fill='none' stroke='#292524' stroke-width='6' opacity='0.9'/>
+  <rect x='38' y='38' width='724' height='924' fill='none' stroke='#b91c1c' stroke-width='2' opacity='0.75'/>
+  <rect x='46' y='46' width='708' height='908' fill='none' stroke='#d97706' stroke-width='1' opacity='0.5'/>
+  <g fill='#292524' stroke='#d97706' stroke-width='1.5'>
+    <rect x='18' y='18' width='16' height='16'/>
+    <rect x='766' y='18' width='16' height='16'/>
+    <rect x='18' y='966' width='16' height='16'/>
+    <rect x='766' y='966' width='16' height='16'/>
+  </g>
+</svg>

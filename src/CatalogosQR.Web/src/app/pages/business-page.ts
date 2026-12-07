@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
@@ -23,12 +24,38 @@ interface CalendarDayCell {
 @Component({
   selector: 'app-business-page',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [CurrencyPipe, FormsModule, RouterLink],
   templateUrl: './business-page.html',
   styleUrl: './business-page.css',
 })
-export class BusinessPage implements OnInit {
-  readonly activeTab = signal<'general' | 'schedule'>('general');
+export class BusinessPage implements OnInit, OnDestroy {
+  private static leafletLoader: Promise<any> | null = null;
+  @ViewChild('businessMapContainer') private mapContainer?: ElementRef<HTMLDivElement>;
+
+  readonly activeTab = signal<'general' | 'schedule' | 'tariffs'>('general');
+
+  // Delivery tariffs & location state
+  includeDeliveryFeeInOrders = false;
+  autoCalculateDeliveryFee = false;
+  deliveryBaseFee: number | null = 0;
+  deliveryFeePerKm: number | null = 0;
+  businessLatitude: number | null = null;
+  businessLongitude: number | null = null;
+  readonly tariffsBusy = signal(false);
+
+  // Interactive map modal state for business location
+  readonly showUseBusinessAddressPrompt = signal(false);
+  readonly mapModalOpen = signal(false);
+  readonly mapLoading = signal(false);
+  readonly mapSearching = signal(false);
+  readonly mapError = signal('');
+  readonly mapInfo = signal('');
+  mapSearchQuery = '';
+  readonly mapResults = signal<{ display_name: string; lat: string; lon: string }[]>([]);
+  readonly mapDraftLat = signal<number | null>(null);
+  readonly mapDraftLng = signal<number | null>(null);
+  private leafletMap: any = null;
+  private leafletMarker: any = null;
 
   businessName = '';
   whatsAppNumber = '';
@@ -148,6 +175,14 @@ export class BusinessPage implements OnInit {
     await this.load();
   }
 
+  ngOnDestroy(): void {
+    if (this.leafletMap) {
+      this.leafletMap.remove();
+      this.leafletMap = null;
+      this.leafletMarker = null;
+    }
+  }
+
   async openCatalogPreviewModal(): Promise<void> {
     this.showCatalogModal.set(true);
     this.catalogsLoading.set(true);
@@ -177,12 +212,261 @@ export class BusinessPage implements OnInit {
     this.showCatalogModal.set(false);
   }
 
-  async switchTab(tab: 'general' | 'schedule'): Promise<void> {
+  async switchTab(tab: 'general' | 'schedule' | 'tariffs'): Promise<void> {
     this.activeTab.set(tab);
     this.error.set('');
     this.success.set('');
     if (tab === 'schedule' && this.weeklyHours.length === 0) {
       await this.loadSchedule();
+    }
+  }
+
+  estimatedExampleAtKm(km: number): number {
+    const base = Math.max(0, Number(this.deliveryBaseFee ?? 0));
+    const perKm = this.autoCalculateDeliveryFee ? Math.max(0, Number(this.deliveryFeePerKm ?? 0)) : 0;
+    return Math.round((base + km * perKm) * 100) / 100;
+  }
+
+  async saveDeliveryTariffs(): Promise<void> {
+    if (this.includeDeliveryFeeInOrders && this.autoCalculateDeliveryFee && (this.businessLatitude === null || this.businessLongitude === null)) {
+      this.error.set('Para activar el cálculo automático por distancia debes fijar primero la ubicación de tu negocio en el mapa.');
+      return;
+    }
+    this.tariffsBusy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      const updated = await this.api.updateBusinessDeliveryTariffs({
+        includeDeliveryFeeInOrders: this.includeDeliveryFeeInOrders,
+        autoCalculateDeliveryFee: this.includeDeliveryFeeInOrders && this.autoCalculateDeliveryFee,
+        deliveryBaseFee: this.deliveryBaseFee !== null && this.deliveryBaseFee !== undefined ? Number(this.deliveryBaseFee) : null,
+        deliveryFeePerKm: this.deliveryFeePerKm !== null && this.deliveryFeePerKm !== undefined ? Number(this.deliveryFeePerKm) : null,
+        latitude: this.businessLatitude,
+        longitude: this.businessLongitude
+      });
+      this.includeDeliveryFeeInOrders = Boolean(updated.includeDeliveryFeeInOrders);
+      this.autoCalculateDeliveryFee = Boolean(updated.autoCalculateDeliveryFee);
+      this.deliveryBaseFee = updated.deliveryBaseFee ?? 0;
+      this.deliveryFeePerKm = updated.deliveryFeePerKm ?? 0;
+      this.businessLatitude = updated.latitude ?? null;
+      this.businessLongitude = updated.longitude ?? null;
+      this.success.set('Configuración de tarifas de entrega guardada correctamente.');
+    } catch (err: unknown) {
+      const problem = (err as { error?: ProblemDetails }).error;
+      this.error.set(problem?.detail || problem?.title || 'No se pudo guardar la configuración de tarifas.');
+    } finally {
+      this.tariffsBusy.set(false);
+    }
+  }
+
+  formattedBusinessAddress(): string {
+    return [this.streetAddress, this.neighborhood, this.city, this.state, this.postalCode]
+      .map(s => s.trim())
+      .filter(Boolean)
+      .join(', ');
+  }
+
+  hasSufficientBusinessAddress(): boolean {
+    const hasStreet = Boolean(this.streetAddress.trim());
+    const hasLocality = Boolean(this.city.trim() || this.state.trim() || this.postalCode.trim());
+    return hasStreet && hasLocality;
+  }
+
+  requestBusinessMapLocation(): void {
+    this.error.set('');
+    this.showUseBusinessAddressPrompt.set(true);
+  }
+
+  closeSuccessModal(): void {
+    this.success.set('');
+  }
+
+  closeUseBusinessAddressPrompt(): void {
+    this.showUseBusinessAddressPrompt.set(false);
+  }
+
+  chooseUseBusinessAddress(useSavedAddress: boolean): void {
+    this.showUseBusinessAddressPrompt.set(false);
+    this.openBusinessMapModal(useSavedAddress);
+  }
+
+  openBusinessMapModal(useSavedAddress = false): void {
+    this.mapError.set('');
+    this.mapInfo.set('');
+    this.mapResults.set([]);
+    this.mapDraftLat.set(this.businessLatitude);
+    this.mapDraftLng.set(this.businessLongitude);
+    this.mapSearchQuery = useSavedAddress ? this.formattedBusinessAddress() : '';
+    this.mapModalOpen.set(true);
+    this.mapLoading.set(true);
+
+    globalThis.setTimeout(async () => {
+      try {
+        const L = await this.loadLeaflet();
+        await this.initBusinessMap(L, useSavedAddress);
+      } catch {
+        this.mapError.set('No se pudo cargar el mapa interactivo. Verifica tu conexión e intenta de nuevo.');
+      } finally {
+        this.mapLoading.set(false);
+      }
+    }, 0);
+  }
+
+  closeBusinessMapModal(): void {
+    if (this.leafletMap) {
+      this.leafletMap.remove();
+      this.leafletMap = null;
+      this.leafletMarker = null;
+    }
+    this.mapModalOpen.set(false);
+  }
+
+  confirmBusinessMapLocation(): void {
+    const lat = this.mapDraftLat();
+    const lng = this.mapDraftLng();
+    if (lat !== null && lng !== null) {
+      this.businessLatitude = Math.round(lat * 1_000_000) / 1_000_000;
+      this.businessLongitude = Math.round(lng * 1_000_000) / 1_000_000;
+    }
+    this.closeBusinessMapModal();
+  }
+
+  async searchBusinessMapAddress(fromSavedBusinessAddress = false): Promise<boolean> {
+    const q = this.mapSearchQuery.trim();
+    if (!q) return false;
+    this.mapSearching.set(true);
+    this.mapError.set('');
+    this.mapInfo.set('');
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&accept-language=es&q=${encodeURIComponent(q)}`);
+      if (!res.ok) throw new Error('search failed');
+      const results = await res.json() as { display_name: string; lat: string; lon: string }[];
+      this.mapResults.set(results);
+      if (!results.length) {
+        this.mapError.set(
+          fromSavedBusinessAddress
+            ? 'No pudimos ubicar automáticamente la dirección registrada en Información del negocio porque falta información o no es lo suficientemente precisa. Por favor selecciona manualmente la ubicación en el mapa.'
+            : 'No encontramos resultados. Intenta con calle, colonia y ciudad o arrastra el pin en el mapa.'
+        );
+        return false;
+      } else {
+        this.selectBusinessMapResult(results[0]);
+        if (fromSavedBusinessAddress) {
+          this.mapInfo.set('Ubicación cargada automáticamente desde Información del negocio → Dirección. Verifica el marcador y pulsa «Usar esta ubicación».');
+        }
+        return true;
+      }
+    } catch {
+      this.mapError.set(
+        fromSavedBusinessAddress
+          ? 'No se pudo consultar la ubicación automática de tu dirección. Selecciona manualmente el punto en el mapa.'
+          : 'No se pudo consultar el buscador de direcciones.'
+      );
+      return false;
+    } finally {
+      this.mapSearching.set(false);
+    }
+  }
+
+  selectBusinessMapResult(item: { display_name: string; lat: string; lon: string }): void {
+    const lat = parseFloat(item.lat);
+    const lon = parseFloat(item.lon);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) return;
+    this.mapDraftLat.set(lat);
+    this.mapDraftLng.set(lon);
+    if (this.leafletMap && this.leafletMarker) {
+      this.leafletMap.setView([lat, lon], 16);
+      this.leafletMarker.setLatLng([lat, lon]);
+    }
+  }
+
+  useCurrentLocationForBusiness(silent = false): void {
+    if (!navigator.geolocation) {
+      if (!silent) this.mapError.set('Tu navegador no soporta geolocalización.');
+      return;
+    }
+    this.mapSearching.set(true);
+    if (!silent) this.mapError.set('');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        this.mapDraftLat.set(latitude);
+        this.mapDraftLng.set(longitude);
+        if (this.leafletMap && this.leafletMarker) {
+          this.leafletMap.setView([latitude, longitude], 16);
+          this.leafletMarker.setLatLng([latitude, longitude]);
+        }
+        this.mapSearching.set(false);
+      },
+      () => {
+        if (!silent) this.mapError.set('No se pudo obtener tu ubicación actual. Verifica los permisos del navegador.');
+        this.mapSearching.set(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  private loadLeaflet(): Promise<any> {
+    if ((globalThis as any).L) return Promise.resolve((globalThis as any).L);
+    if (BusinessPage.leafletLoader) return BusinessPage.leafletLoader;
+    BusinessPage.leafletLoader = new Promise((resolve, reject) => {
+      if (!document.getElementById('leaflet-css')) {
+        const link = document.createElement('link');
+        link.id = 'leaflet-css';
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(link);
+      }
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.async = true;
+      script.onload = () => resolve((globalThis as any).L);
+      script.onerror = () => reject(new Error('Leaflet failed to load'));
+      document.head.appendChild(script);
+    });
+    return BusinessPage.leafletLoader;
+  }
+
+  private async initBusinessMap(L: any, useSavedAddress: boolean): Promise<void> {
+    const container = this.mapContainer?.nativeElement;
+    if (!container) return;
+    if (this.leafletMap) {
+      this.leafletMap.remove();
+      this.leafletMap = null;
+      this.leafletMarker = null;
+    }
+    const startLat = this.businessLatitude ?? 19.4326;
+    const startLng = this.businessLongitude ?? -99.1332;
+    const zoom = this.businessLatitude !== null ? 16 : 13;
+    this.leafletMap = L.map(container).setView([startLat, startLng], zoom);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(this.leafletMap);
+    this.leafletMarker = L.marker([startLat, startLng], { draggable: true }).addTo(this.leafletMap);
+    this.mapDraftLat.set(startLat);
+    this.mapDraftLng.set(startLng);
+
+    this.leafletMap.on('click', (e: any) => {
+      this.leafletMarker.setLatLng([e.latlng.lat, e.latlng.lng]);
+      this.mapDraftLat.set(e.latlng.lat);
+      this.mapDraftLng.set(e.latlng.lng);
+    });
+    this.leafletMarker.on('dragend', () => {
+      const pos = this.leafletMarker.getLatLng();
+      this.mapDraftLat.set(pos.lat);
+      this.mapDraftLng.set(pos.lng);
+    });
+    globalThis.setTimeout(() => this.leafletMap?.invalidateSize(), 120);
+
+    if (useSavedAddress) {
+      if (!this.hasSufficientBusinessAddress()) {
+        this.mapError.set('Falta información en Información del negocio → Dirección (al menos calle y ciudad, estado o código postal). Por favor selecciona manualmente tu ubicación en el mapa.');
+      } else {
+        await this.searchBusinessMapAddress(true);
+      }
+    } else if (this.businessLatitude === null) {
+      this.useCurrentLocationForBusiness(true);
     }
   }
 
@@ -360,6 +644,12 @@ export class BusinessPage implements OnInit {
       this.state = data.state ?? '';
       this.postalCode = data.postalCode ?? '';
       this.addressReference = data.addressReference ?? '';
+      this.businessLatitude = data.latitude ?? null;
+      this.businessLongitude = data.longitude ?? null;
+      this.includeDeliveryFeeInOrders = Boolean(data.includeDeliveryFeeInOrders);
+      this.autoCalculateDeliveryFee = Boolean(data.autoCalculateDeliveryFee);
+      this.deliveryBaseFee = data.deliveryBaseFee ?? 0;
+      this.deliveryFeePerKm = data.deliveryFeePerKm ?? 0;
       this.slug.set(data.slug ?? '');
       this.timeZoneId.set(data.timeZoneId ?? 'America/Mexico_City');
       this.defaultCurrency.set(data.defaultCurrency ?? 'MXN');

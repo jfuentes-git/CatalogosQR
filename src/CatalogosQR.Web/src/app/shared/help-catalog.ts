@@ -147,7 +147,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     relatedIds: ['productos-y-categorias', 'pedidos-y-catalogo-publico'],
     keywords: [
       'catalogo', 'catalogos', 'crear catalogo', 'diseno', 'personalizar', 'colores', 'tipografia',
-      'logo', 'logotipo', 'tema', 'fondo', 'qr', 'codigo qr', 'descargar qr', 'compartir', 'enlace',
+      'logo', 'logotipo', 'tema', 'fondo', 'fondos', 'marcos', 'marcos editoriales', 'temporada', 'primavera', 'verano', 'otono', 'invierno',
+      'qr', 'codigo qr', 'descargar qr', 'compartir', 'enlace',
       'publicar', 'despublicar', 'borrador', 'pausar', 'pdf', 'imprimir catalogo', 'limite'
     ],
     rules: [
@@ -169,7 +170,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         heading: 'Cómo personalizar el diseño del catálogo',
         items: [
           'Dentro del editor del catálogo, abre la sección de diseño digital (disponible para el propietario desde el plan Gratis).',
-          'Elige tema, paleta de colores, tipografía, logotipo y fondo, y guarda los cambios para verlos al instante en el catálogo público.'
+          'Elige tema, paleta de colores, tipografía, logotipo y filtra el «Fondo del catálogo» por categoría (Primavera, Verano, Otoño, Invierno, Marcos editoriales, Texturas, Gastronomía o Belleza); guarda los cambios para verlos al instante en el catálogo público.'
         ]
       },
       {
@@ -208,85 +209,102 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: 'productos-y-categorias',
     order: '03',
     moduleLabel: 'Productos y categorías',
-    title: 'Agregar productos, categorías, precios, SKU e imágenes',
-    summary: 'Cómo organizar tu menú o catálogo en categorías, agregar y editar productos, gestionar fotos y entender los límites por plan.',
+    title: 'Maestro de Productos, Materia prima, categorías, SKU e imágenes',
+    summary: 'Cómo administrar tus Productos terminados reutilizables, Materia prima interna, categorías obligatorias, imágenes y reglas de nombre único.',
     planBadge: 'Todos los planes',
     visibility: 'public',
     audience: 'module',
     requiredModule: 'CATALOGS',
-    route: '/app/catalogs',
-    routeLabel: 'Administrar productos',
+    route: '/app/products',
+    routeLabel: 'Ir a Productos',
     relatedIds: ['catalogos-y-productos', 'inventario'],
     keywords: [
-      'producto', 'productos', 'platillo', 'articulo', 'insertar', 'agregar producto', 'editar producto',
-      'eliminar producto', 'borrar producto', 'quitar producto', 'archivar producto', 'ocultar producto',
-      'categoria', 'categorias', 'eliminar categoria', 'organizar', 'precio', 'precios', 'sku',
-      'imagen', 'imagenes', 'foto', 'fotos', 'borrar imagen', 'eliminar foto', 'ingredientes',
-      'descripcion', 'solo lectura', 'limite'
+      'producto', 'productos', 'producto terminado', 'materia prima', 'insumo', 'maestro', 'platillo', 'articulo',
+      'insertar', 'agregar producto', 'agregar existente', 'vincular', 'editar producto', 'renombrar', 'duplicado',
+      'mismo nombre', 'eliminar producto', 'borrar producto', 'quitar producto', 'archivar producto', 'ocultar producto',
+      'categoria', 'categorias', 'todo', 'sin categoria', 'eliminar categoria', 'organizar',
+      'precio', 'precios', 'precio maestro', 'precio propio', 'precio habitual', 'precio regular', 'precio tachado', 'oferta', 'descuento', 'sincronizar precio', 'sku',
+      'autocompletado', 'buscar producto', 'buscar categoria', 'paginacion', 'tabla de productos',
+      'imagen', 'imagenes', 'foto', 'fotos', 'principal', 'borrar imagen', 'eliminar foto', 'ingredientes',
+      'descripcion', 'solo lectura', 'limite', 'sin control de stock'
     ],
     rules: [
-      'Cada producto pertenece a una categoría dentro del catálogo; puedes crear y renombrar las categorías permitidas por tu plan.',
-      'No es posible eliminar físicamente un producto de la base de datos para proteger el historial de pedidos, tickets de Caja y movimientos de Inventario; al quitarlo del catálogo se marca como Archivado y libera su cupo en el límite de productos activos.',
-      'El SKU se sugiere automáticamente (ej. PROD-00000001) y es único por negocio, aunque puedes editarlo manualmente.',
-      'Cada producto admite múltiples imágenes JPEG, PNG o WebP (máx. 5 MB); si eliminas la foto principal, la siguiente pasa a ser la principal.',
-      'Si un negocio regresa al plan Gratis y conserva más productos que el límite vigente, siguen visibles pero pasan a modo solo lectura (no se pueden editar, archivar ni recibir nuevas fotos hasta renovar).'
+      'Solo los Productos terminados (Menú → Productos → Producto terminado) se pueden agregar o vincular a catálogos; la Materia prima es exclusivamente de control interno y tiene su propia cuota independiente.',
+      'Nombre único por negocio: no se permiten dos productos activos con el mismo nombre (sin importar categoría, catálogo o SKU). Para vender el mismo producto en varios catálogos usa «+ Agregar existente» con categoría y precio propios.',
+      'Categoría obligatoria en catálogos: al crear, editar o vincular un producto en un catálogo debes asignarle una categoría activa de ese catálogo. En el catálogo público, la pestaña «Todo» sigue existiendo como filtro general.',
+      'Al menos 1 imagen obligatoria (hasta 3 · JPEG, PNG o WebP · máx. 5 MB): no se puede guardar ni vincular un producto sin fotos ni eliminar su última imagen. Todos los cambios de fotos (agregar, quitar o cambiar la principal) quedan en borrador y solo se guardan al pulsar «Guardar producto».',
+      'Renombrar un producto maestro actualiza su nombre en todos los catálogos donde esté vinculado, pero conserva intacto el nombre histórico en pedidos, tickets y cortes ya realizados.',
+      'Precios por catálogo y precio habitual (tachado): el checkbox «Mostrar como oferta (precio de comparación en este catálogo)» y el «Precio habitual» se configuran exclusivamente dentro de cada catálogo (nunca en el maestro global) y exigen que el precio habitual sea mayor al precio de venta, mostrando ahorro y badge -X% en la carta pública.',
+      'Sincronización de precios desde Menú → Productos: la tabla indica por fila si cada catálogo usa «Precio maestro» o «Precio propio». Al editar un producto terminado, el check «Aplicar este precio de venta a todos los catálogos vinculados al guardar» inicia desmarcado por defecto y conserva por producto la última preferencia guardada.',
+      'No existe borrado físico de productos para proteger tu historial; al pulsar «Archivar» el producto sale de los catálogos activos y libera su lugar en el cupo de tu plan.'
     ],
     steps: [
       {
-        heading: 'Cómo crear categorías',
+        heading: 'Cómo crear categorías en un catálogo',
         items: [
           'Ve a «Menú → Catálogos» y abre el catálogo que deseas administrar.',
-          'En la sección «Categorías», escribe el nombre (ej. Tacos, Bebidas, Postres) y pulsa «Agregar categoría».'
+          'En la sección «Categoría», escribe el nombre (ej. Tacos, Bebidas, Postres) y pulsa «Añadir categoría». Necesitas al menos una categoría activa antes de agregar productos.'
         ]
       },
       {
-        heading: 'Cómo agregar un producto',
+        heading: 'Cómo crear o reutilizar un producto terminado',
         items: [
-          'Dentro del editor del catálogo, ve a la sección «Productos».',
-          'Captura Nombre, Precio, Categoría, SKU (autogenerado o manual), Descripción e Ingredientes.',
-          'Guarda el producto y carga una o varias fotografías.'
+          'Desde «Menú → Productos → Producto terminado» pulsa «+ Nuevo producto terminado», captura Nombre único, Precio base, SKU (autogenerado o manual), Descripción, Ingredientes y al menos 1 imagen, y pulsa «Guardar producto».',
+          'Para llevar un producto existente a uno o varios catálogos sin duplicarlo, abre el catálogo en «Menú → Catálogos», pulsa «+ Agregar existente», escribe el nombre o SKU en el selector con autocompletado, define su precio para ese catálogo y selecciona su Categoría obligatoria (también con búsqueda).'
         ]
       },
       {
-        heading: 'Cómo editar un producto o administrar sus imágenes',
+        heading: 'Cómo editar productos y administrar imágenes sin autoguardado',
         items: [
-          'En el listado de productos del catálogo, pulsa «Editar» para actualizar precio, nombre, categoría o descripción.',
-          'Para subir más fotos usa el selector de imágenes; para eliminar una foto específica haz clic en la «×» de su miniatura y confirma.'
+          'Pulsa «Editar» en «Menú → Productos» o en la tabla del catálogo dentro de «Menú → Catálogos» (la vista se desplaza automáticamente al inicio del formulario; tanto la tabla del catálogo como «Producto terminado» cuentan con buscador y paginación de 10 por página).',
+          'Puedes agregar nuevas fotos (hasta 3), elegir cuál será la principal con el radio button «Establecer como principal» (incluso en fotos recién cargadas) o marcar una foto para quitar con la «×» (conservando al menos 1).',
+          'Ningún cambio en imágenes se guarda en automático: se aplican todos juntos al pulsar «Guardar producto», o se descartan por completo si pulsas «Cancelar».'
         ]
       },
       {
         heading: 'Cómo eliminar (archivar) un producto del catálogo',
         items: [
-          'Ve a «Menú → Catálogos», abre el catálogo y localiza el producto en la sección «Productos».',
-          'Pulsa «Archivar» (quitar del catálogo) y confirma la acción.',
-          'El producto desaparece inmediatamente del catálogo público y de tu lista activa, queda en estado Archivado para conservar tu historial de pedidos/ventas y libera un espacio en el límite de productos de tu plan.'
+          'Ve a «Menú → Productos» o al editor del catálogo y pulsa «Archivar» y confirma.',
+          'Si el producto estaba en varios catálogos y lo archivas desde un catálogo específico, solo se desvincula de ese catálogo; desde «Menú → Productos» se archiva en todo el negocio y libera su cupo.'
         ]
       }
     ],
     faqs: [
       {
+        question: '¿Puedo tener dos productos con el mismo nombre en distintas categorías o catálogos?',
+        answer: 'No. El sistema no permite dos productos activos con el mismo nombre dentro del negocio (aunque cambies mayúsculas, acentos, categoría o SKU). Si es el mismo producto para otro catálogo, vincúlalo con «+ Agregar existente»; si es otra presentación, dale un nombre diferenciador.'
+      },
+      {
+        question: '¿Los productos de Materia prima se pueden agregar a los catálogos?',
+        answer: 'No. Solo los Productos terminados se publican en los catálogos. La Materia prima es únicamente de control interno de insumos y existencias en «Menú → Productos → Materia prima» y «Menú → Inventario → Materia prima».'
+      },
+      {
+        question: '¿Sigue existiendo la pestaña «Todo» en el catálogo público si la categoría es obligatoria?',
+        answer: 'Sí. «Todo» no es una categoría guardada en base de datos, sino el filtro inicial del catálogo público para que tus clientes vean todos los productos juntos además de filtrar por cada categoría.'
+      },
+      {
+        question: '¿Por qué no puedo guardar un producto sin imagen o borrar su última foto?',
+        answer: 'Cada producto terminado debe tener al menos 1 imagen (y hasta 3). Si deseas cambiar la única foto de un producto, agrega primero la nueva imagen dentro de «Editar», quita la anterior con la «×» y pulsa «Guardar producto».'
+      },
+      {
+        question: '¿Si cambio el nombre de un producto en Productos, se modifica en los catálogos o en pedidos pasados?',
+        answer: 'El nuevo nombre se actualiza automáticamente en todos los catálogos donde esté vinculado ese producto maestro, pero todos los pedidos, tickets y cortes anteriores conservan intacto el nombre histórico que tenía el producto al momento de la compra.'
+      },
+      {
+        question: '¿Si cambio el precio en Menú → Productos, se modifica en todos mis catálogos?',
+        answer: 'Depende del check «Aplicar este precio de venta a todos los catálogos vinculados al guardar» (inicia desmarcado por defecto y conserva tu última preferencia por producto). Si lo marcas al guardar, todos los catálogos vinculados adoptan el nuevo precio reemplazando precios propios previos; si lo dejas desmarcado, solo cambian los que usan «Precio maestro» y los de «Precio propio» solo se editan entrando directo a su catálogo.'
+      },
+      {
+        question: '¿Cómo muestro un precio tachado o de oferta en un producto?',
+        answer: 'Entra a «Menú → Catálogos → selecciona tu catálogo», edita o vincula el producto, activa «Mostrar como oferta (precio de comparación en este catálogo)» e ingresa un «Precio habitual» mayor al «Precio de venta». El editor muestra la vista previa de ahorro y la carta pública despliega el precio final, el precio habitual tachado y el porcentaje -X%.'
+      },
+      {
+        question: '¿Cómo encuentro rápido un producto o categoría cuando tengo muchos en mi catálogo?',
+        answer: 'Tanto la tabla de «Menú → Productos → Producto terminado» como la nueva tabla de productos dentro del editor de cada catálogo incluyen buscador (nombre, SKU o descripción), filtro por categoría y paginación de 10 elementos por página. Además, los selectores de «Producto terminado» y «Categoría» permiten escribir para autocompletar opciones.'
+      },
+      {
         question: '¿Cómo elimino un producto?',
-        answer: 'Por seguridad e integridad de tus pedidos, tickets e inventario, los productos no se borran físicamente de la base de datos. Al pulsar «Archivar» en «Menú → Catálogos → selecciona tu catálogo → Productos», el producto se elimina de la vista del catálogo público, pasa a estado Archivado y libera su lugar en el límite de productos activos.'
-      },
-      {
-        question: '¿Puedo eliminar una categoría?',
-        answer: 'Actualmente las categorías no tienen borrado físico para evitar dejar productos sin clasificación. Puedes renombrarla en la sección «Categorías» o mover sus productos a otra categoría editándolos.'
-      },
-      {
-        question: '¿Cómo agrego productos?',
-        answer: 'Abre tu catálogo en «Menú → Catálogos», asegúrate de tener al menos una categoría creada, llena el formulario de «Productos» (nombre, precio, categoría, descripción e ingredientes) y guarda.'
-      },
-      {
-        question: '¿Puedo modificar precios e imágenes?',
-        answer: 'Sí. En cualquier momento puedes editar el precio, descripción, categoría o reemplazar y agregar imágenes desde el editor del catálogo. Los cambios se ven al instante en tu enlace QR.'
-      },
-      {
-        question: '¿Cómo organizo mis productos por categorías?',
-        answer: 'En la sección «Categorías» del editor crea tus secciones (por ejemplo Entradas, Platos fuertes, Bebidas) y asigna cada producto a la categoría correspondiente al crearlo o editarlo.'
-      },
-      {
-        question: '¿Cómo elimino una sola foto de un producto?',
-        answer: 'Dentro del editor del catálogo, haz clic en la «×» en la esquina superior derecha de la miniatura y confirma. Si era la foto principal, la siguiente tomará su lugar.'
+        answer: 'Por seguridad e integridad de tus pedidos, tickets e inventario, los productos no se borran físicamente. Al pulsar «Archivar» desaparece del catálogo público, pasa a estado Archivado y libera su lugar en el límite de productos activos.'
       },
       {
         question: '¿Por qué un producto aparece en modo solo lectura?',
@@ -310,13 +328,15 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: [
       'pedido', 'pedidos', 'orden', 'ordenes', 'comanda', 'cocina', 'estado', 'status', 'pendiente',
       'aceptar', 'preparacion', 'listo', 'entregado', 'cancelar', 'rechazar', 'domicilio', 'envio',
-      'costo de envio', 'mapa', 'ubicacion', 'direccion', 'recoleccion', 'mesa', 'whatsapp', 'iva',
+      'costo de envio', 'tarifa', 'tarifas', 'kilometro', 'km', 'distancia', 'mapa', 'ubicacion',
+      'direccion', 'recoleccion', 'mesa', 'whatsapp', 'iva', 'restar', 'quitar', 'nota',
       'subtotal', 'ticket', 'caja', 'enviar a caja'
     ],
     rules: [
       'Los pedidos del catálogo público se guardan primero en estado Pendiente de confirmación antes de abrir WhatsApp; no dependen de que el cliente envíe el mensaje.',
+      'En el catálogo público cada tarjeta muestra controles «− cantidad +» y botón de nota «📝» sin deformar la cuadrícula.',
       'El modal de confirmación desglosa Subtotal (base sin IVA), IVA (16 % incluido) y Total.',
-      'En Entrega a domicilio se solicita dirección (editable o mediante mapa interactivo con geolocalización automática) y se permite ingresar el costo de envío.',
+      'En Entrega a domicilio la dirección siempre es obligatoria y el cliente no captura manualmente el envío: según lo configurado por el propietario en Datos del negocio → Configurar tarifas, puede ser sin costo, tarifa base fija o cálculo automático por distancia (Tarifa base + km aprox. × Tarifa/km, exigiendo ubicación en el mapa).',
       'Flujo de estados: Pendiente → Aceptado → En preparación → Listo → Entregado (o Rechazado/Cancelado).',
       'Los pedidos de domicilio y recolección pueden enviarse a cobro en Caja desde Listo, permaneciendo abiertos hasta marcarse como Entregado; consumo en mesa se cobra en Entregado.'
     ],
@@ -362,6 +382,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         question: '¿Cómo funciona el envío de pedidos a caja?',
         answer: 'Si tu plan incluye el módulo Caja (Profesional o Premium), desde «Menú → Pedidos» puedes pulsar «Cobrar / Ticket en Caja». Domicilio y Recolección pueden cobrarse desde estado Listo (el pedido queda abierto hasta marcarse como Entregado), y Consumo en mesa se cobra en estado Entregado.'
+      },
+      {
+        question: '¿Cómo se calcula el costo de entrega a domicilio?',
+        answer: 'El cliente no escribe el costo de envío manualmente. Según lo que el propietario configure en «Menú → Datos del negocio → 🛵 Configurar tarifas», el pedido puede no incluir envío, cobrar una tarifa base fija o calcular automáticamente «Tarifa base + km aprox. × Tarifa/km» al ubicar la dirección en el mapa.'
+      },
+      {
+        question: '¿Cómo resto o quito un producto del carrito desde el catálogo?',
+        answer: 'En cuanto agregas un producto aparece un selector «− cantidad +» directamente sobre su tarjeta (y también dentro del carrito) para sumar, restar o eliminarlo del pedido, además del botón «📝» para agregar una nota.'
       },
       {
         question: '¿Cuáles son los estados de un pedido?',
@@ -444,35 +472,44 @@ export const HELP_ARTICLES: HelpArticle[] = [
     routeLabel: 'Ir a Inventario',
     relatedIds: ['productos-y-categorias', 'pedidos-y-catalogo-publico'],
     keywords: [
-      'inventario', 'stock', 'existencias', 'entrada', 'salida', 'ajuste', 'movimientos', 'kardex',
+      'inventario', 'stock', 'existencias', 'fisico', 'reservado', 'disponible', 'materia prima', 'insumos',
+      'entrada', 'salida', 'ajuste', 'merma', 'produccion', 'movimientos', 'kardex',
       'minimo', 'bajo minimo', 'alerta', 'descontar', 'devolver', 'archivado', 'almacen'
     ],
     rules: [
-      'El control automático de stock con pedidos comienza desactivado por defecto y cada negocio decide si lo activa.',
-      'Si está activo: descuenta existencias al aceptar el pedido y las devuelve automáticamente si se cancela antes de entregar.',
-      'Si se cancela después de entregar, conserva el saldo y genera un aviso interno para registrar una entrada manual.',
-      'Las existencias y niveles mínimos nunca pueden ser negativos.'
+      'Inventario se divide en 2 pestañas independientes: Producto terminado (con columnas Físico, Reservado y Disponible) y Materia prima (insumos con cuota independiente igual al límite de productos de tu plan).',
+      'El control automático de stock con pedidos comienza desactivado por defecto y está desacoplado del cobro: aceptar un pedido reserva stock (baja Disponible); cobrar anticipadamente en Caja mantiene el stock en Reservado; marcar como Entregado realiza la salida física definitiva.',
+      'Si se cancela antes de entregar se libera la reserva automáticamente; si se cancela después de entregar conserva el saldo y avisa para registrar entrada manual.',
+      'Las existencias físicas, reservadas y niveles mínimos nunca pueden ser negativos.'
     ],
     steps: [
       {
-        heading: 'Cómo agregar un producto al inventario',
+        heading: 'Cómo agregar un producto terminado o materia prima al inventario',
         items: [
-          'Ve a «Menú → Inventario» y pulsa «+ Agregar producto».',
-          'Selecciona el producto, captura existencia inicial, unidad (pza, kg, lt) y stock mínimo opcional.'
+          'Para Producto terminado: ve a «Menú → Inventario → Producto terminado» y pulsa «+ Agregar producto» (selecciona el producto maestro, existencia inicial, unidad y stock mínimo).',
+          'Para Materia prima: registra tus insumos en «Menú → Productos → Materia prima» y controla compras, salidas a cocina/producción, mermas y ajustes en «Menú → Inventario → Materia prima».'
         ]
       },
       {
         heading: 'Cómo registrar entradas, salidas o ajustes',
         items: [
-          'En «Menú → Inventario», selecciona el producto en la tabla de Existencias.',
-          'En la sección «Movimientos» elige Entrada, Salida o Ajuste, indica la cantidad y una nota opcional, y pulsa «Registrar movimiento».'
+          'En «Menú → Inventario», elige la pestaña Producto terminado o Materia prima y selecciona el artículo en la tabla.',
+          'En la sección «Movimientos» elige el tipo, captura la cantidad y una nota opcional, y pulsa «Registrar movimiento».'
         ]
       }
     ],
     faqs: [
       {
+        question: '¿Por qué un producto nuevo aparece como «Sin control de stock»?',
+        answer: 'Porque crear un producto terminado en «Menú → Productos» o en un catálogo no le asigna existencias automáticamente. Para controlar su stock, ve a «Menú → Inventario → Producto terminado → + Agregar producto», selecciónalo (aparece con su nombre y SKU aunque aún no esté en un catálogo) y captura su existencia inicial y unidad.'
+      },
+      {
+        question: '¿Por qué un pedido ya cobrado sigue en Inventario Reservado?',
+        answer: 'Porque el cobro anticipado está desacoplado de la salida física. El stock se reserva al aceptar el pedido y se descuenta definitivamente de tu inventario Físico cuando marcas el pedido como Entregado.'
+      },
+      {
         question: '¿Por qué no me deja aceptar un pedido si tengo el control de stock activo?',
-        answer: 'Porque alguno de los productos del pedido no está dado de alta en Inventario o no tiene existencias suficientes para cubrir la cantidad solicitada.'
+        answer: 'Porque alguno de los productos del pedido no está dado de alta en Inventario o no tiene existencias Disponibles (Físico − Reservado) suficientes para cubrir la cantidad solicitada.'
       }
     ]
   },
@@ -681,19 +718,29 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: [
       'negocio', 'datos del negocio', 'direccion', 'calle', 'colonia', 'codigo postal', 'ciudad',
       'estado', 'whatsapp', 'facebook', 'instagram', 'twitter', 'redes sociales', 'slug', 'enlace',
-      'expansiones', 'modulos', 'activar modulo', 'desactivar modulo'
+      'expansiones', 'modulos', 'activar modulo', 'desactivar modulo', 'tarifa', 'tarifas',
+      'envio', 'domicilio', 'kilometro', 'km', 'distancia', 'mapa', 'ubicacion', 'horarios'
     ],
     rules: [
-      'Solo el propietario (OWNER) puede modificar los datos del negocio o encender/apagar módulos de expansión.',
+      'Solo el propietario (OWNER) puede modificar los datos del negocio, horarios, tarifas de entrega o encender/apagar módulos de expansión.',
       'El identificador público (slug) es inmutable para que tus códigos QR impresos sigan funcionando siempre.',
+      'En «Menú → Datos del negocio → 🛵 Configurar tarifas» puedes decidir si incluyes costo de entrega en los pedidos a domicilio y elegir entre tarifa base fija o cálculo automático por distancia (Tarifa base + km × Tarifa/km con ubicación en mapa).',
       'Apagar un módulo en Expansiones o Suscripción y pagos nunca borra datos históricos.'
     ],
     steps: [
       {
         heading: 'Cómo actualizar dirección, WhatsApp y redes sociales',
         items: [
-          'Ve a «Menú → Datos del negocio», completa la sección «Dirección del negocio», WhatsApp en formato internacional y redes sociales.',
-          'Pulsa «Guardar datos del negocio».'
+          'Ve a «Menú → Datos del negocio → Información general», completa la sección «Dirección del negocio», WhatsApp en formato internacional y redes sociales.',
+          'Pulsa «Guardar datos del negocio» y confirma en el modal de notificación.'
+        ]
+      },
+      {
+        heading: 'Cómo configurar tarifas de entrega a domicilio (fija o automática por km)',
+        items: [
+          'Ve a «Menú → Datos del negocio → 🛵 Configurar tarifas» y activa «Incluir costo de entrega en pedidos a domicilio».',
+          'Si prefieres un monto fijo, deja desactivado el cálculo automático y captura tu «Tarifa base fija».',
+          'Si prefieres cálculo por distancia, activa «Calcular automáticamente el costo de envío por distancia», define tu Tarifa base y Costo por kilómetro (MXN/km), pulsa «📍 Fijar ubicación en mapa» (puedes tomar automáticamente tu dirección de Información general o elegir otra en el mapa) y guarda.'
         ]
       },
       {
@@ -715,6 +762,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         question: '¿Puedo cambiar el enlace (slug) de mi negocio?',
         answer: 'No. El slug permanece inmutable tras el registro para proteger la vigencia de los códigos QR que ya hayas impreso.'
+      },
+      {
+        question: '¿Cómo configuro tarifas de entrega a domicilio fija o por kilómetro?',
+        answer: 'Como propietario, ve a «Menú → Datos del negocio → 🛵 Configurar tarifas», activa «Incluir costo de entrega en pedidos a domicilio» y elige tarifa base fija o cálculo automático por distancia (Tarifa base + km × Tarifa/km fijando la ubicación de tu negocio en el mapa).'
       },
       {
         question: '¿Los horarios de atención bloquean los cierres de Caja o el uso del panel?',
@@ -819,9 +870,23 @@ export function filterVisibleHelpArticles(articles: HelpArticle[], ctx: HelpVisi
 export function resolveContextualHelpForUrl(url: string): ContextualHelpTarget {
   const clean = (url || '/app').split('?')[0].split('#')[0].toLowerCase();
 
+  if (clean.startsWith('/app/products')) {
+    return {
+      label: 'Productos',
+      primaryArticleId: 'productos-y-categorias',
+      secondaryArticleIds: ['catalogos-y-productos', 'inventario']
+    };
+  }
   if (clean.startsWith('/app/catalogs/') && clean.length > '/app/catalogs/'.length) {
     return {
       label: 'Productos y Catálogo',
+      primaryArticleId: 'productos-y-categorias',
+      secondaryArticleIds: ['catalogos-y-productos', 'inventario']
+    };
+  }
+  if (clean.startsWith('/app/products')) {
+    return {
+      label: 'Maestro de Productos',
       primaryArticleId: 'productos-y-categorias',
       secondaryArticleIds: ['catalogos-y-productos', 'inventario']
     };

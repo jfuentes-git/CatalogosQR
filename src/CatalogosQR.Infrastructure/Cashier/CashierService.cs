@@ -704,11 +704,12 @@ public sealed class CashierService(
                 .Select(x => new OrderItemSummary(x.ProductId ?? Guid.Empty, x.ProductNameSnapshot, x.SkuSnapshot, x.Quantity, x.UnitPrice, x.LineTotal, x.CustomerNote))
                 .ToArray();
 
+            var hasReservedStock = order.StockReservedAtUtc.HasValue && !order.StockDeductedAtUtc.HasValue && !order.StockReturnedAtUtc.HasValue && order.Status != OrderStatus.Delivered && order.Status != OrderStatus.Canceled;
             return new CashierOrderSummary(
                 order.Id, order.OrderNumber, order.Status.ToString(), order.PaymentStatus.ToString(),
                 order.CustomerName, order.CustomerPhone, order.FulfillmentType.ToString(),
                 order.DeliveryAddress, order.TableNumber, order.Notes, order.Currency,
-                order.Subtotal, order.PlacedAtUtc, order.PaidAtUtc, paySummary, itemSummaries, order.DeliveryFee);
+                order.Subtotal, order.PlacedAtUtc, order.PaidAtUtc, paySummary, itemSummaries, order.DeliveryFee, hasReservedStock);
         }).ToArray();
     }
 

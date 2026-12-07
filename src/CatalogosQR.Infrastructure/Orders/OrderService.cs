@@ -38,8 +38,36 @@ public sealed class OrderService(
         if (operatingStatus.IsEnforced && !operatingStatus.IsOpenNow)
             throw new BusinessRuleException(operatingStatus.Message ?? "El negocio se encuentra fuera de horario de atención.");
 
+        var business = catalogData.Business;
         if (request.FulfillmentType == OrderFulfillmentType.Delivery && string.IsNullOrWhiteSpace(request.DeliveryAddress))
             throw new BusinessRuleException("La dirección de entrega es obligatoria cuando la forma de entrega es Entrega a domicilio.");
+
+        decimal deliveryFee = 0m;
+        decimal? deliveryDistanceKm = null;
+        if (request.FulfillmentType == OrderFulfillmentType.Delivery && business.IncludeDeliveryFeeInOrders)
+        {
+            if (business.AutoCalculateDeliveryFee)
+            {
+                if (!business.Latitude.HasValue || !business.Longitude.HasValue)
+                    throw new BusinessRuleException("El negocio tiene activo el cálculo automático de envío pero aún no tiene ubicación configurada en el mapa.");
+                if (!request.CustomerLatitude.HasValue || !request.CustomerLongitude.HasValue)
+                    throw new BusinessRuleException("Para entrega a domicilio debes seleccionar tu ubicación en el mapa para calcular la distancia y la tarifa de envío.");
+
+                var distanceKm = CalculateHaversineKm(
+                    (double)business.Latitude.Value,
+                    (double)business.Longitude.Value,
+                    (double)request.CustomerLatitude.Value,
+                    (double)request.CustomerLongitude.Value);
+                deliveryDistanceKm = Math.Round((decimal)distanceKm, 2, MidpointRounding.AwayFromZero);
+                var baseFee = Math.Max(0m, business.DeliveryBaseFee ?? 0m);
+                var perKm = Math.Max(0m, business.DeliveryFeePerKm ?? 0m);
+                deliveryFee = Math.Round(baseFee + (deliveryDistanceKm.Value * perKm), 2, MidpointRounding.AwayFromZero);
+            }
+            else
+            {
+                deliveryFee = Math.Round(Math.Max(0m, business.DeliveryBaseFee ?? 0m), 2, MidpointRounding.AwayFromZero);
+            }
+        }
 
         var existing = await db.Orders.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(x => x.TenantId == catalogData.Catalog.TenantId && x.IdempotencyKey == idempotencyKey, ct);
@@ -52,8 +80,12 @@ public sealed class OrderService(
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var productIds = requestedItems.Select(x => x.ProductId).ToArray();
+        var catalogLinks = await db.CatalogProducts.IgnoreQueryFilters().AsNoTracking()
+            .Where(cp => cp.TenantId == catalogData.Catalog.TenantId && cp.CatalogId == catalogData.Catalog.Id && cp.IsVisible && productIds.Contains(cp.ProductId))
+            .ToDictionaryAsync(cp => cp.ProductId, ct);
         var products = await db.Products.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => p.TenantId == catalogData.Catalog.TenantId && p.CatalogId == catalogData.Catalog.Id &&
+            .Where(p => p.TenantId == catalogData.Catalog.TenantId &&
+                (p.CatalogId == catalogData.Catalog.Id || catalogLinks.Keys.Contains(p.Id)) &&
                 productIds.Contains(p.Id) && p.Status == ProductStatus.Active)
             .ToListAsync(ct);
         if (products.Count != productIds.Length)
@@ -61,9 +93,6 @@ public sealed class OrderService(
         if (products.Select(x => x.Currency).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
             throw new BusinessRuleException("El catálogo contiene monedas distintas y no se puede calcular el total del pedido.");
 
-        var deliveryFee = request.FulfillmentType == OrderFulfillmentType.Delivery
-            ? Math.Round(Math.Max(0m, request.DeliveryFee), 2, MidpointRounding.AwayFromZero)
-            : 0m;
         var placedAt = DateTime.UtcNow;
         var order = new Order
         {
@@ -72,17 +101,20 @@ public sealed class OrderService(
             Status = OrderStatus.PendingConfirmation, CustomerName = request.CustomerName.Trim(),
             CustomerPhone = NormalizeContact(request.CustomerPhone), FulfillmentType = request.FulfillmentType,
             DeliveryAddress = Clean(request.DeliveryAddress), TableNumber = Clean(request.TableNumber), Notes = Clean(request.Notes),
-            Currency = products[0].Currency, DeliveryFee = deliveryFee, PlacedAtUtc = placedAt, IdempotencyKey = idempotencyKey.Trim()
+            Currency = products[0].Currency, DeliveryFee = deliveryFee, DeliveryDistanceKm = deliveryDistanceKm, PlacedAtUtc = placedAt, IdempotencyKey = idempotencyKey.Trim()
         };
         var productById = products.ToDictionary(x => x.Id);
         var orderItems = requestedItems.Select(x =>
         {
             var product = productById[x.ProductId];
+            var effectivePrice = catalogLinks.TryGetValue(x.ProductId, out var link) && link.PriceOverride.HasValue
+                ? link.PriceOverride.Value
+                : product.Price;
             return new OrderItem
             {
                 TenantId = order.TenantId, OrderId = order.Id, ProductId = product.Id,
-                ProductNameSnapshot = product.Name, SkuSnapshot = product.Sku, UnitPrice = product.Price,
-                Quantity = x.Quantity, LineTotal = product.Price * x.Quantity, CustomerNote = request.Items.First(i => i.ProductId == x.ProductId).CustomerNote?.Trim()
+                ProductNameSnapshot = product.Name, SkuSnapshot = product.Sku, UnitPrice = effectivePrice,
+                Quantity = x.Quantity, LineTotal = effectivePrice * x.Quantity, CustomerNote = request.Items.First(i => i.ProductId == x.ProductId).CustomerNote?.Trim()
             };
         }).ToArray();
         order.Subtotal = orderItems.Sum(x => x.LineTotal) + deliveryFee;
@@ -145,10 +177,17 @@ public sealed class OrderService(
         var stockControlEnabled = await IsStockControlEnabledAsync(ct);
         var hasInventory = stockControlEnabled && await entitlements.HasActiveModuleAsync(TenantId, "INVENTORY", ct);
 
-        if (status == OrderStatus.Accepted && hasInventory)
-            await DeductOrderStockAsync(order, ct);
-        if (status == OrderStatus.Canceled && order.DeliveredAtUtc is null && order.StockDeductedAtUtc is not null && order.StockReturnedAtUtc is null)
-            await ReturnOrderStockAsync(order, ct);
+        if (status == OrderStatus.Accepted && hasInventory && order.StockReservedAtUtc is null)
+            await ReserveOrderStockAsync(order, ct);
+        if (status == OrderStatus.Delivered && order.StockReservedAtUtc is not null && order.StockDeductedAtUtc is null)
+            await FulfillReservedStockAsync(order, ct);
+        if (status == OrderStatus.Canceled && order.DeliveredAtUtc is null)
+        {
+            if (order.StockReservedAtUtc is not null && order.StockDeductedAtUtc is null && order.StockReturnedAtUtc is null)
+                await ReleaseReservedStockAsync(order, ct);
+            else if (order.StockDeductedAtUtc is not null && order.StockReturnedAtUtc is null)
+                await ReturnOrderStockAsync(order, ct);
+        }
 
         if (status == OrderStatus.Accepted)
         {
@@ -194,27 +233,7 @@ public sealed class OrderService(
     {
         EnsureTenantMemberAsync();
         var business = await db.Businesses.AsNoTracking().SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException("Negocio no encontrado.");
-        var design = await db.CatalogDesigns.AsNoTracking().Where(d => d.TenantId == TenantId && d.LogoAssetId != null).FirstOrDefaultAsync(ct)
-            ?? await db.CatalogDesigns.AsNoTracking().FirstOrDefaultAsync(d => d.TenantId == TenantId, ct);
-        var logoUrl = design?.LogoAssetId != null ? $"/api/catalogs/design-assets/{design.LogoAssetId}" : null;
-        return new BusinessContactSummary(
-            business.Name,
-            business.WhatsAppNumber,
-            business.Slug,
-            business.Description,
-            business.TimeZoneId,
-            business.DefaultCurrency,
-            business.FacebookUrl,
-            business.InstagramUrl,
-            business.TwitterUrl,
-            logoUrl,
-            design?.PrimaryColor,
-            business.StreetAddress,
-            business.Neighborhood,
-            business.City,
-            business.State,
-            business.PostalCode,
-            business.AddressReference);
+        return await BuildBusinessContactSummaryAsync(business, ct);
     }
 
     public async Task<BusinessContactSummary> UpdateBusinessContactAsync(UpdateBusinessContactRequest request, CancellationToken ct)
@@ -235,6 +254,44 @@ public sealed class OrderService(
         if (request.PostalCode is not null) business.PostalCode = string.IsNullOrWhiteSpace(request.PostalCode) ? null : request.PostalCode.Trim();
         if (request.AddressReference is not null) business.AddressReference = string.IsNullOrWhiteSpace(request.AddressReference) ? null : request.AddressReference.Trim();
         await db.SaveChangesAsync(ct);
+        return await BuildBusinessContactSummaryAsync(business, ct);
+    }
+
+    public async Task<BusinessContactSummary> UpdateBusinessDeliveryTariffsAsync(UpdateBusinessDeliveryTariffsRequest request, CancellationToken ct)
+    {
+        EnsureTenantMemberAsync();
+        if (!tenant.CanManageCatalogDesign) throw new UnauthorizedAccessException("Solo el propietario del negocio puede configurar las tarifas de entrega.");
+        var business = await db.Businesses.SingleOrDefaultAsync(ct) ?? throw new KeyNotFoundException("Negocio no encontrado.");
+
+        if (request.DeliveryBaseFee is < 0) throw new BusinessRuleException("La tarifa base de entrega no puede ser negativa.");
+        if (request.DeliveryFeePerKm is < 0) throw new BusinessRuleException("El costo por kilómetro no puede ser negativo.");
+        if (request.Latitude.HasValue != request.Longitude.HasValue)
+            throw new BusinessRuleException("Debes proporcionar tanto la latitud como la longitud del negocio.");
+
+        if (request.IncludeDeliveryFeeInOrders && request.AutoCalculateDeliveryFee)
+        {
+            var effectiveLat = request.Latitude ?? business.Latitude;
+            var effectiveLng = request.Longitude ?? business.Longitude;
+            if (!effectiveLat.HasValue || !effectiveLng.HasValue)
+                throw new BusinessRuleException("Para activar el cálculo automático por distancia debes fijar la ubicación de tu negocio en el mapa.");
+        }
+
+        business.IncludeDeliveryFeeInOrders = request.IncludeDeliveryFeeInOrders;
+        business.AutoCalculateDeliveryFee = request.IncludeDeliveryFeeInOrders && request.AutoCalculateDeliveryFee;
+        business.DeliveryBaseFee = request.DeliveryBaseFee.HasValue ? Math.Round(request.DeliveryBaseFee.Value, 2, MidpointRounding.AwayFromZero) : null;
+        business.DeliveryFeePerKm = request.DeliveryFeePerKm.HasValue ? Math.Round(request.DeliveryFeePerKm.Value, 2, MidpointRounding.AwayFromZero) : null;
+        if (request.Latitude.HasValue && request.Longitude.HasValue)
+        {
+            business.Latitude = Math.Round(request.Latitude.Value, 6, MidpointRounding.AwayFromZero);
+            business.Longitude = Math.Round(request.Longitude.Value, 6, MidpointRounding.AwayFromZero);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await BuildBusinessContactSummaryAsync(business, ct);
+    }
+
+    private async Task<BusinessContactSummary> BuildBusinessContactSummaryAsync(Domain.Tenancy.Business business, CancellationToken ct)
+    {
         var design = await db.CatalogDesigns.AsNoTracking().Where(d => d.TenantId == TenantId && d.LogoAssetId != null).FirstOrDefaultAsync(ct)
             ?? await db.CatalogDesigns.AsNoTracking().FirstOrDefaultAsync(d => d.TenantId == TenantId, ct);
         var logoUrl = design?.LogoAssetId != null ? $"/api/catalogs/design-assets/{design.LogoAssetId}" : null;
@@ -255,31 +312,89 @@ public sealed class OrderService(
             business.City,
             business.State,
             business.PostalCode,
-            business.AddressReference);
+            business.AddressReference,
+            business.Latitude,
+            business.Longitude,
+            business.IncludeDeliveryFeeInOrders,
+            business.AutoCalculateDeliveryFee,
+            business.DeliveryBaseFee,
+            business.DeliveryFeePerKm);
     }
 
-    private async Task DeductOrderStockAsync(Order order, CancellationToken ct)
+    private async Task ReserveOrderStockAsync(Order order, CancellationToken ct)
     {
         var items = await db.OrderItems.Where(x => x.OrderId == order.Id).ToListAsync(ct);
         var productIds = items.Where(x => x.ProductId.HasValue).Select(x => x.ProductId!.Value).ToArray();
         var inventory = await db.InventoryItems.Where(x => productIds.Contains(x.ProductId) && x.IsActive).ToDictionaryAsync(x => x.ProductId, ct);
         var missing = items.FirstOrDefault(x => !x.ProductId.HasValue || !inventory.ContainsKey(x.ProductId.Value));
         if (missing is not null) throw new BusinessRuleException($"Configura el control de stock para el producto '{missing.ProductNameSnapshot}' antes de aceptar el pedido.");
+        var now = DateTime.UtcNow;
         foreach (var line in items)
         {
             var item = inventory[line.ProductId!.Value];
+            var available = item.QuantityOnHand - item.QuantityReserved;
+            if (available < line.Quantity)
+                throw new BusinessRuleException($"Existencia disponible insuficiente para '{line.ProductNameSnapshot}'. Disponible: {available} {item.UnitCode} (Físico: {item.QuantityOnHand}, Reservado: {item.QuantityReserved}).");
+            item.QuantityReserved += line.Quantity;
+            item.UpdatedAtUtc = now;
+            db.InventoryMovements.Add(new InventoryMovement
+            {
+                TenantId = TenantId, InventoryItemId = item.Id, MovementType = InventoryMovementType.OrderReserve,
+                QuantityChange = line.Quantity, OccurredAtUtc = now, ActorUserId = tenant.UserId,
+                OrderId = order.Id, IdempotencyKey = $"order:{order.Id:N}:reserve:{line.ProductId:N}",
+                Note = $"Reserva de inventario al aceptar el pedido {order.OrderNumber}"
+            });
+        }
+        order.StockReservedAtUtc = now;
+    }
+
+    private async Task FulfillReservedStockAsync(Order order, CancellationToken ct)
+    {
+        var lines = await db.OrderItems.Where(x => x.OrderId == order.Id && x.ProductId != null).ToListAsync(ct);
+        var ids = lines.Select(x => x.ProductId!.Value).ToArray();
+        var inventory = await db.InventoryItems.IgnoreQueryFilters().Where(x => x.TenantId == TenantId && ids.Contains(x.ProductId))
+            .ToDictionaryAsync(x => x.ProductId, ct);
+        var now = DateTime.UtcNow;
+        foreach (var line in lines)
+        {
+            if (!inventory.TryGetValue(line.ProductId!.Value, out var item)) continue;
             if (item.QuantityOnHand < line.Quantity)
-                throw new BusinessRuleException($"Existencia insuficiente para '{line.ProductNameSnapshot}'. Disponible: {item.QuantityOnHand} {item.UnitCode}.");
+                throw new BusinessRuleException($"Existencia física insuficiente para entregar '{line.ProductNameSnapshot}'. Físico: {item.QuantityOnHand} {item.UnitCode}.");
+            item.QuantityReserved = Math.Max(0m, item.QuantityReserved - line.Quantity);
             item.QuantityOnHand -= line.Quantity;
-            item.UpdatedAtUtc = DateTime.UtcNow;
+            item.UpdatedAtUtc = now;
             db.InventoryMovements.Add(new InventoryMovement
             {
                 TenantId = TenantId, InventoryItemId = item.Id, MovementType = InventoryMovementType.OrderDeduction,
-                QuantityChange = -line.Quantity, OccurredAtUtc = DateTime.UtcNow, ActorUserId = tenant.UserId,
-                OrderId = order.Id, IdempotencyKey = $"order:{order.Id:N}:deduct:{line.ProductId:N}", Note = $"Descuento por aceptación del pedido {order.OrderNumber}"
+                QuantityChange = -line.Quantity, OccurredAtUtc = now, ActorUserId = tenant.UserId,
+                OrderId = order.Id, IdempotencyKey = $"order:{order.Id:N}:deduct:{line.ProductId:N}",
+                Note = $"Salida física definitiva al entregar el pedido {order.OrderNumber}"
             });
         }
-        order.StockDeductedAtUtc = DateTime.UtcNow;
+        order.StockDeductedAtUtc = now;
+    }
+
+    private async Task ReleaseReservedStockAsync(Order order, CancellationToken ct)
+    {
+        var lines = await db.OrderItems.Where(x => x.OrderId == order.Id && x.ProductId != null).ToListAsync(ct);
+        var ids = lines.Select(x => x.ProductId!.Value).ToArray();
+        var inventory = await db.InventoryItems.IgnoreQueryFilters().Where(x => x.TenantId == TenantId && ids.Contains(x.ProductId))
+            .ToDictionaryAsync(x => x.ProductId, ct);
+        var now = DateTime.UtcNow;
+        foreach (var line in lines)
+        {
+            if (!inventory.TryGetValue(line.ProductId!.Value, out var item)) continue;
+            item.QuantityReserved = Math.Max(0m, item.QuantityReserved - line.Quantity);
+            item.UpdatedAtUtc = now;
+            db.InventoryMovements.Add(new InventoryMovement
+            {
+                TenantId = TenantId, InventoryItemId = item.Id, MovementType = InventoryMovementType.OrderRelease,
+                QuantityChange = line.Quantity, OccurredAtUtc = now, ActorUserId = tenant.UserId,
+                OrderId = order.Id, IdempotencyKey = $"order:{order.Id:N}:release:{line.ProductId:N}",
+                Note = $"Liberación de reserva por cancelación del pedido {order.OrderNumber} antes de entrega"
+            });
+        }
+        order.StockReturnedAtUtc = now;
     }
 
     private async Task ReturnOrderStockAsync(Order order, CancellationToken ct)
@@ -352,10 +467,25 @@ public sealed class OrderService(
                 ids.Length > 0 ? ids[0] : null,
                 ids);
         }).ToArray(),
-        order.PaymentStatus.ToString(), order.PaidAtUtc, order.DeliveryFee);
+        order.PaymentStatus.ToString(), order.PaidAtUtc, order.DeliveryFee,
+        order.StockReservedAtUtc.HasValue && !order.StockDeductedAtUtc.HasValue && !order.StockReturnedAtUtc.HasValue && order.Status != OrderStatus.Delivered && order.Status != OrderStatus.Canceled,
+        order.DeliveryDistanceKm);
 
     private static PublicOrderReceipt ToReceipt(Order order, string? whatsappNumber) =>
-        new(order.Id, order.OrderNumber, order.Status.ToString(), order.Subtotal, order.Currency, whatsappNumber, order.PlacedAtUtc, order.DeliveryFee);
+        new(order.Id, order.OrderNumber, order.Status.ToString(), order.Subtotal, order.Currency, whatsappNumber, order.PlacedAtUtc, order.DeliveryFee, order.DeliveryDistanceKm);
+
+    private static double CalculateHaversineKm(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double EarthRadiusKm = 6371.0;
+        static double ToRadians(double deg) => deg * Math.PI / 180.0;
+        var dLat = ToRadians(lat2 - lat1);
+        var dLon = ToRadians(lon2 - lon1);
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
+              + Math.Cos(ToRadians(lat1)) * Math.Cos(ToRadians(lat2))
+              * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        return EarthRadiusKm * c;
+    }
 
     private async Task<bool> IsStockControlEnabledAsync(CancellationToken ct) =>
         await db.InventorySettings.AsNoTracking().AnyAsync(x => x.ControlStockEnabled, ct);

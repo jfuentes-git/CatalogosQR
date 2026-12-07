@@ -224,6 +224,12 @@
             </div>
           </div>
 
+          @if (order.hasReservedStock) {
+            <div class="downgrade-notice" role="status" style="margin:0">
+              <strong>Inventario reservado:</strong> El cobro no descuenta existencias físicas. Recuerda avanzar este pedido a <strong>Entregado</strong> en Pedidos para registrar la salida física definitiva.
+            </div>
+          }
+
           <div class="checkout-items">
             @for (item of order.items; track item.productId) {
               <div class="checkout-item">

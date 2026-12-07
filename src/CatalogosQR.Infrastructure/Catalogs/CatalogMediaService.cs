@@ -32,6 +32,10 @@ public sealed class CatalogMediaService(CatalogosQrDbContext db, ITenantContext 
         var image = await db.ProductImages.SingleOrDefaultAsync(x => x.Id == imageId && x.ProductId == productId, ct)
             ?? throw new KeyNotFoundException("Imagen no encontrada.");
 
+        var totalImages = await db.ProductImages.CountAsync(x => x.ProductId == productId, ct);
+        if (totalImages <= 1)
+            throw new BusinessRuleException("El producto debe conservar al menos una imagen. Sube otra imagen primero si deseas reemplazarla.");
+
         var wasPrimary = image.IsPrimary;
         db.ProductImages.Remove(image);
 

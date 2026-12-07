@@ -1,23 +1,33 @@
 import { Component, HostListener, OnInit, computed, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
-import { CatalogSummary, InventoryItemSummary, InventoryMovementSummary, InventorySettingsSummary, ProductSummary } from '../core/contracts';
+import { CatalogSummary, InventoryItemSummary, InventoryMovementSummary, InventorySettingsSummary, ProductSummary, RawMaterialListResponse, RawMaterialMovementSummary } from '../core/contracts';
 
 type InventorySortColumn = 'productName' | 'sku' | 'categoryName' | 'productStatus' | 'reorderLevel' | 'quantityOnHand';
 
 @Component({
   selector: 'app-inventory-page',
   standalone: true,
-  imports: [FormsModule, DatePipe, DecimalPipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './inventory-page.html',
   styleUrl: './inventory-page.css',
 })
 export class InventoryPage implements OnInit {
+  readonly activeTab = signal<'finished' | 'raw'>('finished');
   readonly items = signal<InventoryItemSummary[]>([]);
   readonly products = signal<ProductSummary[]>([]);
   readonly movements = signal<InventoryMovementSummary[]>([]);
   readonly settings = signal<InventorySettingsSummary>({ controlStockEnabled: false });
+
+  readonly rawList = signal<RawMaterialListResponse | null>(null);
+  readonly rawMovements = signal<RawMaterialMovementSummary[]>([]);
+  rawMovementMaterialId = '';
+  rawMovementType = 0;
+  rawMovementQuantity = 1;
+  rawMovementUnitCost: number | null = null;
+  rawMovementNote = '';
 
   readonly filterQuery = signal('');
   readonly filterCategory = signal('');
@@ -120,9 +130,10 @@ export class InventoryPage implements OnInit {
     return 'Activo';
   }
 
-  openAddModal(): void {
+  async openAddModal(): Promise<void> {
     this.error.set('');
     this.showAddModal.set(true);
+    await this.loadMasterProductsForPicker();
   }
 
   closeAddModal(): void {
@@ -131,32 +142,116 @@ export class InventoryPage implements OnInit {
 
   availableProducts(): ProductSummary[] {
     const configured = new Set(this.items().map(item => item.productId));
-    return this.products().filter(product => product.status !== 'Archived' && !configured.has(product.id));
+    const seen = new Set<string>();
+    const out: ProductSummary[] = [];
+    for (const product of this.products()) {
+      if (product.status === 'Archived' || configured.has(product.id) || seen.has(product.id)) continue;
+      seen.add(product.id);
+      out.push(product);
+    }
+    return out;
+  }
+
+  movementTypeLabel(type: string): string {
+    switch (type) {
+      case 'Entry': return 'Entrada';
+      case 'Exit': return 'Salida';
+      case 'Adjustment': return 'Ajuste manual';
+      case 'OrderReserve': return 'Reserva por pedido aceptado';
+      case 'OrderRelease': return 'Liberación de reserva';
+      case 'OrderDeduction': return 'Salida física por entrega';
+      case 'OrderReturn': return 'Devolución por cancelación';
+      default: return type;
+    }
+  }
+
+  rawMovementTypeLabel(type: string): string {
+    switch (type) {
+      case 'Purchase': return 'Compra / Entrada';
+      case 'ProductionOut': return 'Salida a producción / cocina';
+      case 'Waste': return 'Merma';
+      case 'Adjustment': return 'Ajuste manual';
+      default: return type;
+    }
   }
 
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [settings, items] = await Promise.all([this.api.inventorySettings(), this.api.inventoryItems()]);
+      const [settings, items, raw] = await Promise.all([
+        this.api.inventorySettings(),
+        this.api.inventoryItems(),
+        this.api.rawMaterials().catch(() => null)
+      ]);
       this.settings.set(settings);
       this.items.set(items);
+      this.rawList.set(raw);
 
-      if (this.api.hasRoleModule('CATALOGS')) {
-        try {
-          const catalogs = await this.api.catalogs();
-          const lists = await Promise.all(catalogs.map((catalog: CatalogSummary) => this.api.products(catalog.id)));
-          this.products.set(lists.flat());
-        } catch {
-          this.products.set([]);
-        }
-      }
+      await this.loadMasterProductsForPicker();
 
       if (!this.movementProductId && items.length) this.movementProductId = items[0].productId;
       if (this.movementProductId) await this.loadMovements(this.movementProductId);
+
+      const activeRaw = (raw?.items ?? []).filter(r => r.isActive);
+      if (!this.rawMovementMaterialId && activeRaw.length) this.rawMovementMaterialId = activeRaw[0].id;
+      if (this.rawMovementMaterialId) await this.loadRawMovements(this.rawMovementMaterialId);
     } catch {
       this.error.set('No se pudo cargar el inventario. Verifica que el módulo esté activo para este negocio.');
     } finally { this.loading.set(false); }
+  }
+
+  private async loadMasterProductsForPicker(): Promise<void> {
+    if (!this.api.hasRoleModule('CATALOGS')) return;
+    try {
+      const master = await this.api.masterProducts();
+      this.products.set(master.items.map(m => ({
+        id: m.id,
+        name: m.name,
+        description: m.description ?? null,
+        ingredients: m.ingredients ?? null,
+        sku: m.sku ?? null,
+        price: m.basePrice,
+        currency: m.currency,
+        status: m.status,
+        categoryId: null,
+        imageIds: m.imageIds
+      })));
+    } catch {
+      try {
+        const catalogs = await this.api.catalogs();
+        const lists = await Promise.all(catalogs.map((catalog: CatalogSummary) => this.api.products(catalog.id)));
+        this.products.set(lists.flat());
+      } catch {
+        this.products.set([]);
+      }
+    }
+  }
+
+  async loadRawMovements(rawMaterialId: string): Promise<void> {
+    this.rawMovementMaterialId = rawMaterialId;
+    try { this.rawMovements.set(await this.api.rawMaterialMovements(rawMaterialId)); }
+    catch { this.rawMovements.set([]); }
+  }
+
+  async createRawMovement(): Promise<void> {
+    if (!this.rawMovementMaterialId || this.saving()) return;
+    this.saving.set(true); this.error.set(''); this.success.set('');
+    try {
+      await this.api.createRawMaterialMovement(this.rawMovementMaterialId, {
+        movementType: this.rawMovementType,
+        quantity: this.rawMovementQuantity,
+        unitCost: this.rawMovementType === 0 ? this.rawMovementUnitCost : null,
+        note: this.rawMovementNote.trim() || undefined
+      });
+      this.success.set('Movimiento de materia prima registrado.');
+      this.rawMovementQuantity = 1;
+      this.rawMovementUnitCost = null;
+      this.rawMovementNote = '';
+      await this.load();
+    } catch {
+      this.error.set('No se pudo registrar el movimiento de materia prima. Verifica que no deje existencias negativas.');
+    } finally { this.saving.set(false); }
   }
 
   async toggleStockControl(enabled: boolean): Promise<void> {

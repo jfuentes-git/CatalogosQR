@@ -33,6 +33,17 @@ public sealed class Product : TenantEntity, ITenantOwned
     public int SortOrder { get; set; }
 }
 
+public sealed class CatalogProduct : TenantEntity, ITenantOwned
+{
+    public Guid CatalogId { get; set; }
+    public Guid ProductId { get; set; }
+    public Guid? CategoryId { get; set; }
+    public decimal? PriceOverride { get; set; }
+    public decimal? RegularPrice { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsVisible { get; set; } = true;
+}
+
 public sealed class ProductImage : TenantEntity, ITenantOwned
 {
     public Guid ProductId { get; set; }

@@ -1,0 +1,18 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='freshBg' cx='50%' cy='50%' r='72%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='76%' stop-color='#f4fbf6'/>
+      <stop offset='100%' stop-color='#e1f5e7'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='url(#freshBg)'/>
+  <rect x='26' y='26' width='748' height='948' rx='20' fill='none' stroke='#15803d' stroke-width='3' opacity='0.8'/>
+  <rect x='38' y='38' width='724' height='924' rx='14' fill='none' stroke='#10b981' stroke-width='1.5' opacity='0.55'/>
+  <g fill='#16a34a' opacity='0.75'>
+    <path d='M48 68 C48 48, 68 48, 76 48 C76 68, 56 76, 48 68 Z'/>
+    <path d='M752 68 C752 48, 732 48, 724 48 C724 68, 744 76, 752 68 Z'/>
+    <path d='M48 932 C48 952, 68 952, 76 952 C76 932, 56 924, 48 932 Z'/>
+    <path d='M752 932 C752 952, 732 952, 724 952 C724 932, 744 924, 752 932 Z'/>
+  </g>
+</svg>

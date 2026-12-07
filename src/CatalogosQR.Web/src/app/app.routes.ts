@@ -19,7 +19,6 @@ import { AdminModulesPage } from './pages/admin-modules-page';
 import { TeamPage } from './pages/team-page';
 import { AcceptInvitationPage } from './pages/accept-invitation-page';
 import { PaymentsHistoryPage } from './pages/payments-history-page';
-import { BusinessPage } from './pages/business-page';
 import { ProfilePage } from './pages/profile-page';
 
 export const routes: Routes = [
@@ -39,10 +38,11 @@ export const routes: Routes = [
     { path: 'profile', component: ProfilePage },
     { path: 'catalogs', component: CatalogsPage, canActivate: [moduleGuard('CATALOGS')] },
     { path: 'catalogs/:catalogId', component: CatalogEditorPage, canActivate: [moduleGuard('CATALOGS')] },
+    { path: 'products', loadComponent: () => import('./pages/products-page').then(m => m.ProductsPage), canActivate: [moduleGuard('CATALOGS')] },
     { path: 'subscription', component: SubscriptionPage, canActivate: [ownerGuard] },
     { path: 'team', component: TeamPage, canActivate: [ownerGuard] },
     { path: 'payments-history', component: PaymentsHistoryPage, canActivate: [ownerGuard] },
-    { path: 'business', component: BusinessPage, canActivate: [ownerGuard] },
+    { path: 'business', loadComponent: () => import('./pages/business-page').then(m => m.BusinessPage), canActivate: [ownerGuard] },
     { path: 'modules', component: ModulesPage, canActivate: [ownerGuard] },
     { path: 'inventory', component: InventoryPage, canActivate: [moduleGuard('INVENTORY')] },
     { path: 'orders', component: OrdersPage, canActivate: [moduleGuard('ORDERS')] },

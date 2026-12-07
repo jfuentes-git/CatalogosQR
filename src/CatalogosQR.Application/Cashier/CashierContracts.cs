@@ -50,7 +50,8 @@ public sealed record CashierOrderSummary(
     DateTime? PaidAtUtc,
     CashPaymentSummary? Payment,
     IReadOnlyList<OrderItemSummary> Items,
-    decimal DeliveryFee = 0
+    decimal DeliveryFee = 0,
+    bool HasReservedStock = false
 );
 
 public sealed record CashMethodBreakdown(string Method, int Count, decimal TotalAmount);

@@ -30,6 +30,8 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
   readonly receipt = signal<PublicOrderReceipt | null>(null);
   readonly orderSentModalOpen = signal(false);
   readonly whatsappLaunched = signal(false);
+  readonly editingNoteProduct = signal<{ id: string; name: string } | null>(null);
+  noteDraft = '';
   readonly whatsappFallbackUrl = signal('');
   readonly reloadingCatalog = signal(false);
   readonly editorCatalogId = signal<string | null>(null);
@@ -44,9 +46,12 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
   customerPhone = '';
   fulfillmentType: OrderFulfillmentType = 0;
   deliveryAddress = '';
-  deliveryFee: number | null = null;
   tableNumber = '';
   notes = '';
+  readonly customerLatitude = signal<number | null>(null);
+  readonly customerLongitude = signal<number | null>(null);
+  readonly mapDraftLat = signal<number | null>(null);
+  readonly mapDraftLng = signal<number | null>(null);
 
   // Interactive OpenStreetMap / Leaflet address picker
   mapSearchQuery = '';
@@ -208,17 +213,58 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       return quantity > 0 ? [{ ...product, quantity, lineTotal: product.price * quantity }] : [];
     });
   }
+  isDeliveryFeeIncluded(): boolean {
+    return Boolean(this.catalog()?.deliveryTariff?.includeDeliveryFeeInOrders);
+  }
+  isAutoDeliveryTariff(): boolean {
+    const t = this.catalog()?.deliveryTariff;
+    return Boolean(t?.includeDeliveryFeeInOrders && t?.autoCalculateDeliveryFee);
+  }
+  isFixedDeliveryTariff(): boolean {
+    const t = this.catalog()?.deliveryTariff;
+    return Boolean(t?.includeDeliveryFeeInOrders && !t?.autoCalculateDeliveryFee);
+  }
+  deliveryDistanceKm(): number | null {
+    if (this.fulfillmentType !== 0 || !this.isAutoDeliveryTariff()) return null;
+    const t = this.catalog()?.deliveryTariff;
+    const cLat = this.customerLatitude();
+    const cLng = this.customerLongitude();
+    if (t?.businessLatitude == null || t?.businessLongitude == null || cLat == null || cLng == null) return null;
+    const km = this.calculateHaversineKm(t.businessLatitude, t.businessLongitude, cLat, cLng);
+    return Math.round(km * 100) / 100;
+  }
   deliveryFeeAmount(): number {
     if (this.fulfillmentType !== 0) return 0;
-    const raw = Number(this.deliveryFee);
-    if (!Number.isFinite(raw) || raw <= 0) return 0;
-    return Math.round(raw * 100) / 100;
+    const t = this.catalog()?.deliveryTariff;
+    if (!t?.includeDeliveryFeeInOrders) return 0;
+    const baseFee = Math.max(0, Number(t.deliveryBaseFee ?? 0));
+    if (!t.autoCalculateDeliveryFee) {
+      return Math.round(baseFee * 100) / 100;
+    }
+    const km = this.deliveryDistanceKm();
+    if (km === null) return 0;
+    const perKm = Math.max(0, Number(t.deliveryFeePerKm ?? 0));
+    return Math.round((baseFee + km * perKm) * 100) / 100;
+  }
+  private calculateHaversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371.0;
+    const toRad = (deg: number) => deg * Math.PI / 180.0;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2
+      + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
   }
   itemsSubtotal(): number { return this.cartItems().reduce((sum, item) => sum + item.lineTotal, 0); }
   subtotal(): number { return Math.round((this.itemsSubtotal() + this.deliveryFeeAmount()) * 100) / 100; }
   subtotalNet(): number { return Math.round((this.subtotal() / 1.16) * 100) / 100; }
   taxAmount(): number { return Math.round((this.subtotal() - this.subtotalNet()) * 100) / 100; }
   productImage(product: PublicProductSummary): string { return this.selectedImages()[product.id] || product.imageIds[0] || ''; }
+  discountPercent(product: PublicProductSummary): number {
+    if (product.regularPrice == null || product.regularPrice <= 0 || product.regularPrice <= product.price) return 0;
+    return Math.round(((product.regularPrice - product.price) / product.regularPrice) * 100);
+  }
   selectProductImage(productId: string, imageId: string): void { this.selectedImages.update(current => ({ ...current, [productId]: imageId })); }
   openImage(product: PublicProductSummary, imageId: string): void {
     const ids = product.imageIds?.length ? product.imageIds : (imageId ? [imageId] : []);
@@ -275,6 +321,24 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
   }
   updateProductNote(productId: string, note: string): void { this.productNotes.update(current => ({ ...current, [productId]: note })); }
 
+  openProductNoteModal(product: PublicProductSummary, event: Event): void {
+    event.stopPropagation();
+    this.noteDraft = this.productNotes()[product.id] ?? '';
+    this.editingNoteProduct.set({ id: product.id, name: product.name });
+  }
+
+  closeProductNoteModal(): void {
+    this.editingNoteProduct.set(null);
+    this.noteDraft = '';
+  }
+
+  saveProductNoteModal(): void {
+    const target = this.editingNoteProduct();
+    if (!target) return;
+    this.updateProductNote(target.id, this.noteDraft.trim());
+    this.closeProductNoteModal();
+  }
+
   requestOrderConfirmation(): void {
     if (!this.validateOrderDetails()) return;
     this.orderConfirmDialog?.nativeElement.showModal();
@@ -297,8 +361,10 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
         customerName: this.customerName.trim(),
         customerPhone: this.customerPhone.trim(),
         fulfillmentType: this.fulfillmentType,
-        deliveryAddress: this.fulfillmentType === 0 ? this.deliveryAddress.trim() : null,
-        deliveryFee: this.deliveryFeeAmount(),
+        deliveryAddress: this.fulfillmentType === 0 && this.deliveryAddress.trim() ? this.deliveryAddress.trim() : null,
+        deliveryFee: 0,
+        customerLatitude: this.fulfillmentType === 0 ? this.customerLatitude() : null,
+        customerLongitude: this.fulfillmentType === 0 ? this.customerLongitude() : null,
         tableNumber: this.fulfillmentType === 2 ? this.tableNumber.trim() : null,
         notes: this.notes.trim() || null,
         items: this.cartItems().map(item => ({ productId: item.id, quantity: item.quantity, customerNote: this.productNotes()[item.id]?.trim() || null })),
@@ -340,7 +406,10 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       this.cartOpen.set(false);
       this.idempotencyKey = crypto.randomUUID();
       if (whatsappNumber) {
-        const fulfillment = this.fulfillmentType === 0 ? `Entrega a domicilio: ${this.deliveryAddress.trim()}`
+        const effectiveFee = result.deliveryFee ?? 0;
+        const distanceText = result.deliveryDistanceKm != null ? ` (~${result.deliveryDistanceKm} km)` : '';
+        const fulfillment = this.fulfillmentType === 0
+          ? (this.deliveryAddress.trim() ? `Entrega a domicilio: ${this.deliveryAddress.trim()}` : 'Entrega a domicilio (tarifa base)')
           : this.fulfillmentType === 1 ? 'Recoleccion' : `Consumo en el negocio, mesa ${this.tableNumber.trim()}`;
         const lines = payload.items.map(item => {
           const product = catalog.products.find(candidate => candidate.id === item.productId);
@@ -353,7 +422,7 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
           `Telefono o WhatsApp: ${payload.customerPhone}`,
           `Modalidad: ${fulfillment}`,
           ...lines,
-          payload.deliveryFee > 0 ? `Costo de entrega a domicilio: ${payload.deliveryFee.toLocaleString('es-MX', { style: 'currency', currency: result.currency })}` : '',
+          effectiveFee > 0 ? `Costo de entrega a domicilio${distanceText}: ${effectiveFee.toLocaleString('es-MX', { style: 'currency', currency: result.currency })}` : '',
           `Total: ${result.subtotal.toLocaleString('es-MX', { style: 'currency', currency: result.currency })}`,
           payload.notes ? `Nota: ${payload.notes}` : '',
           'El pedido esta pendiente de confirmacion del negocio.',
@@ -413,7 +482,8 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       this.customerPhone = '';
       this.fulfillmentType = 0;
       this.deliveryAddress = '';
-      this.deliveryFee = null;
+      this.customerLatitude.set(null);
+      this.customerLongitude.set(null);
       this.tableNumber = '';
       this.notes = '';
       this.idempotencyKey = crypto.randomUUID();
@@ -431,9 +501,15 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       this.orderError.set('Ingresa el nombre y el telefono o WhatsApp del cliente.');
       return false;
     }
-    if (this.fulfillmentType === 0 && !this.deliveryAddress.trim()) {
-      this.orderError.set('Ingresa la direccion para la entrega a domicilio.');
-      return false;
+    if (this.fulfillmentType === 0) {
+      if (!this.deliveryAddress.trim()) {
+        this.orderError.set('Ingresa la direccion para la entrega a domicilio.');
+        return false;
+      }
+      if (this.isAutoDeliveryTariff() && (this.customerLatitude() === null || this.customerLongitude() === null)) {
+        this.orderError.set('Selecciona tu ubicación en el mapa (botón 📍 Buscar) para calcular la distancia y la tarifa de entrega.');
+        return false;
+      }
     }
     if (this.fulfillmentType === 2 && !this.tableNumber.trim()) {
       this.orderError.set('Ingresa el numero de mesa.');
@@ -562,6 +638,13 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     if (selected) {
       this.deliveryAddress = selected;
     }
+    const lat = this.mapDraftLat();
+    const lng = this.mapDraftLng();
+    if (lat !== null && lng !== null) {
+      this.customerLatitude.set(Math.round(lat * 1_000_000) / 1_000_000);
+      this.customerLongitude.set(Math.round(lng * 1_000_000) / 1_000_000);
+    }
+    this.orderError.set('');
     this.closeMapModal();
   }
 
@@ -591,9 +674,13 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     const lat = parseFloat(item.lat);
     const lon = parseFloat(item.lon);
     this.mapSelectedAddress.set(item.display_name);
-    if (this.leafletMap && this.leafletMarker && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-      this.leafletMap.setView([lat, lon], 16);
-      this.leafletMarker.setLatLng([lat, lon]);
+    if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+      this.mapDraftLat.set(lat);
+      this.mapDraftLng.set(lon);
+      if (this.leafletMap && this.leafletMarker) {
+        this.leafletMap.setView([lat, lon], 16);
+        this.leafletMarker.setLatLng([lat, lon]);
+      }
     }
   }
 
@@ -607,6 +694,8 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     navigator.geolocation.getCurrentPosition(
       async pos => {
         const { latitude, longitude } = pos.coords;
+        this.mapDraftLat.set(latitude);
+        this.mapDraftLng.set(longitude);
         if (this.leafletMap && this.leafletMarker) {
           this.leafletMap.setView([latitude, longitude], 16);
           this.leafletMarker.setLatLng([latitude, longitude]);
@@ -667,8 +756,9 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       this.leafletMarker = null;
     }
 
-    const defaultLat = 19.4326;
-    const defaultLon = -99.1332;
+    const t = this.catalog()?.deliveryTariff;
+    const defaultLat = this.customerLatitude() ?? t?.businessLatitude ?? 19.4326;
+    const defaultLon = this.customerLongitude() ?? t?.businessLongitude ?? -99.1332;
     this.leafletMap = L.map(container).setView([defaultLat, defaultLon], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -676,15 +766,21 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     }).addTo(this.leafletMap);
 
     this.leafletMarker = L.marker([defaultLat, defaultLon], { draggable: true }).addTo(this.leafletMap);
+    this.mapDraftLat.set(defaultLat);
+    this.mapDraftLng.set(defaultLon);
 
     this.leafletMap.on('click', (e: any) => {
       const { lat, lng } = e.latlng;
       this.leafletMarker.setLatLng([lat, lng]);
+      this.mapDraftLat.set(lat);
+      this.mapDraftLng.set(lng);
       void this.reverseGeocode(lat, lng);
     });
 
     this.leafletMarker.on('dragend', () => {
       const pos = this.leafletMarker.getLatLng();
+      this.mapDraftLat.set(pos.lat);
+      this.mapDraftLng.set(pos.lng);
       void this.reverseGeocode(pos.lat, pos.lng);
     });
 

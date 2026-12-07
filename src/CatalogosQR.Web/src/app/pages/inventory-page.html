@@ -13,12 +13,22 @@
 @if (loading()) {
   <div class="empty">Cargando inventario…</div>
 } @else {
+  <div class="inv-subtabs" role="tablist">
+    <button type="button" role="tab" [class.active]="activeTab() === 'finished'" (click)="activeTab.set('finished')">
+      Producto terminado ({{ items().length }})
+    </button>
+    <button type="button" role="tab" [class.active]="activeTab() === 'raw'" (click)="activeTab.set('raw')">
+      Materia prima ({{ rawList()?.activeCount ?? 0 }})
+    </button>
+  </div>
+
+  @if (activeTab() === 'finished') {
   <section class="stock-control-card">
     <div>
       <span class="toggle-icon">↕</span>
       <div>
-        <strong>Control de stock en pedidos</strong>
-        <p>Cuando esté activo, aceptar pedidos validará y descontará existencias.</p>
+        <strong>Control de stock en pedidos (Físico / Reservado / Disponible)</strong>
+        <p>Al aceptar un pedido se reserva el stock (baja Disponible); los cobros anticipados conservan la reserva; al marcar como Entregado se registra la salida física definitiva.</p>
       </div>
     </div>
     <label class="switch">
@@ -97,9 +107,11 @@
                 </th>
                 <th class="col-right">
                   <button type="button" class="sort-col" [class.active]="sortColumn() === 'quantityOnHand'" (click)="toggleSort('quantityOnHand')">
-                    Existencia <span>{{ sortIndicator('quantityOnHand') }}</span>
+                    Físico <span>{{ sortIndicator('quantityOnHand') }}</span>
                   </button>
                 </th>
+                <th class="col-right">Reservado</th>
+                <th class="col-right">Disponible</th>
               </tr>
             </thead>
             <tbody>
@@ -112,7 +124,12 @@
                   <td>
                     <div class="product-cell">
                       <span class="product-initial">{{ item.productName.slice(0,1).toUpperCase() }}</span>
-                      <strong>{{ item.productName }}</strong>
+                      <div>
+                        <strong>{{ item.productName }}</strong>
+                        @if (item.catalogNames?.length) {
+                          <small class="catalog-tags">{{ item.catalogNames!.join(' · ') }}</small>
+                        }
+                      </div>
                     </div>
                   </td>
                   <td class="mono-cell">{{ item.sku || 'Sin SKU' }}</td>
@@ -124,8 +141,16 @@
                   </td>
                   <td class="col-right">{{ item.reorderLevel !== null && item.reorderLevel !== undefined ? (item.reorderLevel | number:'1.0-4') + ' ' + item.unitCode : '—' }}</td>
                   <td class="col-right">
+                    <strong>{{ item.quantityOnHand | number:'1.0-4' }} {{ item.unitCode }}</strong>
+                  </td>
+                  <td class="col-right">
+                    <span class="reserved-val" [class.has-reserved]="(item.quantityReserved ?? 0) > 0">
+                      {{ (item.quantityReserved ?? 0) | number:'1.0-4' }} {{ item.unitCode }}
+                    </span>
+                  </td>
+                  <td class="col-right">
                     <span class="stock-value" [class.low]="item.isLowStock">
-                      <strong>{{ item.quantityOnHand | number:'1.0-4' }} {{ item.unitCode }}</strong>
+                      <strong>{{ (item.quantityAvailable ?? item.quantityOnHand) | number:'1.0-4' }} {{ item.unitCode }}</strong>
                       @if (item.isLowStock) {
                         <small>Bajo mínimo</small>
                       }
@@ -207,7 +232,7 @@
           <article class="history-row">
             <span class="movement-dot" [class.negative]="movement.quantityChange < 0"></span>
             <div>
-              <strong>{{ movement.movementType === 'OrderDeduction' ? 'Pedido aceptado' : movement.movementType === 'OrderReturn' ? 'Devolución por cancelación' : movement.movementType }}</strong>
+              <strong>{{ movementTypeLabel(movement.movementType) }}</strong>
               <p>{{ movement.note || 'Movimiento de inventario' }}</p>
               <small>{{ movement.occurredAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }} @if (movement.actorUserId) { · Usuario: {{ movement.actorUserId }}}</small>
             </div>
@@ -221,6 +246,126 @@
         }
       </div>
     </section>
+  }
+  } @else {
+    <section class="panel-card">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">INSUMOS INDEPENDIENTES</span>
+          <h2>Inventario de Materia prima <span class="count-pill">{{ rawList()?.activeCount ?? 0 }}</span></h2>
+        </div>
+        <a routerLink="/app/products" class="primary-button add-product-btn" style="text-decoration:none">Administrar en Productos →</a>
+      </div>
+
+      @if (rawList()?.items?.length) {
+        <div class="inventory-table-wrap">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>Materia prima</th>
+                <th>SKU</th>
+                <th>Categoría</th>
+                <th class="col-right">Mínimo</th>
+                <th class="col-right">Costo unit.</th>
+                <th class="col-right">Existencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (rm of rawList()!.items; track rm.id) {
+                <tr class="inventory-table-row" [class.selected]="rawMovementMaterialId === rm.id" [class.archived-row]="!rm.isActive" (click)="loadRawMovements(rm.id)">
+                  <td>
+                    <div class="product-cell">
+                      <span class="product-initial">{{ rm.name.slice(0,1).toUpperCase() }}</span>
+                      <strong>{{ rm.name }}</strong>
+                    </div>
+                  </td>
+                  <td class="mono-cell">{{ rm.sku || 'Sin SKU' }}</td>
+                  <td>{{ rm.category || 'Sin categoría' }}</td>
+                  <td class="col-right">{{ rm.reorderLevel !== null && rm.reorderLevel !== undefined ? (rm.reorderLevel | number:'1.0-4') + ' ' + rm.unitCode : '—' }}</td>
+                  <td class="col-right">{{ rm.unitCost !== null && rm.unitCost !== undefined ? (rm.unitCost | currency:rm.currency:'symbol-narrow':'1.2-2':'es-MX') : '—' }}</td>
+                  <td class="col-right">
+                    <span class="stock-value" [class.low]="rm.isLowStock">
+                      <strong>{{ rm.quantityOnHand | number:'1.0-4' }} {{ rm.unitCode }}</strong>
+                      @if (rm.isLowStock) { <small>Bajo mínimo</small> }
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-inline">
+          <strong>Sin materias primas registradas</strong>
+          <p>Registra tus insumos en <strong>Menú → Productos → Materia prima</strong> para controlar sus existencias y movimientos aquí.</p>
+        </div>
+      }
+    </section>
+
+    @if (rawList()?.items?.length) {
+      <section class="panel-card movement-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">MOVIMIENTOS DE MATERIA PRIMA</span>
+            <h2>Registrar compra, consumo, merma o ajuste</h2>
+          </div>
+        </div>
+
+        <form class="movement-form" (ngSubmit)="createRawMovement()" #rawMovForm="ngForm">
+          <label>
+            <span class="field-label">Materia prima</span>
+            <select name="rawMovementMaterialId" [(ngModel)]="rawMovementMaterialId" (ngModelChange)="loadRawMovements($event)" required>
+              @for (rm of rawList()!.items; track rm.id) {
+                @if (rm.isActive) { <option [value]="rm.id">{{ rm.name }} ({{ rm.unitCode }})</option> }
+              }
+            </select>
+          </label>
+
+          <label>
+            <span class="field-label">Tipo</span>
+            <select name="rawMovementType" [(ngModel)]="rawMovementType">
+              <option [ngValue]="0">Compra / Entrada</option>
+              <option [ngValue]="1">Salida a producción / cocina</option>
+              <option [ngValue]="2">Merma</option>
+              <option [ngValue]="3">Ajuste manual</option>
+            </select>
+          </label>
+
+          <label>
+            <span class="field-label">Cantidad</span>
+            <input name="rawMovementQuantity" [(ngModel)]="rawMovementQuantity" type="number" [min]="rawMovementType === 3 ? -999999 : 0.0001" step="0.0001" required>
+          </label>
+
+          <label>
+            <span class="field-label">Nota <small class="opt-tag">(Opcional)</small></span>
+            <input name="rawMovementNote" [(ngModel)]="rawMovementNote" maxlength="500" placeholder="Motivo o factura">
+          </label>
+
+          <button class="primary-button movement-submit-btn" type="submit" [disabled]="rawMovForm.invalid || saving()">
+            {{ saving() ? 'Registrando…' : 'Registrar movimiento' }} →
+          </button>
+        </form>
+
+        <div class="history-list">
+          @for (m of rawMovements(); track m.id) {
+            <article class="history-row">
+              <span class="movement-dot" [class.negative]="m.quantityChange < 0"></span>
+              <div>
+                <strong>{{ rawMovementTypeLabel(m.movementType) }}</strong>
+                <p>{{ m.note || 'Movimiento de materia prima' }}</p>
+                <small>{{ m.occurredAtUtc | date:'d MMM y, HH:mm':'':'es-MX' }}</small>
+              </div>
+              <span class="movement-quantity" [class.negative]="m.quantityChange < 0">
+                {{ m.quantityChange > 0 ? '+' : '' }}{{ m.quantityChange | number:'1.0-4' }}
+                <small>Saldo {{ m.balanceAfter | number:'1.0-4' }}</small>
+              </span>
+            </article>
+          } @empty {
+            <div class="empty">No hay movimientos registrados para esta materia prima.</div>
+          }
+        </div>
+      </section>
+    }
   }
 }
 
@@ -242,7 +387,7 @@
             <select name="productId" [(ngModel)]="productId" required>
               <option value="">Selecciona un producto</option>
               @for (product of availableProducts(); track product.id) {
-                <option [value]="product.id">{{ product.name }}</option>
+                <option [value]="product.id">{{ product.name }}@if (product.sku) { ({{ product.sku }}) }</option>
               }
             </select>
           </label>

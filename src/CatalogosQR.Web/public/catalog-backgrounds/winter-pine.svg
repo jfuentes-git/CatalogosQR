@@ -1,0 +1,26 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'>
+  <defs>
+    <linearGradient id='bg' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#ecfeff'/>
+      <stop offset='50%' stop-color='#d1fae5'/>
+      <stop offset='100%' stop-color='#cffafe'/>
+    </linearGradient>
+    <pattern id='p' width='200' height='250' patternUnits='userSpaceOnUse'>
+      <g transform='translate(62 92)'>
+        <polygon points='0,-28 -18,0 18,0' fill='#0f766e' fill-opacity='.42'/>
+        <polygon points='0,-12 -22,16 22,16' fill='#115e59' fill-opacity='.46'/>
+        <rect x='-4' y='16' width='8' height='10' fill='#78350f' fill-opacity='.45'/>
+      </g>
+      <g transform='translate(150 184) scale(.85)'>
+        <polygon points='0,-28 -18,0 18,0' fill='#0d9488' fill-opacity='.38'/>
+        <polygon points='0,-12 -22,16 22,16' fill='#0f766e' fill-opacity='.42'/>
+        <rect x='-4' y='16' width='8' height='10' fill='#78350f' fill-opacity='.42'/>
+      </g>
+      <circle cx='144' cy='52' r='5' fill='#ffffff' fill-opacity='.9'/>
+      <circle cx='34' cy='182' r='4' fill='#ffffff' fill-opacity='.85'/>
+      <circle cx='115' cy='125' r='3' fill='#ffffff' fill-opacity='.85'/>
+    </pattern>
+  </defs>
+  <rect width='400' height='500' fill='url(#bg)'/>
+  <rect width='400' height='500' fill='url(#p)'/>
+</svg>

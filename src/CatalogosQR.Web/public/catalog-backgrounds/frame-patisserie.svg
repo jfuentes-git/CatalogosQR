@@ -1,0 +1,24 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='800' height='1000' viewBox='0 0 800 1000'>
+  <defs>
+    <radialGradient id='patisserieBg' cx='50%' cy='50%' r='72%'>
+      <stop offset='0%' stop-color='#ffffff'/>
+      <stop offset='76%' stop-color='#fff6f8'/>
+      <stop offset='100%' stop-color='#fce7ee'/>
+    </radialGradient>
+  </defs>
+  <rect width='800' height='1000' fill='url(#patisserieBg)'/>
+  <rect x='26' y='26' width='748' height='948' rx='22' fill='none' stroke='#be185d' stroke-width='2.5' opacity='0.75'/>
+  <rect x='38' y='38' width='724' height='924' rx='16' fill='none' stroke='#d4a373' stroke-width='1.5' opacity='0.8'/>
+  <g stroke='#be185d' stroke-width='1.5' fill='none' opacity='0.75'>
+    <circle cx='64' cy='64' r='10'/>
+    <circle cx='736' cy='64' r='10'/>
+    <circle cx='64' cy='936' r='10'/>
+    <circle cx='736' cy='936' r='10'/>
+  </g>
+  <g fill='#d4a373'>
+    <circle cx='64' cy='64' r='3.5'/>
+    <circle cx='736' cy='64' r='3.5'/>
+    <circle cx='64' cy='936' r='3.5'/>
+    <circle cx='736' cy='936' r='3.5'/>
+  </g>
+</svg>
