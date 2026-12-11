@@ -94,10 +94,23 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
 
             var enable = requestedCodes.Contains(module.Code);
             row.Status = enable ? PlatformModuleStatus.Active : PlatformModuleStatus.Suspended;
-            if (enable && row.StartedAtUtc == default) row.StartedAtUtc = now;
+            if (enable)
+            {
+                if (row.StartedAtUtc == default) row.StartedAtUtc = now;
+                row.EndsAtUtc = null;
+            }
             row.GrantedByUserId = actorUserId;
             row.Reason = enable ? "Habilitado por el propietario/administrador." : "Deshabilitado por el propietario/administrador.";
             row.UpdatedAtUtc = now;
+        }
+
+        var activeSub = await db.Subscriptions.IgnoreQueryFilters()
+            .Where(s => s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && s.PlanCode != "FREE")
+            .OrderByDescending(s => s.StartedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        if (activeSub is not null && activeSub.PendingPlanId.HasValue && activeSub.PendingStartsAtUtc <= now)
+        {
+            activeSub.PendingModules = string.Join(",", requestedCodes);
         }
 
         await db.SaveChangesAsync(ct);
@@ -209,11 +222,14 @@ public sealed class PlatformModuleService(CatalogosQrDbContext db, IEntitlementS
         var access = await entitlements.GetPremiumAccessStateAsync(tenantId, ct);
         if (access.HasAccess)
         {
-            var paidId = await (from s in db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
-                                join p in db.SubscriptionPlans.AsNoTracking() on s.SubscriptionPlanId equals p.Id
-                                where s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && !p.IsFree
-                                orderby s.StartedAtUtc descending
-                                select (Guid?)p.Id).FirstOrDefaultAsync(ct);
+            var utcNowPaid = DateTime.UtcNow;
+            var paidId = await db.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(s => s.TenantId == tenantId && s.Status == SubscriptionStatus.Active && s.PlanCode != "FREE")
+                .OrderByDescending(s => s.StartedAtUtc)
+                .Select(s => s.PendingPlanId.HasValue && s.PendingStartsAtUtc <= utcNowPaid
+                    ? s.PendingPlanId
+                    : (Guid?)s.SubscriptionPlanId)
+                .FirstOrDefaultAsync(ct);
             if (paidId.HasValue) return paidId;
         }
 

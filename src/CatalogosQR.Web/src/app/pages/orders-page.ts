@@ -22,6 +22,8 @@ export class OrdersPage implements OnInit, OnDestroy {
   readonly productImageUrls = signal<Record<string, string>>({});
   readonly lightbox = signal<{ imageIds: string[]; index: number; productName: string } | null>(null);
   readonly cashierNoticeOrder = signal<OrderSummary | null>(null);
+  readonly cancelConfirmModal = signal<{ order: OrderSummary; message: string; isPaid: boolean } | null>(null);
+  readonly errorModal = signal<{ title: string; message: string } | null>(null);
   readonly loading = signal(true);
   readonly busyId = signal('');
   readonly error = signal('');
@@ -209,7 +211,7 @@ export class OrdersPage implements OnInit, OnDestroy {
   }
 
   openCashierForOrder(order: OrderSummary): void {
-    if (order.status === 'Ready' && order.fulfillmentType !== 'DineIn') {
+    if (order.status !== 'Delivered' && order.status !== 'Rejected' && order.status !== 'Canceled') {
       this.cashierNoticeOrder.set(order);
       return;
     }
@@ -289,6 +291,12 @@ export class OrdersPage implements OnInit, OnDestroy {
   fulfillmentLabel(type: string): string {
     return ({ Delivery: 'Entrega a domicilio', Pickup: 'Recolección', DineIn: 'Consumo en el negocio' } as Record<string, string>)[type] ?? type;
   }
+  actionForOrder(order: OrderSummary): OrderAction[] {
+    if (order.status === 'PendingConfirmation' && order.paymentStatus === 'Paid') {
+      return ['accept', 'cancel'];
+    }
+    return this.actionFor(order.status);
+  }
   actionFor(status: string): OrderAction[] {
     const actions: Record<string, OrderAction[]> = {
       PendingConfirmation: ['accept', 'reject'], Accepted: ['prepare', 'cancel'], Preparing: ['ready', 'cancel'],
@@ -311,17 +319,44 @@ export class OrdersPage implements OnInit, OnDestroy {
 
   async changeStatus(order: OrderSummary, action: OrderAction): Promise<void> {
     if (this.busyId()) return;
-    if (action === 'cancel' && !window.confirm(order.deliveredAtUtc
-      ? 'El pedido ya fue entregado. Se cancelará sin devolver existencias automáticamente y se notificará al negocio para el ajuste manual.'
-      : '¿Cancelar este pedido? Si tenía stock descontado, se devolverá automáticamente.')) return;
+    if (action === 'cancel') {
+      const message = order.deliveredAtUtc
+        ? 'El pedido ya fue entregado. Se cancelará sin devolver existencias automáticamente y se notificará al negocio para el ajuste manual.'
+        : order.paymentStatus === 'Paid'
+          ? 'Este pedido ya fue cobrado en Caja. Al cancelarlo deberás realizar el reembolso o ajuste manual correspondiente (si tenía stock reservado, se liberará automáticamente).'
+          : '¿Confirmas que deseas cancelar este pedido? Si tenía stock reservado, se liberará automáticamente.';
+      this.cancelConfirmModal.set({ order, message, isPaid: order.paymentStatus === 'Paid' });
+      return;
+    }
+    await this.executeChangeStatus(order, action);
+  }
+
+  closeCancelConfirmModal(): void {
+    this.cancelConfirmModal.set(null);
+  }
+
+  async confirmCancelOrder(): Promise<void> {
+    const modal = this.cancelConfirmModal();
+    if (!modal) return;
+    this.cancelConfirmModal.set(null);
+    await this.executeChangeStatus(modal.order, 'cancel');
+  }
+
+  closeErrorModal(): void {
+    this.errorModal.set(null);
+  }
+
+  private async executeChangeStatus(order: OrderSummary, action: OrderAction): Promise<void> {
     this.busyId.set(order.id); this.error.set(''); this.success.set('');
     try {
       await this.api.changeOrderStatus(order.id, action, this.statusNote.trim() || undefined);
       this.statusNote = '';
       this.success.set(action === 'accept' ? 'Pedido aceptado. Ya puedes comenzar a surtirlo.' : `Pedido actualizado: ${this.actionLabel(action).toLowerCase()}.`);
       await this.load(false);
-    } catch {
-      this.error.set('No se pudo actualizar el pedido. Puede que su estado haya cambiado o que falte existencias. Actualiza e inténtalo de nuevo.');
+    } catch (err: unknown) {
+      const problem = (err as { error?: { detail?: string; title?: string } })?.error;
+      const message = problem?.detail || problem?.title || 'No se pudo actualizar el pedido. Puede que su estado haya cambiado o que falten existencias. Actualiza e inténtalo de nuevo.';
+      this.errorModal.set({ title: 'No se pudo actualizar el pedido', message });
     } finally { this.busyId.set(''); }
   }
 

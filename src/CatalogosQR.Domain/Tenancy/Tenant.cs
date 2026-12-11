@@ -36,6 +36,9 @@ public sealed class Business : ITenantOwned
     public bool AutoCalculateDeliveryFee { get; set; }
     public decimal? DeliveryBaseFee { get; set; }
     public decimal? DeliveryFeePerKm { get; set; }
+    public bool AllowDelivery { get; set; } = true;
+    public bool AllowPickup { get; set; } = true;
+    public bool AllowDineIn { get; set; } = true;
     public string TimeZoneId { get; set; } = "America/Mexico_City";
     public string DefaultCurrency { get; set; } = "MXN";
     public bool EnforceOperatingHours { get; set; }

@@ -2601,6 +2601,209 @@ public sealed class RegistrationFlowTests
         }
     }
 
+    [Fact]
+    public async Task Cashier_allows_prepayment_from_pending_confirmation_for_all_fulfillment_types_and_blocks_reject_after_payment()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Café Anticipo");
+        await LoginAsync(client, email, password);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            user!.IsPlatformAdmin = true;
+            await manager.UpdateAsync(user);
+            var tenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == user.Id).Select(x => x.TenantId).FirstAsync();
+            var modules = await db.PlatformModules.AsNoTracking().Where(x => x.Code == "ORDERS" || x.Code == "CASHIER").ToListAsync();
+            foreach (var mod in modules)
+            {
+                if (!await db.TenantModuleSubscriptions.IgnoreQueryFilters().AnyAsync(x => x.TenantId == tenantId && x.PlatformModuleId == mod.Id))
+                {
+                    db.TenantModuleSubscriptions.Add(new TenantModuleSubscription
+                    {
+                        TenantId = tenantId,
+                        PlatformModuleId = mod.Id,
+                        Status = PlatformModuleStatus.Active,
+                        StartedAtUtc = DateTime.UtcNow
+                    });
+                }
+            }
+            await db.SaveChangesAsync();
+        }
+        await LoginAsync(client, email, password);
+
+        var slug = $"anticipo-{Guid.NewGuid():N}"[..16];
+        var catalog = await (await client.PostAsJsonAsync("/api/catalogs", new { name = "Menú Anticipo", slug }))
+            .Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CatalogSummary>();
+        var category = await (await client.PostAsJsonAsync($"/api/catalogs/{catalog!.Id}/categories", new { name = "Bebidas" }))
+            .Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.CategorySummary>();
+        var product = await (await client.PostAsJsonAsync($"/api/catalogs/{catalog.Id}/products", new { name = "Latte", price = 65m, currency = "MXN", categoryId = category!.Id }))
+            .Content.ReadFromJsonAsync<CatalogosQR.Application.Catalogs.ProductSummary>();
+        await client.PostAsync($"/api/catalogs/{catalog.Id}/publish", null);
+
+        // 1. DineIn order in PendingConfirmation can be paid immediately
+        CatalogosQR.Application.Orders.PublicOrderReceipt? dineInOrder;
+        using (var req1 = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Sofía Mesa",
+                customerPhone = "5551112233",
+                fulfillmentType = 2,
+                tableNumber = "Mesa 5",
+                items = new[] { new { productId = product!.Id, quantity = 1m } }
+            })
+        })
+        {
+            req1.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var dineInResp = await client.SendAsync(req1);
+            Assert.Equal(System.Net.HttpStatusCode.Accepted, dineInResp.StatusCode);
+            dineInOrder = await dineInResp.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        }
+
+        var payWithoutSessionResp = await client.PostAsJsonAsync($"/api/cashier/orders/{dineInOrder!.Id}/pay", new
+        {
+            paymentMethod = 0,
+            amountReceived = 100m,
+            registerCode = "CAJA-1"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, payWithoutSessionResp.StatusCode);
+
+        var openSessionResp = await client.PostAsJsonAsync("/api/cashier/sessions/open", new
+        {
+            registerCode = "CAJA-1",
+            initialFloat = 100m,
+            note = "Apertura para cobro anticipado"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.OK, openSessionResp.StatusCode);
+
+        var payResp = await client.PostAsJsonAsync($"/api/cashier/orders/{dineInOrder.Id}/pay", new
+        {
+            paymentMethod = 0,
+            amountReceived = 100m,
+            registerCode = "CAJA-1"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.OK, payResp.StatusCode);
+
+        // 2. Paid PendingConfirmation order cannot be rejected, only canceled
+        var rejectResp = await client.PostAsJsonAsync($"/api/orders/{dineInOrder.Id}/reject", new { note = "Intento rechazo" });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, rejectResp.StatusCode);
+
+        var cancelResp = await client.PostAsJsonAsync($"/api/orders/{dineInOrder.Id}/cancel", new { note = "Cancelación con reembolso" });
+        Assert.Equal(System.Net.HttpStatusCode.OK, cancelResp.StatusCode);
+
+        // 3. Rejected order cannot be paid
+        CatalogosQR.Application.Orders.PublicOrderReceipt? deliveryOrder;
+        using (var req2 = new HttpRequestMessage(HttpMethod.Post, $"/api/public/catalogs/{slug}/orders")
+        {
+            Content = JsonContent.Create(new
+            {
+                customerName = "Carlos Domicilio",
+                customerPhone = "5559998877",
+                fulfillmentType = 0,
+                deliveryAddress = "Calle 1 #10",
+                items = new[] { new { productId = product.Id, quantity = 1m } }
+            })
+        })
+        {
+            req2.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            var deliveryResp = await client.SendAsync(req2);
+            deliveryOrder = await deliveryResp.Content.ReadFromJsonAsync<CatalogosQR.Application.Orders.PublicOrderReceipt>();
+        }
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/orders/{deliveryOrder!.Id}/reject", new { note = "Sin cobertura" })).StatusCode);
+
+        var payRejectedResp = await client.PostAsJsonAsync($"/api/cashier/orders/{deliveryOrder.Id}/pay", new
+        {
+            paymentMethod = 0,
+            amountReceived = 100m,
+            registerCode = "CAJA-1"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, payRejectedResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cashier_movements_and_blind_cut_compute_drawer_balance_and_reject_overdraft()
+    {
+        await using var factory = new TestApiFactory();
+        using var client = factory.CreateClient();
+        var (email, password) = await RegisterAsync(client, "Café Movimientos");
+        await LoginAsync(client, email, password);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CatalogosQrDbContext>();
+            var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            user!.IsPlatformAdmin = true;
+            await manager.UpdateAsync(user);
+            var tenantId = await db.TenantUsers.IgnoreQueryFilters().Where(x => x.UserId == user.Id).Select(x => x.TenantId).FirstAsync();
+            var cashierMod = await db.PlatformModules.AsNoTracking().SingleAsync(x => x.Code == "CASHIER");
+            db.TenantModuleSubscriptions.Add(new TenantModuleSubscription
+            {
+                TenantId = tenantId,
+                PlatformModuleId = cashierMod.Id,
+                Status = PlatformModuleStatus.Active,
+                StartedAtUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+        await LoginAsync(client, email, password);
+
+        var openResp = await client.PostAsJsonAsync("/api/cashier/sessions/open", new { registerCode = "CAJA-1", initialFloat = 500m });
+        Assert.Equal(System.Net.HttpStatusCode.OK, openResp.StatusCode);
+        var session = await openResp.Content.ReadFromJsonAsync<CatalogosQR.Application.Cashier.CashRegisterCutSummary>();
+
+        // 1. Entrada de $200
+        var inResp = await client.PostAsJsonAsync($"/api/cashier/sessions/{session!.Id}/movements", new
+        {
+            movementType = 1,
+            amount = 200m,
+            reason = "Cambio / Morraya",
+            note = "Billetes de 20"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.OK, inResp.StatusCode);
+
+        // 2. Retiro mayor al disponible (700) debe fallar con 409 Conflict
+        var overdraftResp = await client.PostAsJsonAsync($"/api/cashier/sessions/{session.Id}/movements", new
+        {
+            movementType = 2,
+            amount = 800m,
+            reason = "Pago a proveedor"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, overdraftResp.StatusCode);
+
+        // 3. Retiro válido de $150
+        var outResp = await client.PostAsJsonAsync($"/api/cashier/sessions/{session.Id}/movements", new
+        {
+            movementType = 2,
+            amount = 150m,
+            reason = "Pago a proveedor",
+            note = "Hielo"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.OK, outResp.StatusCode);
+
+        // 4. Cierre de corte (500 + 0 + 200 - 150 = 550 esperado; contado 540 => -10 diferencia)
+        var closeResp = await client.PostAsJsonAsync("/api/cashier/daily-cut/close", new
+        {
+            registerCode = "CAJA-1",
+            initialFloat = 500m,
+            countedCash = 540m,
+            note = "Arqueo ciego"
+        });
+        Assert.Equal(System.Net.HttpStatusCode.OK, closeResp.StatusCode);
+        var closed = await closeResp.Content.ReadFromJsonAsync<CatalogosQR.Application.Cashier.CashRegisterCutSummary>();
+        Assert.Equal(200m, closed!.CashInTotal);
+        Assert.Equal(150m, closed.CashOutTotal);
+        Assert.Equal(550m, closed.ExpectedCash);
+        Assert.Equal(540m, closed.CountedCash);
+        Assert.Equal(-10m, closed.CashDifference);
+        Assert.Equal(2, closed.Movements?.Count);
+    }
+
     private sealed class CapturingEmailSender(List<(string To, string Subject, string Html, string Text)> sink)
         : CatalogosQR.Application.Identity.IEmailSenderService
     {

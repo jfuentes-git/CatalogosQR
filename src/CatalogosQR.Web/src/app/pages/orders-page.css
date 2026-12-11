@@ -17,3 +17,7 @@
 .cashier-notice-cancel:hover{background:#edf4f2}
 .cashier-notice-confirm{padding:9px 16px;border-radius:9px;border:0;background:#0b8375;color:#fff;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer}
 .cashier-notice-confirm:hover{background:#076e63}
+.cashier-notice-icon.warn{background:#fff3e6}
+.cashier-notice-warn{padding:11px 13px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412 !important}
+.cashier-notice-danger{padding:9px 16px;border-radius:9px;border:0;background:#c53b2f;color:#fff;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer}
+.cashier-notice-danger:hover{background:#a32c22}

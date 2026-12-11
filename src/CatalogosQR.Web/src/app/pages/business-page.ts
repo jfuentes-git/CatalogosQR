@@ -32,7 +32,13 @@ export class BusinessPage implements OnInit, OnDestroy {
   private static leafletLoader: Promise<any> | null = null;
   @ViewChild('businessMapContainer') private mapContainer?: ElementRef<HTMLDivElement>;
 
-  readonly activeTab = signal<'general' | 'schedule' | 'tariffs'>('general');
+  readonly activeTab = signal<'general' | 'schedule' | 'tariffs' | 'fulfillment'>('general');
+
+  // Fulfillment methods state
+  allowDelivery = true;
+  allowPickup = true;
+  allowDineIn = true;
+  readonly fulfillmentBusy = signal(false);
 
   // Delivery tariffs & location state
   includeDeliveryFeeInOrders = false;
@@ -212,7 +218,7 @@ export class BusinessPage implements OnInit, OnDestroy {
     this.showCatalogModal.set(false);
   }
 
-  async switchTab(tab: 'general' | 'schedule' | 'tariffs'): Promise<void> {
+  async switchTab(tab: 'general' | 'schedule' | 'tariffs' | 'fulfillment'): Promise<void> {
     this.activeTab.set(tab);
     this.error.set('');
     this.success.set('');
@@ -225,6 +231,32 @@ export class BusinessPage implements OnInit, OnDestroy {
     const base = Math.max(0, Number(this.deliveryBaseFee ?? 0));
     const perKm = this.autoCalculateDeliveryFee ? Math.max(0, Number(this.deliveryFeePerKm ?? 0)) : 0;
     return Math.round((base + km * perKm) * 100) / 100;
+  }
+
+  async saveFulfillmentMethods(): Promise<void> {
+    if (!this.allowDelivery && !this.allowPickup && !this.allowDineIn) {
+      this.error.set('Debes mantener habilitado al menos un método de entrega.');
+      return;
+    }
+    this.fulfillmentBusy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      const updated = await this.api.updateBusinessFulfillmentMethods({
+        allowDelivery: this.allowDelivery,
+        allowPickup: this.allowPickup,
+        allowDineIn: this.allowDineIn,
+      });
+      this.allowDelivery = updated.allowDelivery ?? true;
+      this.allowPickup = updated.allowPickup ?? true;
+      this.allowDineIn = updated.allowDineIn ?? true;
+      this.success.set('Métodos de entrega actualizados correctamente.');
+    } catch (err: unknown) {
+      const problem = err as { error?: ProblemDetails; message?: string };
+      this.error.set(problem?.error?.detail || problem?.error?.title || 'No se pudieron guardar los métodos de entrega.');
+    } finally {
+      this.fulfillmentBusy.set(false);
+    }
   }
 
   async saveDeliveryTariffs(): Promise<void> {
@@ -599,11 +631,11 @@ export class BusinessPage implements OnInit, OnDestroy {
       this.timeZoneId.set(updated.timeZoneId ?? this.timeZoneId());
       this.defaultCurrency.set(updated.defaultCurrency ?? this.defaultCurrency());
 
-      this.success.set('Datos del negocio actualizados exitosamente.');
+      this.success.set('Configuración del negocio actualizada exitosamente.');
     } catch (err: unknown) {
       const problem = (err as { error?: ProblemDetails }).error;
       this.error.set(
-        problem?.detail || problem?.title || 'No se pudieron actualizar los datos del negocio.'
+        problem?.detail || problem?.title || 'No se pudo actualizar la configuración del negocio.'
       );
     } finally {
       this.busy.set(false);
@@ -650,6 +682,9 @@ export class BusinessPage implements OnInit, OnDestroy {
       this.autoCalculateDeliveryFee = Boolean(data.autoCalculateDeliveryFee);
       this.deliveryBaseFee = data.deliveryBaseFee ?? 0;
       this.deliveryFeePerKm = data.deliveryFeePerKm ?? 0;
+      this.allowDelivery = data.allowDelivery ?? true;
+      this.allowPickup = data.allowPickup ?? true;
+      this.allowDineIn = data.allowDineIn ?? true;
       this.slug.set(data.slug ?? '');
       this.timeZoneId.set(data.timeZoneId ?? 'America/Mexico_City');
       this.defaultCurrency.set(data.defaultCurrency ?? 'MXN');

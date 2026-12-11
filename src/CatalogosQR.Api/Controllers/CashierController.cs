@@ -46,6 +46,13 @@ public sealed class CashierController(ICashierService cashier) : ControllerBase
         CancellationToken ct) =>
         Ok(await cashier.HandoverSessionAsync(sessionId, request, ct));
 
+    [HttpPost("sessions/{sessionId:guid}/movements")]
+    public async Task<ActionResult<CashRegisterMovementSummary>> RegisterMovement(
+        Guid sessionId,
+        [FromBody] RegisterCashMovementRequest request,
+        CancellationToken ct) =>
+        Ok(await cashier.RegisterMovementAsync(sessionId, request, ct));
+
     [HttpPost("daily-cut/close")]
     public async Task<ActionResult<CashRegisterCutSummary>> CloseDailyCut(
         [FromBody] CloseCashCutRequest request,

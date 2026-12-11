@@ -1,8 +1,8 @@
 <section class="page-head">
   <div>
     <span class="eyebrow">CONFIGURACIÓN GENERAL</span>
-    <h1>Datos del negocio</h1>
-    <p>Administra la información de tu negocio, teléfono de WhatsApp para recepción de pedidos y enlace público.</p>
+    <h1>Configuración del Negocio</h1>
+    <p>Administra la información de tu negocio, horarios, métodos de entrega, tarifas y enlace público.</p>
   </div>
   <div class="head-actions">
     <button type="button" class="preview-btn" (click)="openCatalogPreviewModal()">
@@ -15,12 +15,15 @@
   <div class="error-box" role="alert">{{ error() }}</div>
 }
 
-<nav class="business-subtabs" role="tablist" aria-label="Secciones de Datos del negocio">
+<nav class="business-subtabs" role="tablist" aria-label="Secciones de Configuración del Negocio">
   <button type="button" role="tab" [class.active]="activeTab() === 'general'" (click)="switchTab('general')">
     Información general
   </button>
   <button type="button" role="tab" [class.active]="activeTab() === 'schedule'" (click)="switchTab('schedule')">
     🕒 Horarios de atención
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'fulfillment'" (click)="switchTab('fulfillment')">
+    📦 Métodos de entrega
   </button>
   <button type="button" role="tab" [class.active]="activeTab() === 'tariffs'" (click)="switchTab('tariffs')">
     🛵 Configurar tarifas
@@ -28,8 +31,63 @@
 </nav>
 
 @if (loading()) {
-  <div class="loading-state">Cargando datos del negocio…</div>
+  <div class="loading-state">Cargando configuración del negocio…</div>
+} @else if (activeTab() === 'fulfillment') {
+  <div class="tariffs-layout">
+    <section class="form-card">
+      <div class="card-heading">
+        <h2>Métodos de entrega disponibles</h2>
+        <p>Elige qué modalidades podrán seleccionar tus clientes al realizar un pedido en tus catálogos públicos. Debes mantener al menos una opción habilitada.</p>
+      </div>
+
+      <label class="enforce-toggle">
+        <input type="checkbox" name="allowDelivery" [(ngModel)]="allowDelivery" />
+        <span>
+          <strong>Entrega a domicilio</strong>
+          <small>El cliente captura su dirección de entrega (y ubicación en mapa / tarifa si las configuraste en «Configurar tarifas»).</small>
+        </span>
+      </label>
+
+      <label class="enforce-toggle" style="margin-top: 10px;">
+        <input type="checkbox" name="allowPickup" [(ngModel)]="allowPickup" />
+        <span>
+          <strong>Recoger en el negocio</strong>
+          <small>El cliente pasa a recoger su pedido directamente en tu local; no solicita dirección ni envío.</small>
+        </span>
+      </label>
+
+      <label class="enforce-toggle" style="margin-top: 10px;">
+        <input type="checkbox" name="allowDineIn" [(ngModel)]="allowDineIn" />
+        <span>
+          <strong>Consumo en el local</strong>
+          <small>El cliente consume dentro de tu establecimiento y captura su número de mesa.</small>
+        </span>
+      </label>
+
+      @if (!allowDelivery && !allowPickup && !allowDineIn) {
+        <div class="error-box" role="alert" style="margin-top: 12px;">
+          Debes mantener habilitado al menos un método de entrega para poder guardar.
+        </div>
+      }
+
+      <div class="form-actions" style="margin-top: 16px;">
+        <button
+          type="button"
+          class="save-btn"
+          [disabled]="fulfillmentBusy() || (!allowDelivery && !allowPickup && !allowDineIn)"
+          (click)="saveFulfillmentMethods()"
+        >
+          {{ fulfillmentBusy() ? 'Guardando…' : 'Guardar métodos de entrega' }} →
+        </button>
+      </div>
+    </section>
+  </div>
 } @else if (activeTab() === 'tariffs') {
+  @if (!allowDelivery) {
+    <div class="error-box" role="status" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-bottom:14px;">
+      La modalidad <strong>Entrega a domicilio</strong> está deshabilitada en «Métodos de entrega». Tus tarifas guardadas se conservan, pero no se mostrarán en el catálogo público hasta que vuelvas a activarla.
+    </div>
+  }
   <div class="tariffs-layout">
     <section class="form-card">
       <div class="card-heading">
@@ -408,7 +466,7 @@
             class="save-btn"
             [disabled]="businessForm.invalid || busy() || !businessName.trim()"
           >
-            {{ busy() ? 'Guardando cambios…' : 'Guardar datos del negocio' }} →
+            {{ busy() ? 'Guardando cambios…' : 'Guardar configuración' }} →
           </button>
         </div>
       </form>

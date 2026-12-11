@@ -104,7 +104,10 @@ public sealed record PublicDeliveryTariffConfig(
     decimal? DeliveryBaseFee,
     decimal? DeliveryFeePerKm,
     decimal? BusinessLatitude,
-    decimal? BusinessLongitude);
+    decimal? BusinessLongitude,
+    bool AllowDelivery = true,
+    bool AllowPickup = true,
+    bool AllowDineIn = true);
 public sealed record PublicCatalog(string BusinessName, string CatalogName, string Slug, IReadOnlyList<CategorySummary> Categories, IReadOnlyList<PublicProductSummary> Products, PublicCatalogDesign? Design = null, bool OrdersEnabled = false, string? WhatsAppNumber = null, bool CanPrintPdf = false, string? BusinessDescription = null, string? FacebookUrl = null, string? InstagramUrl = null, string? TwitterUrl = null, bool IsActive = true, IReadOnlyList<PublicActiveCatalogLink>? AlternativeCatalogs = null, PublicOperatingStatus? OperatingStatus = null, PublicDeliveryTariffConfig? DeliveryTariff = null);
 
 public interface ICatalogService

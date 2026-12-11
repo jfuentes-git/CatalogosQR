@@ -20,7 +20,7 @@
         <button type="button" class="print-comanda-button" (click)="printOrderComanda(order)" title="Imprimir comanda de trabajo para cocina / preparación"><span aria-hidden="true">👨‍🍳</span> Imprimir comanda</button>
         @if (!api.hasModule('CASHIER')) {
           <button type="button" class="print-ticket-button" (click)="printOrderTicket(order)" title="Imprimir ticket térmico para el cliente"><span aria-hidden="true">🧾</span> Imprimir ticket</button>
-        } @else {
+        } @else if ((order.status !== 'Rejected' && order.status !== 'Canceled') || order.paymentStatus === 'Paid') {
           <button type="button" class="print-ticket-button" (click)="openCashierForOrder(order)" title="Cobrar pedido e imprimir ticket en Caja"><span aria-hidden="true">💵</span> Cobrar / Ticket en Caja</button>
         }
       </div>
@@ -79,7 +79,7 @@
         @if (!api.hasModule('CASHIER')) {
           <button type="button" class="print-ticket-action" (click)="printOrderTicket(order)" title="Imprimir ticket de venta"><span aria-hidden="true">🧾</span> Ticket</button>
         }
-        @if (actionFor(order.status).length) {@for (action of actionFor(order.status); track action) {<button type="button" [class.primary-action]="action === 'accept' || action === 'prepare' || action === 'ready' || action === 'deliver'" [class.danger-action]="action === 'reject' || action === 'cancel'" [disabled]="busyId() === order.id" (click)="changeStatus(order, action)">{{ busyId() === order.id ? 'Guardando...' : actionLabel(action) }}</button>}} @else {<span class="terminal-note">Este pedido ya no tiene acciones disponibles.</span>}
+        @if (actionForOrder(order).length) {@for (action of actionForOrder(order); track action) {<button type="button" [class.primary-action]="action === 'accept' || action === 'prepare' || action === 'ready' || action === 'deliver'" [class.danger-action]="action === 'reject' || action === 'cancel'" [disabled]="busyId() === order.id" (click)="changeStatus(order, action)">{{ busyId() === order.id ? 'Guardando...' : actionLabel(action) }}</button>}} @else {<span class="terminal-note">Este pedido ya no tiene acciones disponibles.</span>}
       </div>
     </article>
   </section>
@@ -161,20 +161,57 @@
         </div>
       </div>
       <p>
-        El pedido <strong>{{ noticeOrder.orderNumber }}</strong> ({{ fulfillmentLabel(noticeOrder.fulfillmentType) }}) está en estado <strong>Listo</strong>.
+        El pedido <strong>{{ noticeOrder.orderNumber }}</strong> ({{ fulfillmentLabel(noticeOrder.fulfillmentType) }}) está en estado <strong>{{ statusLabel(noticeOrder.status) }}</strong>.
       </p>
       @if (noticeOrder.paymentStatus === 'Paid') {
         <p class="cashier-notice-highlight">
-          El pedido ya fue pagado, pero <strong>quedará abierto hasta que se marque como Entregado</strong>.
+          El pedido ya fue pagado, pero <strong>permanecerá abierto hasta que se marque como Entregado</strong>.
         </p>
       } @else {
         <p class="cashier-notice-highlight">
-          Puedes registrar el cobro e imprimir el ticket en Caja ahora, pero <strong>el pedido quedará abierto hasta que se marque como Entregado</strong>, aunque ya se encuentre pagado.
+          Puedes registrar el cobro e imprimir el ticket en Caja ahora, pero <strong>el pedido permanecerá abierto hasta que se marque como Entregado</strong> (y los artículos se descontarán del inventario hasta su entrega).
         </p>
       }
       <div class="cashier-notice-actions">
         <button type="button" class="cashier-notice-cancel" (click)="closeCashierNotice()">Cancelar</button>
         <button type="button" class="cashier-notice-confirm" (click)="confirmGoToCashier()">Continuar a Caja →</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (cancelConfirmModal(); as cancelModal) {
+  <div class="cashier-notice-overlay" (click)="closeCancelConfirmModal()" role="alertdialog" aria-modal="true" aria-labelledby="cancel-order-title">
+    <div class="cashier-notice-modal" (click)="$event.stopPropagation()">
+      <div class="cashier-notice-head">
+        <span class="cashier-notice-icon warn" aria-hidden="true">⚠️</span>
+        <div>
+          <span class="eyebrow">CONFIRMAR CANCELACIÓN</span>
+          <h3 id="cancel-order-title">Cancelar pedido {{ cancelModal.order.orderNumber }}</h3>
+        </div>
+      </div>
+      <p [class.cashier-notice-warn]="cancelModal.isPaid">{{ cancelModal.message }}</p>
+      <div class="cashier-notice-actions">
+        <button type="button" class="cashier-notice-cancel" (click)="closeCancelConfirmModal()">Volver</button>
+        <button type="button" class="cashier-notice-danger" (click)="confirmCancelOrder()">Sí, cancelar pedido</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (errorModal(); as errModal) {
+  <div class="cashier-notice-overlay" (click)="closeErrorModal()" role="alertdialog" aria-modal="true" aria-labelledby="order-error-title">
+    <div class="cashier-notice-modal" (click)="$event.stopPropagation()">
+      <div class="cashier-notice-head">
+        <span class="cashier-notice-icon warn" aria-hidden="true">⚠️</span>
+        <div>
+          <span class="eyebrow">AVISO DE PEDIDO</span>
+          <h3 id="order-error-title">{{ errModal.title }}</h3>
+        </div>
+      </div>
+      <p class="cashier-notice-warn">{{ errModal.message }}</p>
+      <div class="cashier-notice-actions">
+        <button type="button" class="cashier-notice-confirm" (click)="closeErrorModal()">Entendido</button>
       </div>
     </div>
   </div>

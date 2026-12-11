@@ -281,3 +281,16 @@ Se incorporó el módulo de Caja (`CASHIER`) para operación Foodservice / HOREC
   - `CatalogProducts.RegularPrice` (`decimal(19,4) NULL`, check `RegularPrice IS NULL OR RegularPrice > 0`) expuesto en `ProductSummary`, `PublicProductSummary`, `CreateProductRequest` y `LinkCatalogProductRequest` con validación `NormalizeAndValidateRegularPrice` (`RegularPrice > Price`, `400 Bad Request` si no es mayor).
   - `UpdateProductRequest.SyncPriceToCatalogs` (`bool`, default `false`): cuando es `true`, `CatalogService.UpdateMasterProductAsync` limpia `PriceOverride = null` en todos los vínculos `CatalogProducts` de ese producto (y limpia `RegularPrice` si quedara `<= Price`) para propagar el nuevo precio base; cuando es `false`, conserva los `PriceOverride` existentes.
   - `UpdateCatalogDesignRequest.BackgroundCode`: ampliado el patrón permitido con 12 fondos de temporada (`spring-*`, `summer-*`, `autumn-*`, `winter-*`) y 10 nuevos marcos editoriales gastronómicos (`frame-terracotta`, `frame-trattoria`, `frame-espresso`, `frame-steakhouse`, `frame-noir-gold`, `frame-street-pop`, `frame-fresh-botanical`, `frame-sushi-zen`, `frame-patisserie`, `frame-cantina-fest`).
+- **Métodos de entrega configurables por negocio (`AddBusinessFulfillmentMethods`):**
+  - Columnas `AllowDelivery`, `AllowPickup` y `AllowDineIn` en `Businesses` (por defecto `true`, con restricción `CK_Businesses_AtLeastOneFulfillmentMethod`).
+  - Endpoint `PUT /api/business/contact/fulfillment-methods` (`[RequireTenantOwner]`, `UpdateBusinessFulfillmentMethodsRequest`) exigiendo al menos 1 modalidad habilitada.
+  - Exposición en `BusinessContactSummary` y `PublicDeliveryTariffConfig`, y validación estricta en `OrderService.CreatePublicOrderAsync` rechazando modalidades deshabilitadas (`400 Bad Request`).
+- **Cobro anticipado universal en Caja (`CashierService`, `OrderService`):**
+  - `CashierService.RegisterPaymentAsync` habilita el cobro en las 3 modalidades (`Delivery`, `Pickup`, `DineIn`) desde `PendingConfirmation` hasta `Delivered`, rechazando únicamente `Rejected` y `Canceled`.
+  - `OrderService.ChangeStatusAsync` bloquea pasar a `Rejected` cuando `PaymentStatus == Paid` (permitiendo únicamente `Canceled`).
+- **Activación de módulos por plan (`PlatformModuleService`):**
+  - `SaveCurrentTenantModulesAsync` limpia `EndsAtUtc = null` al reactivar módulos incluidos en el plan vigente y sincroniza `Subscription.PendingModules` cuando existe un cambio programado ya iniciado, garantizando consistencia con `PlanEntitlementService.HasActiveModuleAsync` y `GetActivePaidPlanIdAsync`.
+- **Entradas y retiros de efectivo en Caja (`AddCashRegisterMovements`):**
+  - Nueva tabla multi-tenant `CashRegisterMovements` (`ITenantOwned`, protegida por `[security].[TenantIsolationPolicy]` RLS y constraint `CK_CashRegisterMovements_Amount_Positive`) + columnas `CashInTotal` y `CashOutTotal` en `CashRegisterCuts`.
+  - Endpoint `POST /api/cashier/sessions/{sessionId}/movements` (`RegisterCashMovementRequest`): valida sesión abierta, motivo obligatorio (nota obligatoria si `Otro`) y saldo disponible en gaveta (`InitialFloat + CashTotal + CashIn − CashOut`) para retiros.
+  - `HandoverSessionAsync`, `CloseDailyCutAsync`, `GetDailyCutAsync` y `GetCutHistoryAsync` integran `CashInTotal` / `CashOutTotal` en `ExpectedCash` y devuelven `Movements`.

@@ -75,3 +75,13 @@
 .register-manage-row small { font-size: .72rem; color: #6b7e82; font-weight: 500; }
 .register-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .rename-register-input { flex: 1; height: 34px; border: 1px solid #0b8375; border-radius: 8px; padding: 0 9px; font: inherit; font-size: .8rem; }
+.cash-in-btn { background: #e8f6f0; color: #0b7a6c; border: 1px solid #bde3d3; }
+.cash-in-btn:hover { background: #d6efe5; }
+.cash-out-btn { background: #fff1ef; color: #b83b2f; border: 1px solid #f5c6c0; }
+.cash-out-btn:hover { background: #fde2de; }
+.empty-movements-note { margin: 8px 0 0; font-size: 0.76rem; color: #7b8d91; }
+.diff-pos { color: #0b7a6c; }
+.diff-neg { color: #b83b2f; }
+.session-banner.idle { background: #f8fbfa; border-color: #d5e2de; color: #2d4742; }
+.drawer-actions { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid #edf2f0; }
+.drawer-actions button { flex: 1; justify-content: center; padding: 6px 8px; font-size: .76rem; }

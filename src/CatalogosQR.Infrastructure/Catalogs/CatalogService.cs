@@ -593,7 +593,10 @@ public sealed class CatalogService(CatalogosQrDbContext db, ITenantContext tenan
             catalog.Business.DeliveryBaseFee,
             catalog.Business.DeliveryFeePerKm,
             catalog.Business.Latitude,
-            catalog.Business.Longitude);
+            catalog.Business.Longitude,
+            catalog.Business.AllowDelivery,
+            catalog.Business.AllowPickup,
+            catalog.Business.AllowDineIn);
         return new PublicCatalog(catalog.Business.Name, catalog.Catalog.Name, catalog.Catalog.Slug, categories, publicProducts, design,
             ordersEnabled, catalog.Business.WhatsAppNumber, canPrintPdf, catalog.Business.Description, catalog.Business.FacebookUrl, catalog.Business.InstagramUrl, catalog.Business.TwitterUrl,
             IsActive: true, AlternativeCatalogs: [], OperatingStatus: operatingStatus, DeliveryTariff: deliveryTariff);

@@ -338,7 +338,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'El modal de confirmación desglosa Subtotal (base sin IVA), IVA (16 % incluido) y Total.',
       'En Entrega a domicilio la dirección siempre es obligatoria y el cliente no captura manualmente el envío: según lo configurado por el propietario en Datos del negocio → Configurar tarifas, puede ser sin costo, tarifa base fija o cálculo automático por distancia (Tarifa base + km aprox. × Tarifa/km, exigiendo ubicación en el mapa).',
       'Flujo de estados: Pendiente → Aceptado → En preparación → Listo → Entregado (o Rechazado/Cancelado).',
-      'Los pedidos de domicilio y recolección pueden enviarse a cobro en Caja desde Listo, permaneciendo abiertos hasta marcarse como Entregado; consumo en mesa se cobra en Entregado.'
+      'Todos los métodos de entrega (Entrega a domicilio, Recoger en el negocio y Consumo en el local) permiten cobro anticipado en Caja desde Pendiente de confirmación hasta Entregado (excepto Rechazado y Cancelado), permaneciendo abiertos hasta marcarse como Entregado y descontando inventario físico únicamente al entregarse.',
+      'Un pedido ya cobrado (Pagado) en Pendiente de confirmación no puede rechazarse; solo puede cancelarse.'
     ],
     steps: [
       {
@@ -358,7 +359,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: 'Cómo enviar un pedido a Caja',
         items: [
-          'En pedidos de Entrega a domicilio o Recolección en estado Listo (o cualquier pedido en Entregado), pulsa «Cobrar / Ticket en Caja».',
+          'En cualquier pedido activo (desde Pendiente de confirmación hasta Entregado, en cualquiera de las 3 modalidades), pulsa «Cobrar / Ticket en Caja».',
           'El sistema abrirá «Menú → Caja» en la pestaña correspondiente (Por cobrar o Cobrados) con el pedido preseleccionado.'
         ]
       },
@@ -381,7 +382,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       {
         question: '¿Cómo funciona el envío de pedidos a caja?',
-        answer: 'Si tu plan incluye el módulo Caja (Profesional o Premium), desde «Menú → Pedidos» puedes pulsar «Cobrar / Ticket en Caja». Domicilio y Recolección pueden cobrarse desde estado Listo (el pedido queda abierto hasta marcarse como Entregado), y Consumo en mesa se cobra en estado Entregado.'
+        answer: 'Si tu plan incluye el módulo Caja (Profesional o Premium), desde «Menú → Pedidos» puedes pulsar «Cobrar / Ticket en Caja» en cualquier estado desde Pendiente de confirmación hasta Entregado (para las 3 modalidades). Si aún no está Entregado, el pedido permanecerá abierto y su inventario físico se descontará hasta que se marque como Entregado.'
       },
       {
         question: '¿Cómo se calcula el costo de entrega a domicilio?',
@@ -390,6 +391,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         question: '¿Cómo resto o quito un producto del carrito desde el catálogo?',
         answer: 'En cuanto agregas un producto aparece un selector «− cantidad +» directamente sobre su tarjeta (y también dentro del carrito) para sumar, restar o eliminarlo del pedido, además del botón «📝» para agregar una nota.'
+      },
+      {
+        question: '¿Por qué puede aparecer un aviso de que no se pudo actualizar un pedido?',
+        answer: 'Aparece cuando el control de stock está activo y algún producto del pedido no tiene registro en «Menú → Inventario» o no cuenta con existencias disponibles al aceptarlo, cuando otro usuario ya modificó el estado del pedido, o si intentas rechazar un pedido ya cobrado (solo puede cancelarse).'
       },
       {
         question: '¿Cuáles son los estados de un pedido?',
@@ -530,14 +535,17 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'caja', 'cajas', 'cobrar', 'cobro', 'pago', 'efectivo', 'tarjeta', 'terminal', 'transferencia', 'cambio',
       'ticket', 'imprimir', 'corte', 'corte z', 'corte del dia', 'arqueo', 'gaveta', 'fondo inicial', 'cobrados',
       'por cobrar', 'mesa', 'listo', 'entregado', 'nueva sesion', 'reaperturar', 'reapertura', 'entrega de responsabilidad',
-      'relevo', 'turno', 'limite de cajas', 'administrar cajas', 'barra', 'terraza'
+      'relevo', 'turno', 'limite de cajas', 'administrar cajas', 'barra', 'terraza',
+      'entrada de efectivo', 'retiro de efectivo', 'movimientos', 'arqueo ciego', 'gasto', 'proveedor'
     ],
     rules: [
       'Límite de cajas físicas activas: Plan Profesional permite máximo 2 cajas y Plan Premium permite máximo 10 cajas (inicia con Caja Principal).',
       'Al generar un corte de caja (Corte Z), la caja queda cerrada e inmutable y bloquea nuevos cobros hasta pulsar «Abrir nueva sesión de caja».',
       'Cada nueva sesión queda vinculada al corte anterior, genera su propio corte independiente y el consolidado del día suma todos los cortes sin duplicar ventas ni pagos.',
       'Si otro cajero tiene una sesión activa en la misma caja física, el cajero entrante usa «Continuar sesión (entrega de turno)» con arqueo rápido de efectivo (esperado vs. contado al recibir) para deslindar responsabilidades.',
-      'Entrega a domicilio y Recolección pueden cobrarse desde Listo o Entregado; Consumo en mesa solo en Entregado.'
+      'Las tres modalidades (Entrega a domicilio, Recoger en el negocio y Consumo en el local) permiten cobro anticipado desde Pendiente de confirmación hasta Entregado (excepto Rechazado y Cancelado); el inventario físico se descuenta hasta marcarse como Entregado y un pedido ya cobrado solo puede cancelarse (no rechazarse).',
+      'Entradas y retiros de efectivo en sesión abierta (+ Entrada / − Retiro) actualizan el efectivo esperado de gaveta (Fondo + Cobros en efectivo + Entradas − Retiros) sin alterar ventas ni IVA; los retiros validan saldo disponible.',
+      'El cierre de corte (Corte Z) opera con arqueo ciego: primero se captura el efectivo contado físicamente y al confirmar se revela el desglose completo y la diferencia.'
     ],
     steps: [
       {
@@ -580,8 +588,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
         answer: 'No. Cada corte es independiente y agrupa solo los cobros de su sesión; el consolidado del día suma todos los cortes sin duplicar ventas ni pagos.'
       },
       {
-        question: '¿Por qué no puedo cobrar un pedido de consumo en mesa si ya está en Listo?',
-        answer: 'Por regla de negocio, los pedidos para consumo en el negocio (mesa) solo se habilitan para cobro en Caja una vez marcados como Entregado.'
+        question: '¿Cómo registro entradas o retiros de efectivo en Caja y cómo funciona el arqueo ciego?',
+        answer: 'Con la sesión abierta pulsa «+ Entrada» o «− Retiro», captura el monto y motivo (los retiros validan saldo en gaveta y no afectan ventas). Al cerrar el corte se aplica arqueo ciego: primero ingresas el efectivo contado y al confirmar se revela el desglose completo (fondo, cobros en efectivo, entradas, retiros, esperado y diferencia) junto con el botón para imprimir el Corte Z.'
+      },
+      {
+        question: '¿Puedo cobrar un pedido antes de marcarlo como Entregado?',
+        answer: 'Sí. En las tres modalidades puedes registrar el cobro anticipado desde Pendiente de confirmación hasta Entregado (excepto pedidos rechazados o cancelados). El pedido permanecerá abierto y el artículo se descontará del inventario físico hasta que sea marcado como Entregado.'
       }
     ]
   },
@@ -706,39 +718,48 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'datos-del-negocio-y-expansiones',
     order: '10',
-    moduleLabel: 'Datos del negocio',
-    title: 'Dirección del negocio, WhatsApp, redes sociales y expansiones',
-    summary: 'Configura la identidad, dirección física, WhatsApp de pedidos, redes sociales y enciende o apaga módulos de tu plan.',
+    moduleLabel: 'Configuración del Negocio',
+    title: 'Configuración general, métodos de entrega, tarifas, horarios y expansiones',
+    summary: 'Configura la identidad, dirección física, WhatsApp, métodos de entrega disponibles, tarifas de envío, horarios y módulos de tu plan.',
     planBadge: 'Propietario',
     visibility: 'authenticated',
     audience: 'owner',
     route: '/app/business',
-    routeLabel: 'Ir a Datos del negocio',
+    routeLabel: 'Ir a Configuración del Negocio',
     relatedIds: ['planes-pagos-y-gracia', 'equipo-y-roles'],
     keywords: [
-      'negocio', 'datos del negocio', 'direccion', 'calle', 'colonia', 'codigo postal', 'ciudad',
+      'negocio', 'configuracion del negocio', 'datos del negocio', 'direccion', 'calle', 'colonia', 'codigo postal', 'ciudad',
       'estado', 'whatsapp', 'facebook', 'instagram', 'twitter', 'redes sociales', 'slug', 'enlace',
       'expansiones', 'modulos', 'activar modulo', 'desactivar modulo', 'tarifa', 'tarifas',
+      'metodos de entrega', 'forma de entrega', 'recoger en el negocio', 'consumo en el local',
       'envio', 'domicilio', 'kilometro', 'km', 'distancia', 'mapa', 'ubicacion', 'horarios'
     ],
     rules: [
-      'Solo el propietario (OWNER) puede modificar los datos del negocio, horarios, tarifas de entrega o encender/apagar módulos de expansión.',
+      'Solo el propietario (OWNER) puede modificar la configuración del negocio, métodos de entrega, horarios, tarifas de entrega o encender/apagar módulos de expansión.',
       'El identificador público (slug) es inmutable para que tus códigos QR impresos sigan funcionando siempre.',
-      'En «Menú → Datos del negocio → 🛵 Configurar tarifas» puedes decidir si incluyes costo de entrega en los pedidos a domicilio y elegir entre tarifa base fija o cálculo automático por distancia (Tarifa base + km × Tarifa/km con ubicación en mapa).',
+      'En «Menú → Configuración del Negocio → 📦 Métodos de entrega» puedes habilitar o deshabilitar Entrega a domicilio, Recoger en el negocio y Consumo en el local (las 3 activas por defecto; mínimo 1 obligatoria).',
+      'En «Menú → Configuración del Negocio → 🛵 Configurar tarifas» puedes decidir si incluyes costo de entrega en los pedidos a domicilio y elegir entre tarifa base fija o cálculo automático por distancia (Tarifa base + km × Tarifa/km con ubicación en mapa).',
       'Apagar un módulo en Expansiones o Suscripción y pagos nunca borra datos históricos.'
     ],
     steps: [
       {
         heading: 'Cómo actualizar dirección, WhatsApp y redes sociales',
         items: [
-          'Ve a «Menú → Datos del negocio → Información general», completa la sección «Dirección del negocio», WhatsApp en formato internacional y redes sociales.',
-          'Pulsa «Guardar datos del negocio» y confirma en el modal de notificación.'
+          'Ve a «Menú → Configuración del Negocio → Información general», completa la sección «Dirección del negocio», WhatsApp en formato internacional y redes sociales.',
+          'Pulsa «Guardar configuración» y confirma en el modal de notificación.'
+        ]
+      },
+      {
+        heading: 'Cómo habilitar o deshabilitar métodos de entrega',
+        items: [
+          'Ve a «Menú → Configuración del Negocio → 📦 Métodos de entrega» y marca o desmarca Entrega a domicilio, Recoger en el negocio y Consumo en el local (al menos 1 debe permanecer activa).',
+          'Pulsa «Guardar métodos de entrega». Si hay más de 1 modalidad activa, el catálogo público pedirá al cliente elegir explícitamente cuál desea; si solo hay 1, se preseleccionará automáticamente.'
         ]
       },
       {
         heading: 'Cómo configurar tarifas de entrega a domicilio (fija o automática por km)',
         items: [
-          'Ve a «Menú → Datos del negocio → 🛵 Configurar tarifas» y activa «Incluir costo de entrega en pedidos a domicilio».',
+          'Ve a «Menú → Configuración del Negocio → 🛵 Configurar tarifas» y activa «Incluir costo de entrega en pedidos a domicilio».',
           'Si prefieres un monto fijo, deja desactivado el cálculo automático y captura tu «Tarifa base fija».',
           'Si prefieres cálculo por distancia, activa «Calcular automáticamente el costo de envío por distancia», define tu Tarifa base y Costo por kilómetro (MXN/km), pulsa «📍 Fijar ubicación en mapa» (puedes tomar automáticamente tu dirección de Información general o elegir otra en el mapa) y guarda.'
         ]
@@ -746,7 +767,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: 'Cómo configurar horarios de atención y fechas especiales en el calendario',
         items: [
-          'Ve a «Menú → Datos del negocio → 🕒 Horarios de atención».',
+          'Ve a «Menú → Configuración del Negocio → 🕒 Horarios de atención».',
           'Activa la casilla «Restringir pedidos en catálogos públicos fuera de horario», configura los horarios de Lunes a Domingo (Abierto/Cerrado) y pulsa «Guardar horario semanal».',
           'En el calendario mensual autorrellenado, haz clic en cualquier fecha para asignar un horario especial o marcarla como cerrada (solo aplica a ventas en catálogos; no bloquea Caja ni cierres).'
         ]
@@ -765,7 +786,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       {
         question: '¿Cómo configuro tarifas de entrega a domicilio fija o por kilómetro?',
-        answer: 'Como propietario, ve a «Menú → Datos del negocio → 🛵 Configurar tarifas», activa «Incluir costo de entrega en pedidos a domicilio» y elige tarifa base fija o cálculo automático por distancia (Tarifa base + km × Tarifa/km fijando la ubicación de tu negocio en el mapa).'
+        answer: 'Como propietario, ve a «Menú → Configuración del Negocio → 🛵 Configurar tarifas», activa «Incluir costo de entrega en pedidos a domicilio» y elige tarifa base fija o cálculo automático por distancia (Tarifa base + km × Tarifa/km fijando la ubicación de tu negocio en el mapa).'
+      },
+      {
+        question: '¿Puedo desactivar Entrega a domicilio, Recoger en el negocio o Consumo en el local?',
+        answer: 'Sí. En «Menú → Configuración del Negocio → 📦 Métodos de entrega» puedes habilitar o deshabilitar cada modalidad (las tres inician activas por defecto y siempre debe quedar al menos una). Si desactivas Entrega a domicilio, el catálogo público ocultará la opción y los campos de dirección, mapa y costo de envío.'
       },
       {
         question: '¿Los horarios de atención bloquean los cierres de Caja o el uso del panel?',
@@ -949,7 +974,7 @@ export function resolveContextualHelpForUrl(url: string): ContextualHelpTarget {
   }
   if (clean.startsWith('/app/business') || clean.startsWith('/app/modules')) {
     return {
-      label: 'Datos del negocio',
+      label: 'Configuración del Negocio',
       primaryArticleId: 'datos-del-negocio-y-expansiones',
       secondaryArticleIds: ['planes-pagos-y-gracia', 'catalogos-y-productos']
     };

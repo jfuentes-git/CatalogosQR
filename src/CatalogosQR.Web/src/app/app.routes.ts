@@ -13,7 +13,6 @@ import { AdminPaymentsPage } from './pages/admin-payments-page';
 import { AdminSubscriptionsPage } from './pages/admin-subscriptions-page';
 import { NoticePage } from './shared/notice-page';
 import { InventoryPage } from './pages/inventory-page';
-import { OrdersPage } from './pages/orders-page';
 import { ModulesPage } from './pages/modules-page';
 import { AdminModulesPage } from './pages/admin-modules-page';
 import { TeamPage } from './pages/team-page';
@@ -45,7 +44,7 @@ export const routes: Routes = [
     { path: 'business', loadComponent: () => import('./pages/business-page').then(m => m.BusinessPage), canActivate: [ownerGuard] },
     { path: 'modules', component: ModulesPage, canActivate: [ownerGuard] },
     { path: 'inventory', component: InventoryPage, canActivate: [moduleGuard('INVENTORY')] },
-    { path: 'orders', component: OrdersPage, canActivate: [moduleGuard('ORDERS')] },
+    { path: 'orders', loadComponent: () => import('./pages/orders-page').then(m => m.OrdersPage), canActivate: [moduleGuard('ORDERS')] },
     { path: 'customers', loadComponent: () => import('./pages/customers-page').then(m => m.CustomersPage), canActivate: [moduleGuard('CUSTOMERS')] },
     { path: 'cashier', loadComponent: () => import('./pages/cashier-page').then(m => m.CashierPage), canActivate: [moduleGuard('CASHIER')] },
   ] },

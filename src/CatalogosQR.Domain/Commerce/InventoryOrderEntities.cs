@@ -168,6 +168,8 @@ public sealed class CashRegisterCut : TenantEntity
     public decimal TransferTotal { get; set; }
     public decimal OtherTotal { get; set; }
     public decimal InitialFloat { get; set; }
+    public decimal CashInTotal { get; set; }
+    public decimal CashOutTotal { get; set; }
     public decimal ExpectedCash { get; set; }
     public decimal CountedCash { get; set; }
     public decimal CashDifference { get; set; }
@@ -176,6 +178,22 @@ public sealed class CashRegisterCut : TenantEntity
     public Guid? ClosedByUserId { get; set; }
     public string? ClosedByName { get; set; }
     public string? Note { get; set; }
+}
+
+public enum CashRegisterMovementType : byte { CashIn = 1, CashOut = 2 }
+
+public sealed class CashRegisterMovement : TenantEntity
+{
+    public Guid CashRegisterCutId { get; set; }
+    public string RegisterCode { get; set; } = "CAJA-1";
+    public CashRegisterMovementType MovementType { get; set; }
+    public decimal Amount { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public string Currency { get; set; } = "MXN";
+    public DateTime OccurredAtUtc { get; set; } = DateTime.UtcNow;
+    public Guid? ActorUserId { get; set; }
+    public string? ActorName { get; set; }
 }
 
 public sealed class CashRegister : TenantEntity

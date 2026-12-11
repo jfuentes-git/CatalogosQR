@@ -85,20 +85,23 @@ public sealed class CashierService(
                 throw new BusinessRuleException(
                     $"La caja {registerCode} ya tiene un corte cerrado hoy. Pulsa «Abrir nueva sesión de caja» para registrar nuevos cobros.");
             }
+
+            throw new BusinessRuleException(
+                $"No hay una sesión de caja abierta en {registerCode}. Pulsa «Abrir sesión de caja» e ingresa el fondo inicial para registrar cobros.");
         }
 
         var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, ct)
             ?? throw new KeyNotFoundException("Pedido no encontrado.");
 
-        var canPay = order.FulfillmentType == OrderFulfillmentType.DineIn
-            ? order.Status == OrderStatus.Delivered
-            : order.Status is OrderStatus.Ready or OrderStatus.Delivered;
+        var canPay = order.Status is OrderStatus.PendingConfirmation
+            or OrderStatus.Accepted
+            or OrderStatus.Preparing
+            or OrderStatus.Ready
+            or OrderStatus.Delivered;
 
         if (!canPay)
         {
-            throw new BusinessRuleException(order.FulfillmentType == OrderFulfillmentType.DineIn
-                ? "Para consumo en el negocio, solo se pueden cobrar pedidos que ya han sido entregados."
-                : "Para entrega a domicilio o recolección, el pedido debe estar al menos en estado Listo para poder cobrarse.");
+            throw new BusinessRuleException("No se pueden cobrar pedidos rechazados o cancelados.");
         }
 
         if (order.PaymentStatus == OrderPaymentStatus.Paid || await db.OrderCashPayments.AnyAsync(x => x.OrderId == orderId, ct))
@@ -203,7 +206,23 @@ public sealed class CashierService(
             .OrderByDescending(x => x.ClosedAtUtc)
             .ToListAsync(ct);
 
-        var closedSummaries = closedCuts.Select(ToCutSummary).ToArray();
+        var cutIdsForMovements = closedCuts.Select(x => x.Id).ToList();
+        if (openSession is not null) cutIdsForMovements.Add(openSession.Id);
+
+        var movementsByCut = cutIdsForMovements.Count == 0
+            ? new Dictionary<Guid, List<CashRegisterMovement>>()
+            : (await db.CashRegisterMovements.AsNoTracking()
+                .Where(x => cutIdsForMovements.Contains(x.CashRegisterCutId))
+                .OrderByDescending(x => x.OccurredAtUtc)
+                .ToListAsync(ct))
+                .GroupBy(x => x.CashRegisterCutId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+        var closedSummaries = closedCuts.Select(c =>
+        {
+            var cutMovs = movementsByCut.GetValueOrDefault(c.Id);
+            return ToCutSummary(c, cutMovs?.Select(ToMovementSummary).ToArray());
+        }).ToArray();
         var latestClosedCut = closedSummaries.FirstOrDefault();
         var isRegisterClosed = openSession is null && latestClosedCut is not null;
 
@@ -218,6 +237,11 @@ public sealed class CashierService(
         var sessionTotalPaid = decimal.Round(currentSessionPayments.Sum(p => p.AmountDue), 2, MidpointRounding.AwayFromZero);
         var sessionNetCash = decimal.Round(currentSessionPayments.Where(p => p.Method == CashPaymentMethod.Cash).Sum(p => p.AmountDue), 2, MidpointRounding.AwayFromZero);
 
+        var openMovements = openSession is not null ? (movementsByCut.GetValueOrDefault(openSession.Id) ?? []) : [];
+        var sessionCashIn = decimal.Round(openMovements.Where(m => m.MovementType == CashRegisterMovementType.CashIn).Sum(m => m.Amount), 2, MidpointRounding.AwayFromZero);
+        var sessionCashOut = decimal.Round(openMovements.Where(m => m.MovementType == CashRegisterMovementType.CashOut).Sum(m => m.Amount), 2, MidpointRounding.AwayFromZero);
+        var openMovementSummaries = openMovements.Select(ToMovementSummary).ToArray();
+
         return new DailyCashCutSummary(
             startUtc,
             payments.Count,
@@ -231,12 +255,15 @@ public sealed class CashierService(
             breakdown,
             normalizedRegister,
             isRegisterClosed,
-            openSession is null ? null : ToCutSummary(openSession),
+            openSession is null ? null : ToCutSummary(openSession, openMovementSummaries, sessionCashIn, sessionCashOut),
             latestClosedCut,
             closedSummaries,
             sessionOrdersCount,
             sessionTotalPaid,
-            sessionNetCash);
+            sessionNetCash,
+            sessionCashIn,
+            sessionCashOut,
+            openMovementSummaries);
     }
 
     public async Task<CashRegisterCutSummary> OpenSessionAsync(OpenCashSessionRequest request, CancellationToken ct)
@@ -317,7 +344,13 @@ public sealed class CashierService(
         var sessionCashTotal = await db.OrderCashPayments.AsNoTracking()
             .Where(x => x.CashRegisterCutId == session.Id && x.Method == CashPaymentMethod.Cash)
             .SumAsync(x => (decimal?)x.AmountDue, ct) ?? 0m;
-        var expectedAtHandover = decimal.Round(session.InitialFloat + sessionCashTotal, 2, MidpointRounding.AwayFromZero);
+        var sessionMovements = await db.CashRegisterMovements.AsNoTracking()
+            .Where(x => x.CashRegisterCutId == session.Id)
+            .OrderByDescending(x => x.OccurredAtUtc)
+            .ToListAsync(ct);
+        var sessionCashIn = decimal.Round(sessionMovements.Where(x => x.MovementType == CashRegisterMovementType.CashIn).Sum(x => x.Amount), 2, MidpointRounding.AwayFromZero);
+        var sessionCashOut = decimal.Round(sessionMovements.Where(x => x.MovementType == CashRegisterMovementType.CashOut).Sum(x => x.Amount), 2, MidpointRounding.AwayFromZero);
+        var expectedAtHandover = decimal.Round(session.InitialFloat + sessionCashTotal + sessionCashIn - sessionCashOut, 2, MidpointRounding.AwayFromZero);
 
         session.HandoverFromName = session.ActiveCashierName;
         session.HandoverAtUtc = nowUtc;
@@ -336,7 +369,71 @@ public sealed class CashierService(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return ToCutSummary(session);
+        return ToCutSummary(session, sessionMovements.Select(ToMovementSummary).ToArray(), sessionCashIn, sessionCashOut);
+    }
+
+    public async Task<CashRegisterMovementSummary> RegisterMovementAsync(Guid sessionId, RegisterCashMovementRequest request, CancellationToken ct)
+    {
+        await EnsureCashierAsync(ct);
+        var amount = decimal.Round(request.Amount, 2, MidpointRounding.AwayFromZero);
+        if (amount <= 0m)
+            throw new BusinessRuleException("El monto del movimiento debe ser mayor a cero.");
+
+        var reason = (request.Reason ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new BusinessRuleException("Debes indicar el motivo del movimiento.");
+
+        var note = Clean(request.Note);
+        if (reason.Equals("Otro", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(note))
+            throw new BusinessRuleException("Cuando el motivo es 'Otro', debes escribir una nota descriptiva.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var session = await db.CashRegisterCuts.SingleOrDefaultAsync(x => x.Id == sessionId, ct)
+            ?? throw new KeyNotFoundException("Sesión de caja no encontrada.");
+
+        if (session.Status != CashRegisterCutStatus.Open)
+            throw new BusinessRuleException("Solo puedes registrar movimientos en una sesión de caja abierta.");
+
+        if (session.ActiveCashierUserId.HasValue && tenant.UserId.HasValue && session.ActiveCashierUserId.Value != tenant.UserId.Value && !tenant.CanManageCatalogDesign)
+            throw new BusinessRuleException($"La sesión activa de {session.RegisterCode} está a cargo de {session.ActiveCashierName ?? "otro cajero"}.");
+
+        if (request.MovementType == CashRegisterMovementType.CashOut)
+        {
+            var cashPayments = await db.OrderCashPayments.AsNoTracking()
+                .Where(x => x.CashRegisterCutId == session.Id && x.Method == CashPaymentMethod.Cash)
+                .SumAsync(x => (decimal?)x.AmountDue, ct) ?? 0m;
+            var existingMovements = await db.CashRegisterMovements.AsNoTracking()
+                .Where(x => x.CashRegisterCutId == session.Id)
+                .ToListAsync(ct);
+            var cashIn = existingMovements.Where(x => x.MovementType == CashRegisterMovementType.CashIn).Sum(x => x.Amount);
+            var cashOut = existingMovements.Where(x => x.MovementType == CashRegisterMovementType.CashOut).Sum(x => x.Amount);
+            var available = decimal.Round(session.InitialFloat + cashPayments + cashIn - cashOut, 2, MidpointRounding.AwayFromZero);
+            if (amount > available)
+                throw new BusinessRuleException($"Saldo insuficiente en gaveta para realizar este retiro. Disponible actual: ${available:0.00}.");
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        var actorName = await ResolveCurrentUserNameAsync(ct);
+        var movement = new CashRegisterMovement
+        {
+            TenantId = TenantId,
+            CashRegisterCutId = session.Id,
+            RegisterCode = session.RegisterCode,
+            MovementType = request.MovementType,
+            Amount = amount,
+            Reason = reason,
+            Note = note,
+            Currency = session.Currency,
+            OccurredAtUtc = nowUtc,
+            ActorUserId = tenant.UserId,
+            ActorName = actorName
+        };
+
+        db.CashRegisterMovements.Add(movement);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return ToMovementSummary(movement);
     }
 
     public async Task<CashRegisterCutSummary> CloseDailyCutAsync(CloseCashCutRequest request, CancellationToken ct)
@@ -392,7 +489,16 @@ public sealed class CashierService(
             ? openSession.InitialFloat
             : decimal.Round(Math.Max(0m, request.InitialFloat), 2, MidpointRounding.AwayFromZero);
 
-        var expectedCash = decimal.Round(initialFloat + cashTotal, 2, MidpointRounding.AwayFromZero);
+        var sessionMovements = openSession is not null
+            ? await db.CashRegisterMovements.AsNoTracking()
+                .Where(x => x.CashRegisterCutId == openSession.Id)
+                .OrderByDescending(x => x.OccurredAtUtc)
+                .ToListAsync(ct)
+            : [];
+        var cashInTotal = decimal.Round(sessionMovements.Where(x => x.MovementType == CashRegisterMovementType.CashIn).Sum(x => x.Amount), 2, MidpointRounding.AwayFromZero);
+        var cashOutTotal = decimal.Round(sessionMovements.Where(x => x.MovementType == CashRegisterMovementType.CashOut).Sum(x => x.Amount), 2, MidpointRounding.AwayFromZero);
+
+        var expectedCash = decimal.Round(initialFloat + cashTotal + cashInTotal - cashOutTotal, 2, MidpointRounding.AwayFromZero);
         var countedCash = decimal.Round(Math.Max(0m, request.CountedCash), 2, MidpointRounding.AwayFromZero);
         var difference = decimal.Round(countedCash - expectedCash, 2, MidpointRounding.AwayFromZero);
         var actorName = await ResolveCurrentUserNameAsync(ct);
@@ -403,6 +509,8 @@ public sealed class CashierService(
             targetCut = openSession;
             targetCut.Status = CashRegisterCutStatus.Closed;
             targetCut.InitialFloat = initialFloat;
+            targetCut.CashInTotal = cashInTotal;
+            targetCut.CashOutTotal = cashOutTotal;
             targetCut.PaidOrdersCount = sessionPayments.Count;
             targetCut.TotalPaidAmount = totalPaid;
             targetCut.SubtotalWithoutTax = subtotalBase;
@@ -448,6 +556,8 @@ public sealed class CashierService(
                 TransferTotal = transferTotal,
                 OtherTotal = otherTotal,
                 InitialFloat = initialFloat,
+                CashInTotal = cashInTotal,
+                CashOutTotal = cashOutTotal,
                 ExpectedCash = expectedCash,
                 CountedCash = countedCash,
                 CashDifference = difference,
@@ -472,7 +582,7 @@ public sealed class CashierService(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return ToCutSummary(targetCut);
+        return ToCutSummary(targetCut, sessionMovements.Select(ToMovementSummary).ToArray());
     }
 
     public async Task<IReadOnlyList<CashRegisterCutSummary>> GetCutHistoryAsync(DateOnly? date, string? registerCode, CancellationToken ct)
@@ -494,7 +604,17 @@ public sealed class CashierService(
             .Take(50)
             .ToListAsync(ct);
 
-        return items.Select(ToCutSummary).ToArray();
+        var cutIds = items.Select(x => x.Id).ToArray();
+        var movementsByCut = cutIds.Length == 0
+            ? new Dictionary<Guid, CashRegisterMovementSummary[]>()
+            : (await db.CashRegisterMovements.AsNoTracking()
+                .Where(m => cutIds.Contains(m.CashRegisterCutId))
+                .OrderByDescending(m => m.OccurredAtUtc)
+                .ToListAsync(ct))
+                .GroupBy(m => m.CashRegisterCutId)
+                .ToDictionary(g => g.Key, g => g.Select(ToMovementSummary).ToArray());
+
+        return items.Select(x => ToCutSummary(x, movementsByCut.GetValueOrDefault(x.Id))).ToArray();
     }
 
     public async Task<CashRegistersOverview> GetRegistersOverviewAsync(CancellationToken ct)
@@ -663,7 +783,10 @@ public sealed class CashierService(
             .Select(x => x.DefaultCurrency)
             .FirstOrDefaultAsync(ct) ?? "MXN";
 
-    private CashRegisterCutSummary ToCutSummary(CashRegisterCut x) => new(
+    private static CashRegisterMovementSummary ToMovementSummary(CashRegisterMovement m) => new(
+        m.Id, m.CashRegisterCutId, m.RegisterCode, m.MovementType.ToString(), m.Amount, m.Reason, m.Note, m.Currency, m.OccurredAtUtc, m.ActorName);
+
+    private CashRegisterCutSummary ToCutSummary(CashRegisterCut x, IReadOnlyList<CashRegisterMovementSummary>? movements = null, decimal? overrideCashIn = null, decimal? overrideCashOut = null) => new(
         x.Id, x.RegisterCode, x.CutNumber, x.CutDateLocal, x.Status.ToString(), x.PreviousCutId,
         x.OpenedAtUtc, x.OpenedByName, x.ActiveCashierUserId, x.ActiveCashierName,
         !x.ActiveCashierUserId.HasValue || (tenant.UserId.HasValue && x.ActiveCashierUserId.Value == tenant.UserId.Value),
@@ -672,7 +795,10 @@ public sealed class CashierService(
         x.CashTotal, x.CardTotal, x.TransferTotal, x.OtherTotal,
         x.InitialFloat, x.ExpectedCash, x.CountedCash, x.CashDifference,
         x.Currency, x.ClosedAtUtc, x.ClosedByName, x.Note,
-        x.HandoverExpectedCash, x.HandoverCountedCash, x.HandoverCashDifference);
+        x.HandoverExpectedCash, x.HandoverCountedCash, x.HandoverCashDifference,
+        overrideCashIn ?? x.CashInTotal,
+        overrideCashOut ?? x.CashOutTotal,
+        movements);
 
     private async Task<TimeZoneInfo> ResolveBusinessTimeZoneAsync(CancellationToken ct)
     {

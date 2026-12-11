@@ -44,7 +44,7 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
 
   customerName = '';
   customerPhone = '';
-  fulfillmentType: OrderFulfillmentType = 0;
+  fulfillmentType: OrderFulfillmentType | null = null;
   deliveryAddress = '';
   tableNumber = '';
   notes = '';
@@ -95,6 +95,7 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     try {
       const catalog = await this.api.publicCatalog(slug);
       this.catalog.set(this.isReadOnlyPreview() ? { ...catalog, ordersEnabled: false } : catalog);
+      this.fulfillmentType = this.defaultFulfillmentType();
       this.loadImageBlobs(catalog);
     } catch {
       this.error.set('No encontramos este catálogo público. Puede que el enlace no exista o que aún no esté publicado.');
@@ -224,6 +225,23 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     const t = this.catalog()?.deliveryTariff;
     return Boolean(t?.includeDeliveryFeeInOrders && !t?.autoCalculateDeliveryFee);
   }
+  availableFulfillmentOptions(): { value: OrderFulfillmentType; label: string }[] {
+    const t = this.catalog()?.deliveryTariff;
+    const allowDelivery = t?.allowDelivery ?? true;
+    const allowPickup = t?.allowPickup ?? true;
+    const allowDineIn = t?.allowDineIn ?? true;
+    const opts: { value: OrderFulfillmentType; label: string }[] = [];
+    if (allowDelivery) opts.push({ value: 0, label: 'Entrega a domicilio' });
+    if (allowPickup) opts.push({ value: 1, label: 'Recoger en el negocio' });
+    if (allowDineIn) opts.push({ value: 2, label: 'Consumo en el local' });
+    return opts;
+  }
+
+  private defaultFulfillmentType(): OrderFulfillmentType | null {
+    const opts = this.availableFulfillmentOptions();
+    return opts.length === 1 ? opts[0].value : null;
+  }
+
   deliveryDistanceKm(): number | null {
     if (this.fulfillmentType !== 0 || !this.isAutoDeliveryTariff()) return null;
     const t = this.catalog()?.deliveryTariff;
@@ -360,7 +378,7 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       const payload = {
         customerName: this.customerName.trim(),
         customerPhone: this.customerPhone.trim(),
-        fulfillmentType: this.fulfillmentType,
+        fulfillmentType: this.fulfillmentType!,
         deliveryAddress: this.fulfillmentType === 0 && this.deliveryAddress.trim() ? this.deliveryAddress.trim() : null,
         deliveryFee: 0,
         customerLatitude: this.fulfillmentType === 0 ? this.customerLatitude() : null,
@@ -377,7 +395,7 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
         lineTotal: item.lineTotal,
         customerNote: this.productNotes()[item.id]?.trim() || null,
       }));
-      const fulfillmentText = this.fulfillmentType === 0 ? 'Entrega a domicilio' : this.fulfillmentType === 1 ? 'Recolección' : 'Consumo en el negocio';
+      const fulfillmentText = this.fulfillmentType === 0 ? 'Entrega a domicilio' : this.fulfillmentType === 1 ? 'Recoger en el negocio' : 'Consumo en el local';
       const logoUrl = this.logoUrl() || (catalog.design?.logoId ? this.api.designLogoUrl(catalog.design.logoId) : null);
       this.lastSubmittedTicket.set({
         businessName: catalog.design?.brandName || catalog.businessName,
@@ -480,7 +498,7 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
       this.whatsappFallbackUrl.set('');
       this.customerName = '';
       this.customerPhone = '';
-      this.fulfillmentType = 0;
+      this.fulfillmentType = this.defaultFulfillmentType();
       this.deliveryAddress = '';
       this.customerLatitude.set(null);
       this.customerLongitude.set(null);
@@ -499,6 +517,10 @@ export class PublicCatalogPage implements OnInit, OnDestroy {
     if (!catalog?.ordersEnabled || this.receipt() || this.cartCount() === 0 || this.submitting()) return false;
     if (!this.customerName.trim() || !this.customerPhone.trim()) {
       this.orderError.set('Ingresa el nombre y el telefono o WhatsApp del cliente.');
+      return false;
+    }
+    if (this.fulfillmentType === null) {
+      this.orderError.set('Selecciona una forma de entrega.');
       return false;
     }
     if (this.fulfillmentType === 0) {

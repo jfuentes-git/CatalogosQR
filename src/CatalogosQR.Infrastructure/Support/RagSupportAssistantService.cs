@@ -27,7 +27,7 @@ public sealed partial class RagSupportAssistantService(
         new("06-dashboard-bi.md", "dashboard-bi", "Dashboard BI", "module", "DASHBOARD", "/app/dashboard"),
         new("07-equipo-y-roles.md", "equipo-y-roles", "Equipo y roles", "owner", null, "/app/team"),
         new("08-planes-pagos-y-gracia.md", "planes-pagos-y-gracia", "Suscripción y pagos", "owner", null, "/app/subscription"),
-        new("09-datos-del-negocio-y-expansiones.md", "datos-del-negocio-y-expansiones", "Datos del negocio", "owner", null, "/app/business"),
+        new("09-datos-del-negocio-y-expansiones.md", "datos-del-negocio-y-expansiones", "Configuración del Negocio", "owner", null, "/app/business"),
         new("10-clientes.md", "clientes", "Clientes", "module", "CUSTOMERS", "/app/customers"),
         new("11-superadministrador.md", "administracion-plataforma", "Administración de plataforma", "admin", null, "/admin/subscriptions")
     ];

@@ -15,6 +15,9 @@ export interface PublicDeliveryTariffConfig {
   deliveryFeePerKm?: number | null;
   businessLatitude?: number | null;
   businessLongitude?: number | null;
+  allowDelivery?: boolean;
+  allowPickup?: boolean;
+  allowDineIn?: boolean;
 }
 export interface PublicCatalog {
   businessName: string;
@@ -114,6 +117,14 @@ export interface BusinessContactSummary {
   autoCalculateDeliveryFee?: boolean;
   deliveryBaseFee?: number | null;
   deliveryFeePerKm?: number | null;
+  allowDelivery?: boolean;
+  allowPickup?: boolean;
+  allowDineIn?: boolean;
+}
+export interface UpdateBusinessFulfillmentMethodsPayload {
+  allowDelivery: boolean;
+  allowPickup: boolean;
+  allowDineIn: boolean;
 }
 export interface UpdateBusinessDeliveryTariffsPayload {
   includeDeliveryFeeInOrders: boolean;
@@ -192,6 +203,21 @@ export interface CashRegisterCutSummary {
   handoverExpectedCash?: number | null;
   handoverCountedCash?: number | null;
   handoverCashDifference?: number | null;
+  cashInTotal?: number;
+  cashOutTotal?: number;
+  movements?: CashRegisterMovementSummary[] | null;
+}
+export interface CashRegisterMovementSummary {
+  id: string;
+  cashRegisterCutId: string;
+  registerCode: string;
+  movementType: 'CashIn' | 'CashOut' | string;
+  amount: number;
+  reason: string;
+  note?: string | null;
+  currency: string;
+  occurredAtUtc: string;
+  actorName?: string | null;
 }
 export interface DailyCashCutSummary {
   dateUtc: string;
@@ -212,6 +238,9 @@ export interface DailyCashCutSummary {
   currentSessionPaidOrdersCount?: number;
   currentSessionTotalPaidAmount?: number;
   currentSessionNetCash?: number;
+  currentSessionCashInTotal?: number;
+  currentSessionCashOutTotal?: number;
+  currentSessionMovements?: CashRegisterMovementSummary[] | null;
 }
 export interface AdminModuleSubscriptionSummary { tenantId: string; businessName: string; moduleCode: string; moduleName: string; status: string; endsAtUtc?: string | null; reason?: string | null; hasActivePremium: boolean; currentPlanCode?: string | null; currentPlanStatus?: string | null; currentPlanEndsAtUtc?: string | null; }
 export interface CatalogUsageSummary {

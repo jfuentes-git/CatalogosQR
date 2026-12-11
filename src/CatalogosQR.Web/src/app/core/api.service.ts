@@ -17,6 +17,7 @@ import {
   SaveCustomerPayload,
   UpdateBusinessContactPayload,
   UpdateBusinessDeliveryTariffsPayload,
+  UpdateBusinessFulfillmentMethodsPayload,
   BusinessNotificationSummary,
   CashierOrderSummary,
   CashRegisterCutSummary,
@@ -135,6 +136,7 @@ export class ApiService {
   businessContact(): Promise<BusinessContactSummary> { return firstValueFrom(this.http.get<BusinessContactSummary>(`${this.base}/api/business/contact`)); }
   updateBusinessContact(value: UpdateBusinessContactPayload): Promise<BusinessContactSummary> { return firstValueFrom(this.http.put<BusinessContactSummary>(`${this.base}/api/business/contact`, value)); }
   updateBusinessDeliveryTariffs(value: UpdateBusinessDeliveryTariffsPayload): Promise<BusinessContactSummary> { return firstValueFrom(this.http.put<BusinessContactSummary>(`${this.base}/api/business/contact/delivery-tariffs`, value)); }
+  updateBusinessFulfillmentMethods(value: UpdateBusinessFulfillmentMethodsPayload): Promise<BusinessContactSummary> { return firstValueFrom(this.http.put<BusinessContactSummary>(`${this.base}/api/business/contact/fulfillment-methods`, value)); }
   updateBusinessWhatsApp(whatsAppNumber: string): Promise<BusinessContactSummary> { return this.updateBusinessContact({ whatsAppNumber }); }
   orders(): Promise<OrderSummary[]> { return firstValueFrom(this.http.get<OrderSummary[]>(`${this.base}/api/orders`)); }
   changeOrderStatus(id: string, action: 'accept' | 'reject' | 'prepare' | 'ready' | 'deliver' | 'cancel', note?: string): Promise<OrderSummary> { return firstValueFrom(this.http.post<OrderSummary>(`${this.base}/api/orders/${id}/${action}`, { note })); }
@@ -285,6 +287,10 @@ export class ApiService {
 
   handoverCashierSession(sessionId: string, payload: { note?: string; countedCash?: number }): Promise<CashRegisterCutSummary> {
     return firstValueFrom(this.http.post<CashRegisterCutSummary>(`${this.base}/api/cashier/sessions/${sessionId}/handover`, payload));
+  }
+
+  registerCashierMovement(sessionId: string, payload: { movementType: 1 | 2; amount: number; reason: string; note?: string }): Promise<import('./contracts').CashRegisterMovementSummary> {
+    return firstValueFrom(this.http.post<import('./contracts').CashRegisterMovementSummary>(`${this.base}/api/cashier/sessions/${sessionId}/movements`, payload));
   }
 
   closeCashierDailyCut(payload: { date?: string; registerCode?: string; initialFloat: number; countedCash: number; note?: string }): Promise<CashRegisterCutSummary> {

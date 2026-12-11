@@ -89,6 +89,27 @@ public sealed class UpdateCashRegisterRequest
     public bool IsActive { get; init; } = true;
 }
 
+public sealed class RegisterCashMovementRequest
+{
+    [Required] public CashRegisterMovementType MovementType { get; init; }
+    [Range(typeof(decimal), "0.01", "99999999")] public decimal Amount { get; init; }
+    [Required, MaxLength(80)] public string Reason { get; init; } = string.Empty;
+    [MaxLength(500)] public string? Note { get; init; }
+}
+
+public sealed record CashRegisterMovementSummary(
+    Guid Id,
+    Guid CashRegisterCutId,
+    string RegisterCode,
+    string MovementType,
+    decimal Amount,
+    string Reason,
+    string? Note,
+    string Currency,
+    DateTime OccurredAtUtc,
+    string? ActorName
+);
+
 public sealed record CashRegisterSummary(
     Guid Id,
     string Code,
@@ -140,7 +161,10 @@ public sealed record CashRegisterCutSummary(
     string? Note,
     decimal? HandoverExpectedCash = null,
     decimal? HandoverCountedCash = null,
-    decimal? HandoverCashDifference = null
+    decimal? HandoverCashDifference = null,
+    decimal CashInTotal = 0,
+    decimal CashOutTotal = 0,
+    IReadOnlyList<CashRegisterMovementSummary>? Movements = null
 );
 
 public sealed record DailyCashCutSummary(
@@ -161,7 +185,10 @@ public sealed record DailyCashCutSummary(
     IReadOnlyList<CashRegisterCutSummary>? CutsHistory = null,
     int CurrentSessionPaidOrdersCount = 0,
     decimal CurrentSessionTotalPaidAmount = 0,
-    decimal CurrentSessionNetCash = 0
+    decimal CurrentSessionNetCash = 0,
+    decimal CurrentSessionCashInTotal = 0,
+    decimal CurrentSessionCashOutTotal = 0,
+    IReadOnlyList<CashRegisterMovementSummary>? CurrentSessionMovements = null
 );
 
 public interface ICashierService
@@ -171,6 +198,7 @@ public interface ICashierService
     Task<DailyCashCutSummary> GetDailyCutAsync(DateOnly? date, string? registerCode, CancellationToken ct);
     Task<CashRegisterCutSummary> OpenSessionAsync(OpenCashSessionRequest request, CancellationToken ct);
     Task<CashRegisterCutSummary> HandoverSessionAsync(Guid sessionId, HandoverCashSessionRequest request, CancellationToken ct);
+    Task<CashRegisterMovementSummary> RegisterMovementAsync(Guid sessionId, RegisterCashMovementRequest request, CancellationToken ct);
     Task<CashRegisterCutSummary> CloseDailyCutAsync(CloseCashCutRequest request, CancellationToken ct);
     Task<IReadOnlyList<CashRegisterCutSummary>> GetCutHistoryAsync(DateOnly? date, string? registerCode, CancellationToken ct);
     Task<CashRegistersOverview> GetRegistersOverviewAsync(CancellationToken ct);

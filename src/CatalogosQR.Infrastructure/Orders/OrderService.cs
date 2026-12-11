@@ -39,6 +39,15 @@ public sealed class OrderService(
             throw new BusinessRuleException(operatingStatus.Message ?? "El negocio se encuentra fuera de horario de atención.");
 
         var business = catalogData.Business;
+        var isFulfillmentAllowed = request.FulfillmentType switch
+        {
+            OrderFulfillmentType.Delivery => business.AllowDelivery,
+            OrderFulfillmentType.Pickup => business.AllowPickup,
+            OrderFulfillmentType.DineIn => business.AllowDineIn,
+            _ => false
+        };
+        if (!isFulfillmentAllowed)
+            throw new BusinessRuleException("La forma de entrega seleccionada no está habilitada por este negocio.");
         if (request.FulfillmentType == OrderFulfillmentType.Delivery && string.IsNullOrWhiteSpace(request.DeliveryAddress))
             throw new BusinessRuleException("La dirección de entrega es obligatoria cuando la forma de entrega es Entrega a domicilio.");
 
@@ -172,6 +181,8 @@ public sealed class OrderService(
         var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, ct)
             ?? throw new KeyNotFoundException("Pedido no encontrado.");
         EnsureValidTransition(order.Status, status);
+        if (status == OrderStatus.Rejected && order.PaymentStatus == OrderPaymentStatus.Paid)
+            throw new BusinessRuleException("Este pedido ya fue cobrado y no puede rechazarse; utiliza la opción Cancelar si necesitas anularlo.");
         var previousStatus = order.Status;
         var now = DateTime.UtcNow;
         var stockControlEnabled = await IsStockControlEnabledAsync(ct);
@@ -290,6 +301,24 @@ public sealed class OrderService(
         return await BuildBusinessContactSummaryAsync(business, ct);
     }
 
+    public async Task<BusinessContactSummary> UpdateBusinessFulfillmentMethodsAsync(UpdateBusinessFulfillmentMethodsRequest request, CancellationToken ct)
+    {
+        EnsureTenantMemberAsync();
+        if (!tenant.CanManageCatalogDesign) throw new UnauthorizedAccessException("Solo el propietario del negocio puede configurar los métodos de entrega.");
+        if (!request.AllowDelivery && !request.AllowPickup && !request.AllowDineIn)
+            throw new BusinessRuleException("Debes mantener habilitado al menos un método de entrega.");
+
+        var business = await db.Businesses.SingleOrDefaultAsync(x => x.TenantId == TenantId, ct)
+            ?? throw new KeyNotFoundException("Negocio no encontrado.");
+
+        business.AllowDelivery = request.AllowDelivery;
+        business.AllowPickup = request.AllowPickup;
+        business.AllowDineIn = request.AllowDineIn;
+        await db.SaveChangesAsync(ct);
+
+        return await BuildBusinessContactSummaryAsync(business, ct);
+    }
+
     private async Task<BusinessContactSummary> BuildBusinessContactSummaryAsync(Domain.Tenancy.Business business, CancellationToken ct)
     {
         var design = await db.CatalogDesigns.AsNoTracking().Where(d => d.TenantId == TenantId && d.LogoAssetId != null).FirstOrDefaultAsync(ct)
@@ -318,7 +347,10 @@ public sealed class OrderService(
             business.IncludeDeliveryFeeInOrders,
             business.AutoCalculateDeliveryFee,
             business.DeliveryBaseFee,
-            business.DeliveryFeePerKm);
+            business.DeliveryFeePerKm,
+            business.AllowDelivery,
+            business.AllowPickup,
+            business.AllowDineIn);
     }
 
     private async Task ReserveOrderStockAsync(Order order, CancellationToken ct)

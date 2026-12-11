@@ -37,6 +37,8 @@ export class CashierPage implements OnInit {
   readonly success = signal('');
 
   readonly showCloseCutModal = signal(false);
+  readonly closedCutResult = signal<CashRegisterCutSummary | null>(null);
+  readonly showMovementModal = signal(false);
   readonly showOpenSessionModal = signal(false);
   readonly showHandoverModal = signal(false);
   readonly showRegistersModal = signal(false);
@@ -55,8 +57,16 @@ export class CashierPage implements OnInit {
   initialFloat = 0;
 
   closeCutInitialFloat = 0;
-  closeCutCountedCash = 0;
+  closeCutCountedCash: number | null = null;
   closeCutNote = '';
+
+  movementType: 1 | 2 = 1;
+  movementAmount: number | null = null;
+  movementReason = '';
+  movementNote = '';
+  readonly movementBusy = signal(false);
+  readonly cashInReasons = ['Cambio / Morraya', 'Aporte de propietario', 'Otro'];
+  readonly cashOutReasons = ['Pago a proveedor', 'Gasto operativo', 'Retiro a caja fuerte / banco', 'Propinas', 'Otro'];
 
   openSessionInitialFloat = 0;
   openSessionNote = '';
@@ -224,10 +234,7 @@ export class CashierPage implements OnInit {
   }
 
   isOrderPayable(order: CashierOrderSummary): boolean {
-    if (order.fulfillmentType === 'DineIn') {
-      return order.status === 'Delivered';
-    }
-    return order.status === 'Ready' || order.status === 'Delivered';
+    return order.status !== 'Rejected' && order.status !== 'Canceled';
   }
 
   isBlockedByOtherCashier(): boolean {
@@ -241,6 +248,7 @@ export class CashierPage implements OnInit {
       !this.isOrderPayable(order) ||
       this.busyPay() ||
       this.dailyCut()?.isRegisterClosed ||
+      !this.dailyCut()?.activeOpenSession ||
       this.isBlockedByOtherCashier()
     ) return false;
     if (this.selectedMethod === 0) {
@@ -260,13 +268,17 @@ export class CashierPage implements OnInit {
   expectedDrawerCash(): number {
     const cut = this.dailyCut();
     const sessionCash = cut?.currentSessionNetCash ?? cut?.netCashInDrawer ?? 0;
-    return Math.round(((Number(this.initialFloat) || 0) + sessionCash) * 100) / 100;
+    const cashIn = cut?.currentSessionCashInTotal ?? 0;
+    const cashOut = cut?.currentSessionCashOutTotal ?? 0;
+    return Math.round(((Number(this.initialFloat) || 0) + sessionCash + cashIn - cashOut) * 100) / 100;
   }
 
   closeCutExpectedCash(): number {
     const cut = this.dailyCut();
     const sessionCash = cut?.currentSessionNetCash ?? 0;
-    return Math.round(((Number(this.closeCutInitialFloat) || 0) + sessionCash) * 100) / 100;
+    const cashIn = cut?.currentSessionCashInTotal ?? 0;
+    const cashOut = cut?.currentSessionCashOutTotal ?? 0;
+    return Math.round(((Number(this.closeCutInitialFloat) || 0) + sessionCash + cashIn - cashOut) * 100) / 100;
   }
 
   closeCutDifference(): number {
@@ -276,9 +288,55 @@ export class CashierPage implements OnInit {
   openCloseCutModal(): void {
     this.error.set('');
     this.closeCutInitialFloat = Number(this.dailyCut()?.activeOpenSession?.initialFloat ?? this.initialFloat ?? 0);
-    this.closeCutCountedCash = this.closeCutExpectedCash();
+    this.closeCutCountedCash = null;
     this.closeCutNote = '';
     this.showCloseCutModal.set(true);
+  }
+
+  openMovementModal(type: 1 | 2): void {
+    this.error.set('');
+    this.movementType = type;
+    this.movementAmount = null;
+    this.movementReason = type === 1 ? this.cashInReasons[0] : this.cashOutReasons[0];
+    this.movementNote = '';
+    this.showMovementModal.set(true);
+  }
+
+  async confirmCashMovement(): Promise<void> {
+    const session = this.dailyCut()?.activeOpenSession;
+    if (!session || this.movementBusy()) return;
+    const amount = Number(this.movementAmount ?? 0);
+    if (amount <= 0) {
+      this.error.set('El monto del movimiento debe ser mayor a cero.');
+      return;
+    }
+    if (!this.movementReason.trim()) {
+      this.error.set('Selecciona el motivo del movimiento.');
+      return;
+    }
+    if (this.movementReason === 'Otro' && !this.movementNote.trim()) {
+      this.error.set('Cuando el motivo es "Otro", captura una nota descriptiva.');
+      return;
+    }
+    this.movementBusy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      await this.api.registerCashierMovement(session.id, {
+        movementType: this.movementType,
+        amount,
+        reason: this.movementReason.trim(),
+        note: this.movementNote.trim() || undefined,
+      });
+      this.showMovementModal.set(false);
+      this.success.set(this.movementType === 1 ? 'Entrada de efectivo registrada.' : 'Retiro de efectivo registrado.');
+      await this.refreshCutOnly();
+    } catch (err: unknown) {
+      const body = (err as { error?: ProblemDetails })?.error;
+      this.error.set(body?.detail || body?.title || 'No se pudo registrar el movimiento de efectivo.');
+    } finally {
+      this.movementBusy.set(false);
+    }
   }
 
   openNewSessionModal(): void {
@@ -290,7 +348,7 @@ export class CashierPage implements OnInit {
 
   openHandoverModal(): void {
     this.error.set('');
-    this.handoverCountedCash = this.expectedDrawerCash();
+    this.handoverCountedCash = null;
     this.handoverNote = '';
     this.showHandoverModal.set(true);
   }
@@ -377,7 +435,7 @@ export class CashierPage implements OnInit {
   }
 
   async confirmCloseCut(): Promise<void> {
-    if (this.busyCut()) return;
+    if (this.busyCut() || this.closeCutCountedCash === null || this.closeCutCountedCash < 0) return;
     this.busyCut.set(true);
     this.error.set('');
     this.success.set('');
@@ -390,7 +448,8 @@ export class CashierPage implements OnInit {
         note: this.closeCutNote.trim() || undefined,
       });
       this.showCloseCutModal.set(false);
-      this.success.set(`Corte ${closed.cutNumber} generado y caja cerrada. Si llega un nuevo cobro, pulsa «Abrir nueva sesión de caja».`);
+      this.closedCutResult.set(closed);
+      this.success.set(`Corte ${closed.cutNumber} generado y caja cerrada.`);
       await this.refreshCutOnly();
     } catch (err: unknown) {
       const body = (err as { error?: ProblemDetails })?.error;
@@ -484,6 +543,9 @@ export class CashierPage implements OnInit {
       handoverExpectedCash: cut.handoverExpectedCash,
       handoverCountedCash: cut.handoverCountedCash,
       handoverCashDifference: cut.handoverCashDifference,
+      cashInTotal: cut.cashInTotal ?? 0,
+      cashOutTotal: cut.cashOutTotal ?? 0,
+      movements: cut.movements ?? [],
       note: cut.note,
     };
 

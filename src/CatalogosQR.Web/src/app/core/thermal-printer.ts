@@ -915,6 +915,9 @@ export interface CashCutPrintData {
   handoverExpectedCash?: number | null;
   handoverCountedCash?: number | null;
   handoverCashDifference?: number | null;
+  cashInTotal?: number;
+  cashOutTotal?: number;
+  movements?: { movementType: string; amount: number; reason: string; note?: string | null; occurredAtUtc: string; actorName?: string | null }[];
   note?: string | null;
 }
 
@@ -973,6 +976,9 @@ export function printCashCut(cut: CashCutPrintData): void {
         <div class="section-header" style="margin-bottom: 8px;">ARQUEO DE GAVETA (EFECTIVO)</div>
         <div class="summary-card" style="background:#f8fafc; border-color:#e2e8f0; margin-bottom:12px; padding:12px 16px; page-break-inside: avoid; break-inside: avoid;">
           <div class="summary-row"><span>Fondo inicial</span><span class="bold">${formatCurrency(cut.initialFloat, currency)}</span></div>
+          <div class="summary-row"><span>(+) Cobros en efectivo</span><span class="bold">${formatCurrency(cut.cashTotal, currency)}</span></div>
+          <div class="summary-row"><span>(+) Entradas de efectivo</span><span class="bold">${formatCurrency(cut.cashInTotal ?? 0, currency)}</span></div>
+          <div class="summary-row"><span>(−) Retiros de efectivo</span><span class="bold">-${formatCurrency(cut.cashOutTotal ?? 0, currency)}</span></div>
           <div class="summary-row"><span>Efectivo esperado en caja</span><span class="bold">${formatCurrency(cut.expectedCash, currency)}</span></div>
           <div class="summary-row"><span>Efectivo contado físicamente</span><span class="bold">${formatCurrency(cut.countedCash, currency)}</span></div>
           <div class="summary-divider"></div>
@@ -981,6 +987,17 @@ export function printCashCut(cut: CashCutPrintData): void {
             <span class="bold" style="color:${diffColor};">${diff > 0 ? '+' : ''}${formatCurrency(diff, currency)}</span>
           </div>
         </div>
+        ${(cut.movements?.length ?? 0) > 0 ? `
+          <div class="section-header" style="margin-bottom: 8px;">MOVIMIENTOS DE EFECTIVO (${cut.movements!.length})</div>
+          <div class="summary-card" style="background:#f8fafc; border-color:#e2e8f0; margin-bottom:12px; padding:10px 16px; page-break-inside: avoid; break-inside: avoid;">
+            ${cut.movements!.map(m => `
+              <div class="summary-row" style="font-size:12px;">
+                <span>${m.movementType === 'CashIn' ? '➕' : '➖'} ${escapeHtml(m.reason)}${m.note ? ` (${escapeHtml(m.note)})` : ''}</span>
+                <span class="bold">${m.movementType === 'CashIn' ? '+' : '-'}${formatCurrency(m.amount, currency)}</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
 
         <div class="summary-card" style="padding:14px 16px; page-break-inside: avoid; break-inside: avoid;">
           <div class="summary-row" style="font-size:13px; color:#64748b;">

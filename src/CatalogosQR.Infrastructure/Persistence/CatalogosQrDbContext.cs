@@ -56,6 +56,7 @@ public sealed class CatalogosQrDbContext: IdentityDbContext<ApplicationUser, Mic
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<OrderCashPayment> OrderCashPayments => Set<OrderCashPayment>();
     public DbSet<CashRegisterCut> CashRegisterCuts => Set<CashRegisterCut>();
+    public DbSet<CashRegisterMovement> CashRegisterMovements => Set<CashRegisterMovement>();
     public DbSet<CashRegister> CashRegisters => Set<CashRegister>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<BusinessOperatingHour> BusinessOperatingHours => Set<BusinessOperatingHour>();
@@ -98,10 +99,14 @@ public sealed class CatalogosQrDbContext: IdentityDbContext<ApplicationUser, Mic
             x.Property(v => v.AutoCalculateDeliveryFee).HasDefaultValue(false);
             x.Property(v => v.DeliveryBaseFee).HasPrecision(19, 4);
             x.Property(v => v.DeliveryFeePerKm).HasPrecision(19, 4);
+            x.Property(v => v.AllowDelivery).HasDefaultValue(true);
+            x.Property(v => v.AllowPickup).HasDefaultValue(true);
+            x.Property(v => v.AllowDineIn).HasDefaultValue(true);
             x.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Businesses_DeliveryBaseFee_NonNegative", "[DeliveryBaseFee] IS NULL OR [DeliveryBaseFee] >= 0");
                 t.HasCheckConstraint("CK_Businesses_DeliveryFeePerKm_NonNegative", "[DeliveryFeePerKm] IS NULL OR [DeliveryFeePerKm] >= 0");
+                t.HasCheckConstraint("CK_Businesses_AtLeastOneFulfillmentMethod", "[AllowDelivery] = 1 OR [AllowPickup] = 1 OR [AllowDineIn] = 1");
             });
             x.HasOne<Tenant>().WithOne(t => t.Business).HasForeignKey<Business>(v => v.TenantId).OnDelete(DeleteBehavior.NoAction);
             x.HasQueryFilter(v => v.TenantId == tenantContext.TenantId);
@@ -352,6 +357,8 @@ public sealed class CatalogosQrDbContext: IdentityDbContext<ApplicationUser, Mic
             x.Property(v => v.TransferTotal).HasPrecision(19, 4);
             x.Property(v => v.OtherTotal).HasPrecision(19, 4);
             x.Property(v => v.InitialFloat).HasPrecision(19, 4);
+            x.Property(v => v.CashInTotal).HasPrecision(19, 4);
+            x.Property(v => v.CashOutTotal).HasPrecision(19, 4);
             x.Property(v => v.ExpectedCash).HasPrecision(19, 4);
             x.Property(v => v.CountedCash).HasPrecision(19, 4);
             x.Property(v => v.CashDifference).HasPrecision(19, 4);
@@ -361,6 +368,18 @@ public sealed class CatalogosQrDbContext: IdentityDbContext<ApplicationUser, Mic
             x.HasIndex(v => new { v.TenantId, v.CutNumber }).IsUnique();
             x.HasIndex(v => new { v.TenantId, v.RegisterCode }).IsUnique().HasFilter("[Status] = 0");
             x.HasIndex(v => new { v.TenantId, v.CutDateLocal, v.OpenedAtUtc });
+        });
+        ConfigureTenantEntity<CashRegisterMovement>(b, "CashRegisterMovements");
+        b.Entity<CashRegisterMovement>(x =>
+        {
+            x.Property(v => v.RegisterCode).HasMaxLength(40).HasDefaultValue("CAJA-1").IsRequired();
+            x.Property(v => v.Amount).HasPrecision(19, 4);
+            x.Property(v => v.Reason).HasMaxLength(80).IsRequired();
+            x.Property(v => v.Note).HasMaxLength(500);
+            x.Property(v => v.Currency).HasColumnType("char(3)");
+            x.Property(v => v.ActorName).HasMaxLength(160);
+            x.HasIndex(v => new { v.TenantId, v.CashRegisterCutId, v.OccurredAtUtc });
+            x.ToTable(t => t.HasCheckConstraint("CK_CashRegisterMovements_Amount_Positive", "[Amount] > 0"));
         });
         ConfigureTenantEntity<CashRegister>(b, "CashRegisters");
         b.Entity<CashRegister>(x =>

@@ -667,6 +667,14 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
 
+                    b.Property<decimal>("CashInTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("CashOutTotal")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
                     b.Property<decimal>("CashTotal")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
@@ -807,6 +815,79 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "CutDateLocal", "OpenedAtUtc");
 
                     b.ToTable("CashRegisterCuts", (string)null);
+                });
+
+            modelBuilder.Entity("CatalogosQR.Domain.Commerce.CashRegisterMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("CashRegisterCutId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)");
+
+                    b.Property<byte>("MovementType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("RegisterCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasDefaultValue("CAJA-1");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "CashRegisterCutId", "OccurredAtUtc");
+
+                    b.ToTable("CashRegisterMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CashRegisterMovements_Amount_Positive", "[Amount] > 0");
+                        });
                 });
 
             modelBuilder.Entity("CatalogosQR.Domain.Commerce.Customer", b =>
@@ -2474,6 +2555,21 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<bool>("AllowDelivery")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("AllowDineIn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("AllowPickup")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("AutoCalculateDeliveryFee")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -2585,6 +2681,8 @@ namespace CatalogosQR.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Businesses", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Businesses_AtLeastOneFulfillmentMethod", "[AllowDelivery] = 1 OR [AllowPickup] = 1 OR [AllowDineIn] = 1");
+
                             t.HasCheckConstraint("CK_Businesses_DeliveryBaseFee_NonNegative", "[DeliveryBaseFee] IS NULL OR [DeliveryBaseFee] >= 0");
 
                             t.HasCheckConstraint("CK_Businesses_DeliveryFeePerKm_NonNegative", "[DeliveryFeePerKm] IS NULL OR [DeliveryFeePerKm] >= 0");

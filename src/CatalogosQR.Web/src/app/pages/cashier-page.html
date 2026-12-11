@@ -13,13 +13,6 @@
       </select>
       <input type="date" [(ngModel)]="cutDate" (change)="refreshCutOnly()" aria-label="Fecha de corte">
       <button type="button" class="refresh-btn" (click)="load()">Actualizar</button>
-      @if (dailyCut(); as cut) {
-        @if (!cut.isRegisterClosed && !cut.activeOpenSession) {
-          <button type="button" class="cut-action-btn close-cut-btn" (click)="openCloseCutModal()">
-            📋 Generar corte de caja
-          </button>
-        }
-      }
     </div>
   }
 </section>
@@ -94,9 +87,23 @@
               ({{ (cut.currentSessionTotalPaidAmount ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }})
             </p>
           </div>
-          <button type="button" class="cut-action-btn close-cut-btn" (click)="openCloseCutModal()">📋 Cerrar sesión y generar corte</button>
+          <div class="session-banner-actions">
+            <button type="button" class="cut-action-btn cash-in-btn" (click)="openMovementModal(1)">+ Entrada</button>
+            <button type="button" class="cut-action-btn cash-out-btn" (click)="openMovementModal(2)">− Retiro</button>
+            <button type="button" class="cut-action-btn close-cut-btn" (click)="openCloseCutModal()">📋 Cerrar sesión y generar corte</button>
+          </div>
         </div>
       }
+    } @else {
+      <div class="session-banner idle" role="status">
+        <div>
+          <strong>⚪ Sin sesión de caja abierta ({{ cut.registerCode }})</strong>
+          <p>Abre una sesión para fijar tu fondo inicial y registrar entradas o retiros de efectivo en gaveta.</p>
+        </div>
+        <div class="session-banner-actions">
+          <button type="button" class="cut-action-btn open-session-btn" (click)="openNewSessionModal()">🔓 Abrir sesión de caja</button>
+        </div>
+      </div>
     }
 
     <section class="cut-summary" aria-label="Resumen consolidado del día">
@@ -119,17 +126,67 @@
         </div>
       </div>
       <div class="cut-card">
-        <small>ARQUEO DE GAVETA (SESIÓN ACTUAL)</small>
+        <small>GAVETA (SESIÓN ACTUAL)</small>
         <div class="float-row">
           <label for="cash-float">Fondo inicial</label>
-          <input id="cash-float" type="number" min="0" step="10" [(ngModel)]="initialFloat" [disabled]="!!cut.isRegisterClosed">
+          <input id="cash-float" type="number" min="0" step="10" [(ngModel)]="initialFloat" [disabled]="!!cut.isRegisterClosed || !!cut.activeOpenSession">
         </div>
         <div class="drawer-expected">
-          <span>Esperado en caja:</span>
-          <strong>{{ expectedDrawerCash() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+          <span>Entradas:</span>
+          <strong style="color: #0b7a6c; white-space: nowrap;">+{{ (cut.currentSessionCashInTotal ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
         </div>
+        <div class="drawer-expected">
+          <span>Retiros:</span>
+          <strong style="color: #b83b2f; white-space: nowrap;">−{{ (cut.currentSessionCashOutTotal ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        @if (cut.activeOpenSession?.isOwnedByCurrentUser) {
+          <div class="drawer-actions">
+            <button type="button" class="cut-action-btn cash-in-btn" (click)="openMovementModal(1)">+ Entrada</button>
+            <button type="button" class="cut-action-btn cash-out-btn" (click)="openMovementModal(2)">− Retiro</button>
+          </div>
+        }
+        @if (cut.isRegisterClosed && cut.latestClosedCut) {
+          <div class="drawer-expected">
+            <span>Esperado al cierre:</span>
+            <strong style="white-space: nowrap;">{{ cut.latestClosedCut.expectedCash | currency:cut.latestClosedCut.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+          </div>
+        }
       </div>
     </section>
+
+    @if (cut.activeOpenSession || (cut.currentSessionMovements?.length ?? 0) > 0) {
+      <section class="cuts-history-card" aria-label="Movimientos de efectivo del turno">
+        <div class="cuts-history-head">
+          <div>
+            <small>ENTRADAS Y RETIROS · {{ cut.registerCode }}</small>
+            <h3>Movimientos de efectivo del turno ({{ cut.currentSessionMovements?.length ?? 0 }})</h3>
+          </div>
+          <span>
+            Entradas: <b style="color:#0b7a6c">+{{ (cut.currentSessionCashInTotal ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</b> ·
+            Retiros: <b style="color:#b83b2f">−{{ (cut.currentSessionCashOutTotal ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</b>
+          </span>
+        </div>
+        @if (cut.currentSessionMovements?.length) {
+          <div class="cuts-history-list">
+            @for (m of cut.currentSessionMovements!; track m.id) {
+              <div class="cut-history-row">
+                <div>
+                  <strong>{{ m.movementType === 'CashIn' ? '➕ Entrada' : '➖ Retiro' }} · {{ m.reason }}</strong>
+                  <small>{{ m.occurredAtUtc | date:'dd/MM/yyyy HH:mm':'':'es-MX' }} hrs · {{ m.actorName || 'Cajero' }}{{ m.note ? ' · ' + m.note : '' }}</small>
+                </div>
+                <div class="cut-history-amounts">
+                  <b [class.diff-pos]="m.movementType === 'CashIn'" [class.diff-neg]="m.movementType === 'CashOut'">
+                    {{ m.movementType === 'CashIn' ? '+' : '−' }}{{ m.amount | currency:m.currency:'symbol-narrow':'1.2-2':'es-MX' }}
+                  </b>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="empty-movements-note">Sin entradas ni retiros registrados en esta sesión.</p>
+        }
+      </section>
+    }
 
     @if (cut.cutsHistory?.length) {
       <section class="cuts-history-card" aria-label="Cortes de caja cerrados del día">
@@ -224,9 +281,13 @@
             </div>
           </div>
 
-          @if (order.hasReservedStock) {
+          @if (order.status !== 'Delivered' && order.status !== 'Rejected' && order.status !== 'Canceled') {
             <div class="downgrade-notice" role="status" style="margin:0">
-              <strong>Inventario reservado:</strong> El cobro no descuenta existencias físicas. Recuerda avanzar este pedido a <strong>Entregado</strong> en Pedidos para registrar la salida física definitiva.
+              @if (order.hasReservedStock) {
+                <strong>Inventario reservado:</strong> Este cobro no descuenta existencias físicas. El artículo se descontará del inventario hasta que el pedido sea marcado como <strong>Entregado</strong> en Pedidos.
+              } @else {
+                <strong>Cobro anticipado:</strong> El cobro no descuenta existencias y el pedido permanecerá abierto. Si manejas control de stock, el artículo se descontará del inventario hasta que sea marcado como <strong>Entregado</strong> en Pedidos.
+              }
             </div>
           }
 
@@ -299,17 +360,17 @@
                 <div class="delivered-required-alert" role="status">
                   La caja <strong>{{ selectedRegisterCode }}</strong> está cerrada. Pulsa <strong>Abrir nueva sesión de caja</strong> para registrar nuevos cobros sin alterar el corte anterior.
                 </div>
+              } @else if (!dailyCut()?.activeOpenSession) {
+                <div class="delivered-required-alert" role="status">
+                  No hay una sesión de caja abierta en <strong>{{ selectedRegisterCode }}</strong>. Pulsa <strong>Abrir sesión de caja</strong> e ingresa el fondo inicial para poder registrar cobros.
+                </div>
               } @else if (isBlockedByOtherCashier()) {
                 <div class="delivered-required-alert" role="status">
                   La sesión activa pertenece a <strong>{{ dailyCut()?.activeOpenSession?.activeCashierName || 'otro cajero' }}</strong>. Realiza la <strong>entrega de responsabilidad</strong> para cobrar en esta caja.
                 </div>
               } @else if (!isOrderPayable(order)) {
                 <div class="delivered-required-alert" role="status">
-                  @if (order.fulfillmentType === 'DineIn') {
-                    Este pedido es de <strong>consumo en el negocio</strong> y está en estado <strong>{{ orderStatusLabel(order.status) }}</strong>. Solo se habilita el cobro cuando ha sido marcado como <strong>Entregado</strong>.
-                  } @else {
-                    El pedido se encuentra en estado <strong>{{ orderStatusLabel(order.status) }}</strong>. Para entrega a domicilio o recolección, el cobro se habilita a partir del estado <strong>Listo</strong>.
-                  }
+                  El pedido se encuentra en estado <strong>{{ orderStatusLabel(order.status) }}</strong> y no puede cobrarse.
                 </div>
               } @else if (order.status !== 'Delivered') {
                 <div class="open-order-notice" role="status">
@@ -355,32 +416,22 @@
       <div class="cut-modal" (click)="$event.stopPropagation()">
         <div class="cut-modal-head">
           <div>
-            <span class="eyebrow">CIERRE DE SESIÓN · {{ selectedRegisterCode }}</span>
+            <span class="eyebrow">ARQUEO CIEGO · {{ selectedRegisterCode }}</span>
             <h3 id="close-cut-title">Generar corte de caja (Corte Z)</h3>
           </div>
           <button type="button" class="modal-close-btn" (click)="showCloseCutModal.set(false)">×</button>
         </div>
-        <div class="cut-modal-summary">
-          <div><span>Tickets de esta sesión</span><strong>{{ cut.currentSessionPaidOrdersCount ?? 0 }}</strong></div>
-          <div><span>Total cobrado en esta sesión</span><strong>{{ (cut.currentSessionTotalPaidAmount ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
-          <div><span>Efectivo cobrado en esta sesión</span><strong>{{ (cut.currentSessionNetCash ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+        <div class="delivered-required-alert" role="status">
+          🔒 <strong>Arqueo ciego:</strong> Cuenta el efectivo físico de tu gaveta e ingrésalo abajo. El desglose de ventas, entradas, retiros y la diferencia se revelarán al confirmar el cierre.
         </div>
         <label class="modal-field">
           <span>Fondo inicial de gaveta</span>
-          <input type="number" min="0" step="10" [(ngModel)]="closeCutInitialFloat">
+          <input type="number" min="0" step="10" [(ngModel)]="closeCutInitialFloat" [disabled]="!!cut.activeOpenSession">
         </label>
-        <div class="cut-modal-expected">
-          <span>Efectivo esperado en caja</span>
-          <strong>{{ closeCutExpectedCash() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
-        </div>
         <label class="modal-field">
-          <span>Efectivo contado físicamente</span>
-          <input type="number" min="0" step="1" [(ngModel)]="closeCutCountedCash">
+          <span>Efectivo contado físicamente *</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="closeCutCountedCash" placeholder="Ingresa el total contado en gaveta">
         </label>
-        <div class="cut-diff-box" [class.neg]="closeCutDifference() < 0" [class.pos]="closeCutDifference() > 0">
-          <span>Diferencia ({{ closeCutDifference() === 0 ? 'Cuadrado' : closeCutDifference() > 0 ? 'Sobrante' : 'Faltante' }})</span>
-          <strong>{{ closeCutDifference() > 0 ? '+' : '' }}{{ closeCutDifference() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
-        </div>
         <label class="modal-field">
           <span>Observaciones del corte (opcional)</span>
           <input type="text" maxlength="500" [(ngModel)]="closeCutNote" placeholder="Ej. Cierre turno vespertino sin novedades">
@@ -392,8 +443,82 @@
         }
         <div class="cut-modal-actions">
           <button type="button" class="modal-cancel-btn" (click)="showCloseCutModal.set(false)">Cancelar</button>
-          <button type="button" class="button" [disabled]="busyCut()" (click)="confirmCloseCut()">
-            {{ busyCut() ? 'Cerrando corte…' : 'Cerrar caja y generar corte' }}
+          <button type="button" class="button" [disabled]="busyCut() || closeCutCountedCash === null || closeCutCountedCash < 0" (click)="confirmCloseCut()">
+            {{ busyCut() ? 'Cerrando corte…' : 'Confirmar arqueo y cerrar corte' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (closedCutResult(); as closed) {
+    <div class="cut-modal-overlay" (click)="closedCutResult.set(null)" role="dialog" aria-modal="true" aria-labelledby="closed-cut-result-title">
+      <div class="cut-modal" (click)="$event.stopPropagation()">
+        <div class="cut-modal-head">
+          <div>
+            <span class="eyebrow">RESULTADO DEL ARQUEO · {{ closed.cutNumber }}</span>
+            <h3 id="closed-cut-result-title">Corte cerrado exitosamente</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="closedCutResult.set(null)">×</button>
+        </div>
+        <div class="cut-modal-summary">
+          <div><span>Tickets cobrados</span><strong>{{ closed.paidOrdersCount }}</strong></div>
+          <div><span>Total ventas del corte</span><strong>{{ closed.totalPaidAmount | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          <div><span>Fondo inicial</span><strong>{{ closed.initialFloat | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          <div><span>(+) Cobros en efectivo</span><strong>{{ closed.cashTotal | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          <div><span>(+) Entradas de efectivo</span><strong>{{ (closed.cashInTotal ?? 0) | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+          <div><span>(−) Retiros de efectivo</span><strong>−{{ (closed.cashOutTotal ?? 0) | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong></div>
+        </div>
+        <div class="cut-modal-expected">
+          <span>Efectivo esperado en caja</span>
+          <strong>{{ closed.expectedCash | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <div class="cut-modal-expected" style="background:#f8faf9">
+          <span>Efectivo contado físicamente</span>
+          <strong>{{ closed.countedCash | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <div class="cut-diff-box" [class.neg]="closed.cashDifference < 0" [class.pos]="closed.cashDifference > 0">
+          <span>Diferencia ({{ closed.cashDifference === 0 ? 'Cuadrado' : closed.cashDifference > 0 ? 'Sobrante' : 'Faltante' }})</span>
+          <strong>{{ closed.cashDifference > 0 ? '+' : '' }}{{ closed.cashDifference | currency:closed.currency:'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+        </div>
+        <div class="cut-modal-actions">
+          <button type="button" class="modal-cancel-btn" (click)="closedCutResult.set(null)">Cerrar</button>
+          <button type="button" class="button" (click)="printCutReceipt(closed)">🖨️ Imprimir Corte Z</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (showMovementModal() && dailyCut(); as cut) {
+    <div class="cut-modal-overlay" (click)="showMovementModal.set(false)" role="dialog" aria-modal="true" aria-labelledby="cash-movement-title">
+      <div class="cut-modal" (click)="$event.stopPropagation()">
+        <div class="cut-modal-head">
+          <div>
+            <span class="eyebrow">MOVIMIENTO DE GAVETA · {{ selectedRegisterCode }}</span>
+            <h3 id="cash-movement-title">{{ movementType === 1 ? 'Registrar entrada de efectivo' : 'Registrar retiro de efectivo' }}</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="showMovementModal.set(false)">×</button>
+        </div>
+        <label class="modal-field">
+          <span>Monto ({{ movementType === 1 ? 'Entrada' : 'Retiro' }}) *</span>
+          <input type="number" min="0.01" step="0.01" [(ngModel)]="movementAmount" placeholder="0.00">
+        </label>
+        <label class="modal-field">
+          <span>Motivo *</span>
+          <select [(ngModel)]="movementReason" style="height:40px;border:1px solid #d5e2dd;border-radius:9px;padding:0 10px;background:#fff;font:inherit">
+            @for (r of (movementType === 1 ? cashInReasons : cashOutReasons); track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </label>
+        <label class="modal-field">
+          <span>Nota {{ movementReason === 'Otro' ? '*' : '(opcional)' }}</span>
+          <input type="text" maxlength="500" [(ngModel)]="movementNote" placeholder="Ej. Pago de hielo o cambio recibido">
+        </label>
+        <div class="cut-modal-actions">
+          <button type="button" class="modal-cancel-btn" (click)="showMovementModal.set(false)">Cancelar</button>
+          <button type="button" class="button" [disabled]="movementBusy() || !movementAmount || movementAmount <= 0 || !movementReason || (movementReason === 'Otro' && !movementNote.trim())" (click)="confirmCashMovement()">
+            {{ movementBusy() ? 'Guardando…' : (movementType === 1 ? 'Guardar entrada' : 'Guardar retiro') }}
           </button>
         </div>
       </div>
@@ -457,18 +582,10 @@
           Existe una sesión abierta en <strong>{{ openSession.registerCode }}</strong> a cargo de <strong>{{ openSession.activeCashierName || 'otro cajero' }}</strong>.
           Al confirmar, continuarás operando la misma sesión sin duplicarla y quedará registrado el arqueo rápido y el cambio de responsable.
         </p>
-        <div class="cut-modal-expected">
-          <span>Efectivo esperado en gaveta al relevo</span>
-          <strong>{{ expectedDrawerCash() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
-        </div>
         <label class="modal-field">
-          <span>Efectivo contado físicamente al recibir (arqueo rápido)</span>
-          <input type="number" min="0" step="1" [(ngModel)]="handoverCountedCash">
+          <span>Efectivo contado físicamente al recibir (arqueo ciego de relevo)</span>
+          <input type="number" min="0" step="0.01" [(ngModel)]="handoverCountedCash" placeholder="Ingresa el total contado en gaveta">
         </label>
-        <div class="cut-diff-box" [class.neg]="handoverDifference() < 0" [class.pos]="handoverDifference() > 0">
-          <span>Diferencia en el relevo ({{ handoverDifference() === 0 ? 'Cuadrado' : handoverDifference() > 0 ? 'Sobrante' : 'Faltante' }})</span>
-          <strong>{{ handoverDifference() > 0 ? '+' : '' }}{{ handoverDifference() | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
-        </div>
         <label class="modal-field">
           <span>Nota de entrega de turno (opcional)</span>
           <input type="text" maxlength="500" [(ngModel)]="handoverNote" placeholder="Ej. Relevó turno de tarde con gaveta verificada">

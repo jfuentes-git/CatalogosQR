@@ -79,8 +79,17 @@ public sealed record BusinessContactSummary(
     bool IncludeDeliveryFeeInOrders = false,
     bool AutoCalculateDeliveryFee = false,
     decimal? DeliveryBaseFee = null,
-    decimal? DeliveryFeePerKm = null
+    decimal? DeliveryFeePerKm = null,
+    bool AllowDelivery = true,
+    bool AllowPickup = true,
+    bool AllowDineIn = true
 );
+public sealed class UpdateBusinessFulfillmentMethodsRequest
+{
+    public bool AllowDelivery { get; init; } = true;
+    public bool AllowPickup { get; init; } = true;
+    public bool AllowDineIn { get; init; } = true;
+}
 public sealed class UpdateBusinessDeliveryTariffsRequest
 {
     public bool IncludeDeliveryFeeInOrders { get; init; }
@@ -119,6 +128,7 @@ public interface IOrderService
     Task<BusinessContactSummary> GetBusinessContactAsync(CancellationToken ct);
     Task<BusinessContactSummary> UpdateBusinessContactAsync(UpdateBusinessContactRequest request, CancellationToken ct);
     Task<BusinessContactSummary> UpdateBusinessDeliveryTariffsAsync(UpdateBusinessDeliveryTariffsRequest request, CancellationToken ct);
+    Task<BusinessContactSummary> UpdateBusinessFulfillmentMethodsAsync(UpdateBusinessFulfillmentMethodsRequest request, CancellationToken ct);
 }
 
 public sealed record AdminModuleSubscriptionSummary(Guid TenantId, string BusinessName, string ModuleCode, string ModuleName,
